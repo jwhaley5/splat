@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "splatview"
+  ],
+  "apple": {
+    "moduleName": "SplatView"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "splatview"
+    ],
+    "cxxLibName": "SplatView"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

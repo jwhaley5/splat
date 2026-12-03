@@ -1,0 +1,8 @@
+.env
+.venv/
+.cache/
+__pycache__/
+/output.png
+/outputs/
+/web/node_modules/
+/web/dist/
