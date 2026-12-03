@@ -1,6 +1,6 @@
 # Image gen
 
-Generate PNGs from text with Python, `uv`, and Stable Diffusion XL Base. See the [specification](SPEC.md) for the web and CLI behavior.
+Generate PNGs from text with Python, `uv`, and Stable Diffusion XL Base. See the [OpenSpec specifications](openspec/specs/) for the web, CLI, and Splat Studio behavior.
 
 ## Start Image Studio
 

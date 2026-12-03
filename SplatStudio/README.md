@@ -37,3 +37,26 @@ remain usable if the database is unavailable.
 The generated `SplatView` module is currently the CLI's greeting example, not a
 native view. Nitro UI's view integration differs from React Native Fabric, so a
 React Native viewer cannot be assumed to work directly.
+
+## Architecture and development
+
+The app uses Nitro UI with React and TypeScript. Screens, controls, navigation
+state, and SQLite queries live in `src/`. The app-local `Modules/Camera` module
+uses AVFoundation for the iOS camera and Quick Look for photo previews. Android
+capture is not implemented. Image generation in the repository's Python and
+web projects is separate from this app.
+
+`ios/` and `android/` are permanent native projects. Module specs and authored
+native code belong in `Modules/`; `.nitro/` and generated bindings are build
+artifacts. Run `bun run nitro-ui prepare` after changing a native spec or module
+configuration. Native changes require an Xcode rebuild. If generated Swift
+files are added or removed, Xcode may need **File → Packages → Resolve Package
+Versions**. `bun run typecheck` checks TypeScript without validating native
+compilation or device behavior.
+
+The photo index records `indexed_at` as the time of indexing, not the time of
+capture. It filters missing files from the gallery without removing their
+database rows. Images indexed at the same time may not be in capture order.
+There is no ARKit tracking, upload, COLMAP processing, or splat viewer yet. The
+planned automatic recording workflow is in
+[`openspec/changes/automatic-scan-capture`](../openspec/changes/automatic-scan-capture/).
