@@ -65,7 +65,10 @@ def extract_frames(video: Path, images: Path, target: int, max_width: int, sampl
         raise PipelineError(f"Only {len(files)} frames could be extracted. Record a longer scan.")
     scores = [sharpness(path) for path in files]
     keep = sharpest_per_window(scores, target)
+    times = {}
     for number, index in enumerate(keep, start=1):
-        shutil.copy2(files[index], images / f"frame_{number:06d}.jpg")
+        name = f"frame_{number:06d}.jpg"
+        shutil.copy2(files[index], images / name)
+        times[name] = index / sample_fps
     shutil.rmtree(candidates)
-    return {"candidate_frames": len(files), "selected_frames": len(keep)}
+    return {"candidate_frames": len(files), "selected_frames": len(keep), "frame_times": times}

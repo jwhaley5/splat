@@ -3,10 +3,18 @@ from pathlib import Path
 
 import pycolmap
 
+from .align import align_reconstruction
+
 from .frames import PipelineError
 
 
-def reconstruct(images: Path, work: Path, min_registered_ratio: float) -> dict:
+def reconstruct(
+    images: Path,
+    work: Path,
+    min_registered_ratio: float,
+    frame_times: dict[str, float] | None = None,
+    poses: Path | None = None,
+) -> dict:
     """Run COLMAP and write the best model to work/sparse/0, ready for training."""
     database = work / "database.db"
     models = work / "models"
@@ -46,10 +54,20 @@ def reconstruct(images: Path, work: Path, min_registered_ratio: float) -> dict:
             "Try filming slower, keeping more of the room in view, and avoiding blank walls."
         )
 
+    alignment = None
+    if poses is not None and frame_times:
+        alignment = align_reconstruction(model, frame_times, poses)
+
     sparse = work / "sparse" / "0"
     sparse.mkdir(parents=True)
     model.write(sparse)
     return {
+        "aligned_to_arkit": alignment is not None,
+        "metric_scale": alignment is not None,
+        "up_axis": "-y" if alignment is not None else None,
+        "align_scale": None if alignment is None else round(alignment.scale, 4),
+        "align_rmse_m": None if alignment is None else round(alignment.rmse, 3),
+        "align_frames": None if alignment is None else alignment.inliers,
         "registered_frames": registered,
         "total_frames": total,
         "registered_ratio": round(ratio, 3),

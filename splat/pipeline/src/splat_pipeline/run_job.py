@@ -82,12 +82,22 @@ def main() -> int:
             summary["duration_seconds"] = frames.probe_duration(video)
 
             status.update("processing", "frames", "Choosing sharp frames.")
-            summary.update(
-                frames.extract_frames(video, work / "images", target_frames, max_width=1440, sample_fps=6)
+            extracted = frames.extract_frames(
+                video, work / "images", target_frames, max_width=1440, sample_fps=6
             )
+            frame_times = extracted.pop("frame_times")
+            summary.update(extracted)
+
+            poses = None
+            poses_key = f"{prefix}/input/poses.jsonl"
+            if object_exists(s3, args.bucket, poses_key):
+                poses = work / "poses.jsonl"
+                s3.download_file(args.bucket, poses_key, str(poses))
 
             status.update("processing", "colmap", "Working out where the camera moved.")
-            summary.update(colmap.reconstruct(work / "images", work, min_ratio))
+            summary.update(
+                colmap.reconstruct(work / "images", work, min_ratio, frame_times, poses)
+            )
             dataset.mkdir()
             shutil.move(str(work / "images"), dataset / "images")
             shutil.move(str(work / "sparse"), dataset / "sparse")
