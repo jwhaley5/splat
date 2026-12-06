@@ -38,6 +38,14 @@
 - [ ] 6.2 End to end from a phone: record, auto-upload, watch the timeline, open the splat. Verify on a device after a full native rebuild.
 - [ ] 6.3 Document how to operate and deploy it (done in `docs/status-2026-12-06.md` and `splat/README.md`); keep them current as the pending items above close.
 
+## 7. COLMAP speed experiments
+
+These change how long reconstruction takes, not what it must do. Record each result (time and registered frames on the same scan) in `docs/status-2026-12-06.md` or its successor. If one is adopted and changes observable behavior, update the `scan-processing` spec in the same change.
+
+- [ ] 7.1 Save COLMAP's database with the cached dataset so mapper variants can be tried without repeating the 7-minute matching. Verify a retrain-style job can load it and run the mapper alone, and that the cache size is acceptable.
+- [ ] 7.2 Try the GPU bundle adjustment option (`ba_use_gpu`) with a fallback to the CPU when the build does not support it. Verify with a job that logs which one ran, and compare mapping time against the CPU run on the same database.
+- [ ] 7.3 A/B the global mapper (`global_mapping`) against the incremental mapper on the phone scan and the room scan. Verify by comparing mapping time, registered frames (gate: not worse than the incremental result) and alignment residual; adopt only if it holds up on both scans.
+
 ## Workflow follow-up
 
 - Archive this change after 3.4, 4.2 and 6.2 pass.
