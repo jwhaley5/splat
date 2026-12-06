@@ -12,6 +12,7 @@ from gsplat.rendering import rasterization
 from gsplat.strategy import DefaultStrategy
 
 from .dataset import Scene, load_scene
+from .dimensions import room_dimensions
 from .frames import PipelineError
 from .schedule import reached_cap, should_stop_early
 
@@ -160,8 +161,12 @@ def train(
     steps: int,
     progress: Callable[[int, int], None] | None = None,
     on_draft: Callable[[int, Path], None] | None = None,
+    metric: bool = False,
 ) -> dict:
-    """Train a Gaussian splat from the COLMAP dataset and write output/scene.ply."""
+    """Train a Gaussian splat from the COLMAP dataset and write output/scene.ply.
+
+    `metric` says the dataset was aligned to ARKit, so the scene is in metres with up along -Y.
+    """
     if not torch.cuda.is_available():
         raise PipelineError("No GPU is available for training.")
     device = "cuda"
@@ -246,7 +251,13 @@ def train(
 
     psnr = evaluate(splats, val_views)
     write_ply(splats, output / "scene.ply")
+    dimensions = room_dimensions(
+        splats["means"].detach().cpu().numpy(),
+        torch.sigmoid(splats["opacities"]).detach().cpu().numpy(),
+        metric,
+    )
     return {
+        "dimensions": dimensions,
         "train_steps": steps,
         "steps_run": steps_run,
         "stopped_early": stopped_early,

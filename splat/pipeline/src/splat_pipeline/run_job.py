@@ -80,6 +80,9 @@ def main() -> int:
             unpack(archive, dataset)
             archive.unlink()
             summary["reused_dataset"] = True
+            frame = dataset / "sparse" / "alignment.json"  # missing from datasets saved before it existed
+            if frame.exists():
+                summary.update(json.loads(frame.read_text()))
         else:
             status.update("processing", "download", "Downloading the video.")
             video = work / "scan.mov"
@@ -124,7 +127,9 @@ def main() -> int:
             path.unlink()
 
         status.update("processing", "train", "Training the splat.")
-        summary.update(train.train(dataset, work / "out", steps, progress, on_draft))
+        summary.update(
+            train.train(dataset, work / "out", steps, progress, on_draft, metric=bool(summary.get("metric_scale")))
+        )
 
         status.update("processing", "upload", "Saving the splat.")
         s3.upload_file(str(work / "out" / "scene.ply"), args.bucket, f"{prefix}/output/scene.ply")
@@ -137,7 +142,7 @@ def main() -> int:
         )
         s3.delete_object(Bucket=args.bucket, Key=f"{prefix}/output/scene-draft.ply")
         status.set(draftStep=None)
-        status.update("ready", "done", "Your splat is ready.")
+        status.update("ready", "done", "Your splat is ready.", dimensions=summary.get("dimensions"))
         return 0
     except frames.PipelineError as error:
         status.update("failed", "failed", str(error))

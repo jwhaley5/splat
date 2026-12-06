@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -65,10 +66,12 @@ def reconstruct(
     sparse = work / "sparse" / "0"
     sparse.mkdir(parents=True)
     model.write(sparse)
+    frame = {"metric_scale": alignment is not None, "up_axis": "-y" if alignment is not None else None}
+    # Travels with the saved dataset, so a reused dataset still knows whether it is in metres.
+    (work / "sparse" / "alignment.json").write_text(json.dumps(frame))
     return {
         "aligned_to_arkit": alignment is not None,
-        "metric_scale": alignment is not None,
-        "up_axis": "-y" if alignment is not None else None,
+        **frame,
         "align_scale": None if alignment is None else round(alignment.scale, 4),
         "align_rmse_m": None if alignment is None else round(alignment.rmse, 3),
         "align_frames": None if alignment is None else alignment.inliers,
