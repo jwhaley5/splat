@@ -77,6 +77,7 @@ resource "aws_codebuild_project" "pipeline_image" {
         build:
           commands:
             - docker build -t $ECR_REPO:$IMAGE_TAG .
+            - docker run --rm $ECR_REPO:$IMAGE_TAG python -c "import cv2, numpy, pycolmap, torch, gsplat; print('imports ok', pycolmap.__version__, torch.__version__, gsplat.__version__)"
         post_build:
           commands:
             - docker push $ECR_REPO:$IMAGE_TAG
@@ -105,6 +106,11 @@ resource "aws_codebuild_project" "pipeline_image" {
       name  = "IMAGE_TAG"
       value = var.image_tag
     }
+  }
+
+  cache {
+    type  = "LOCAL"
+    modes = ["LOCAL_DOCKER_LAYER_CACHE"]
   }
 
   logs_config {
