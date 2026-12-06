@@ -26,3 +26,20 @@ output "api_key" {
   value     = random_password.api_key.result
   sensitive = true
 }
+
+output "auth_domain_url" {
+  description = "Cognito sign-in domain. Its /oauth2/idpresponse path is the redirect URI registered in the Google client."
+  value       = "https://${aws_cognito_user_pool_domain.auth.domain}.auth.${var.region}.amazoncognito.com"
+}
+
+output "user_pool_id" {
+  value = aws_cognito_user_pool.users.id
+}
+
+output "user_pool_client_id" {
+  value = aws_cognito_user_pool_client.app.id
+}
+
+output "auth_issuer" {
+  value = "https://cognito-idp.${var.region}.amazonaws.com/${aws_cognito_user_pool.users.id}"
+}

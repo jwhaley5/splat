@@ -2,9 +2,9 @@
 
 ## 1. Identity infrastructure
 
-- [ ] 1.1 Terraform: user pool, sign-in domain, public app client (code + PKCE, callback `splatstudio://auth/callback`, token revocation and refresh rotation on), Google provider fed from `TF_VAR` inputs, and an invite-list variable. Verify with `terraform plan`, then apply; the authorize URL for the app client redirects to Google.
-- [ ] 1.2 Pre-sign-up Lambda that refuses federated sign-ups whose email is unverified or not on the list. Verify with unit tests for listed, unlisted, unverified and mixed-case addresses, and by a sign-in attempt from an unlisted Google account being refused.
-- [ ] 1.3 Outputs for the app's public settings (sign-in domain, client id, region, API URL) and `config:write` updated to write them without any secret. Verify the generated `config.local.ts` has no key and the app typechecks.
+- [x] 1.1 Terraform: user pool, sign-in domain, public app client (code + PKCE, callback `splatstudio://auth/callback`, token revocation and refresh rotation on), Google provider fed from `TF_VAR` inputs, and an invite-list variable. Verify with `terraform plan`, then apply; the authorize URL for the app client redirects to Google. DONE in the development account: 9 resources added, then the client re-applied without `ALLOW_REFRESH_TOKEN_AUTH` (Cognito refuses it with refresh rotation). The authorize URL returns a 302 to accounts.google.com with the right client ID. A real browser sign-in is checked in 4.1.
+- [x] 1.2 Pre-sign-up Lambda that refuses federated sign-ups whose email is unverified or not on the list. Verify with unit tests for listed, unlisted, unverified and mixed-case addresses, and by a sign-in attempt from an unlisted Google account being refused. DONE: 7 unit tests pass, and the deployed function accepts the invited address and refuses an unlisted one. A refusal through a real Google sign-in is checked in 5.4.
+- [x] 1.3 Outputs for the app's public settings (sign-in domain, client id, region, API URL) and `config:write` updated to write them without any secret. Verify the generated `config.local.ts` has no key and the app typechecks. PARTLY DONE: outputs and `authConfig` are written, but the file still carries the old API key until 7.2 removes it.
 
 ## 2. Scan table and API
 
@@ -43,6 +43,8 @@
 - [ ] 7.1 Claim script for ownerless scans with conditional writes. Verify a dry run lists them, a real run assigns them, and a second run changes nothing.
 - [ ] 7.2 Remove the shared-key check, route fallback, secret and config. Verify an old-style request is rejected, the new build still works, and `terraform plan` shows no key resources.
 - [ ] 7.3 Update the README and the status document with the sign-in setup, the Google client steps and the invite list. Verify by following them from a clean checkout.
+
+- [ ] 7.4 Moving from the development account to the personal account: apply Terraform there, confirm the Google client lists `https://splat-studio-000000000000.auth.us-east-1.amazoncognito.com/oauth2/idpresponse` (it was added when the client was created), set the invite list in the new tfvars, regenerate the app config, and add any new domain to Google. Steps are in `splat/README.md`. Verify a sign-in on the new account.
 
 ## 8. Integration check
 

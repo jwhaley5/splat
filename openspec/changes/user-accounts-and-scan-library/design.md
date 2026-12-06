@@ -25,6 +25,8 @@ The scan service is an HTTP API in front of one Lambda. It trusts a shared key h
 
 **A small native auth module owns the whole token lifecycle.** It builds the PKCE request, runs the system web session, exchanges the code, stores the refresh token in the Keychain, renews the access token, and revokes on sign-out. JavaScript only asks for "an access token" and "the current user". This keeps tokens out of JavaScript and avoids needing SHA-256 and secure storage in the JS runtime. It uses platform pieces only (`ASWebAuthenticationSession`, CryptoKit, Keychain, `URLSession`). Alternative: the AppAuth library; it would work but adds a remote package to a build whose manifests Nitro generates, for about a hundred lines of code.
 
+**Refresh tokens rotate, so the app refreshes through the token endpoint.** Cognito will not allow rotation together with the `ALLOW_REFRESH_TOKEN_AUTH` flow, so the client omits it and the native module sends `grant_type=refresh_token` to `/oauth2/token`. Every refresh returns a new refresh token, which the module must save in the Keychain each time. A 30-second grace period tolerates a retry after a dropped response.
+
 **HTTP API JWT authorizer on every route.** API Gateway checks the access token's issuer, expiry and client before the Lambda runs; the Lambda reads the user's `sub` from the request context and never parses tokens. (Whether the authorizer's audience check matches Cognito's `client_id` claim on access tokens is verified in task 2.2.) The shared key and its secret are deleted at the end.
 
 **Invite-only by a pre-sign-up check.** A small Lambda trigger rejects any federated sign-up whose email is unverified or not on a list given to Terraform as a variable. The refusal happens before an account exists, so there is nothing to clean up and no cost exposure. Alternative: Cognito groups after the fact; rejected because accounts would already exist.
@@ -42,6 +44,8 @@ The scan service is an HTTP API in front of one Lambda. It trusts a shared key h
 **Sign in with Apple is deferred, not blocked.** The pool can take Apple as a second provider with no app change. It becomes necessary before App Store release because that review requires an equivalent private sign-in when other third-party sign-in is offered.
 
 ## Risks / Trade-offs
+
+[The invite check runs only when an account is first created] -> removing an address from the list does not lock out someone who already signed in; disable their user in the pool.
 
 [Google consent screen in testing mode] → only listed test users can sign in, which matches the invite list; publishing the app is a later decision.
 
@@ -69,4 +73,5 @@ The scan service is an HTTP API in front of one Lambda. It trusts a shared key h
 ## Open Questions
 
 - Which email addresses are invited (needed for step 2, not for building).
+- Moving to the personal AWS account means the Google client needs its redirect URI for the new sign-in domain (both are already listed); steps are in `splat/README.md`.
 - Whether to add Sign in with Apple soon after, or when preparing for the App Store.

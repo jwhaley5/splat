@@ -29,3 +29,31 @@ variable "image_tag" {
   type    = string
   default = "latest"
 }
+
+variable "google_client_id" {
+  description = "Client ID of the Google OAuth web client used for sign-in. Not secret."
+  type        = string
+}
+
+variable "google_client_file" {
+  description = "Path to the client JSON downloaded from Google. Holds the secret, so it is gitignored. Defaults to .secrets/google-oauth-client.json at the repository root."
+  type        = string
+  default     = null
+}
+
+variable "invited_emails" {
+  description = "Google account emails allowed to sign in."
+  type        = list(string)
+}
+
+variable "app_callback_urls" {
+  description = "Where sign-in returns to in the app."
+  type        = list(string)
+  default     = ["splatstudio://auth/callback"]
+}
+
+variable "app_logout_urls" {
+  description = "Where sign-out returns to in the app."
+  type        = list(string)
+  default     = ["splatstudio://auth/signout"]
+}

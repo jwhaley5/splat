@@ -40,6 +40,19 @@ cd ../../SplatStudio && bun run config:write
 
 Another account is a new `envs/<name>.tfvars` and `envs/<name>.backend.hcl`.
 
+## Sign-in (Cognito + Google)
+
+Sign-in is a Cognito user pool with Google as the identity provider (`infra/auth.tf`). The app talks only to Cognito. A pre-sign-up Lambda (`auth/pre_signup.py`) lets in only the emails in `invited_emails` (a Terraform variable, per account in `envs/<name>.tfvars`), and only when Google reports the address as verified. It runs the first time someone signs in; to lock out someone who already has an account, disable their user in the pool.
+
+The Google OAuth client is created by hand in the Google Cloud console (Google has no API for it). The downloaded JSON holds the secret and lives at `.secrets/google-oauth-client.json` (gitignored); Terraform reads the secret from it, so it never appears in the shell or the repository. The client ID is not secret and is in the tfvars.
+
+**Moving to another AWS account: update Google too.**
+
+1. Apply Terraform in the new account. The sign-in domain is `splat-studio-<account id>.auth.us-east-1.amazoncognito.com`.
+2. In Google Cloud console, Google Auth Platform, Clients, open the Splat Studio client and make sure its Authorized redirect URIs include `https://<that domain>/oauth2/idpresponse`. The client was created with both the development (`000000000000`) and personal (`000000000000`) URIs. If the domain ever changes (a custom domain, a different prefix or region), add the new URI. Google can take minutes to hours to apply a change; a mismatch shows as `redirect_uri_mismatch`.
+3. Set `invited_emails` in the new account's tfvars.
+4. Run `bun run config:write` in `SplatStudio` to regenerate the app's sign-in settings.
+
 ## Tuning
 
 Job settings are environment variables on the job: `TARGET_FRAMES` (default 240), `TOTAL_STEPS` (Brush steps, default 15000), `MIN_REGISTERED_RATIO` (default 0.4). The job fails with a plain-language message when too few frames line up.

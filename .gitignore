@@ -7,3 +7,5 @@ __pycache__/
 /reconstructions/
 /web/node_modules/
 /web/dist/
+/artifacts/
+/.secrets/
