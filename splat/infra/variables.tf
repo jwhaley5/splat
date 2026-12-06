@@ -15,9 +15,9 @@ variable "gpu_instance_types" {
 }
 
 variable "max_vcpus" {
-  description = "Caps GPU spend. 8 allows two g5.xlarge or g6.xlarge at once."
+  description = "Caps GPU spend. 16 allows two 2xlarge GPU instances at once."
   type        = number
-  default     = 8
+  default     = 16
 }
 
 variable "job_timeout_seconds" {
