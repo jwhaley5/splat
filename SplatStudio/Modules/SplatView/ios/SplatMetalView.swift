@@ -79,6 +79,31 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     setNeedsDisplay()
   }
 
+  /// Copies the stored splat to a temporary file named after the scan and offers it through the share sheet.
+  func share(cacheKey: String, name: String) throws {
+    guard let source = Self.cacheFile(for: cacheKey), FileManager.default.fileExists(atPath: source.path) else {
+      throw NSError(domain: "SplatView", code: 1, userInfo: [NSLocalizedDescriptionKey: "The splat is not saved on this device yet."])
+    }
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -_()"))
+    let cleaned = String(name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" })
+      .trimmingCharacters(in: .whitespaces)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SplatShare", isDirectory: true)
+    try? FileManager.default.removeItem(at: folder)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let copy = folder.appendingPathComponent("\(cleaned.isEmpty ? "splat" : String(cleaned.prefix(80))).ply")
+    do { try FileManager.default.linkItem(at: source, to: copy) } catch { try FileManager.default.copyItem(at: source, to: copy) }
+
+    guard let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+      .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController
+    else { throw NSError(domain: "SplatView", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unable to show the share sheet."]) }
+    var presenter = root
+    while let next = presenter.presentedViewController { presenter = next }
+    let sheet = UIActivityViewController(activityItems: [copy], applicationActivities: nil)
+    sheet.popoverPresentationController?.sourceView = self
+    sheet.popoverPresentationController?.sourceRect = CGRect(x: bounds.midX, y: bounds.maxY - 40, width: 1, height: 1)
+    presenter.present(sheet, animated: true)
+  }
+
   private func parse(_ file: URL, token: Int) {
     emit(["type": "loading"])
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in

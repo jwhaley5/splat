@@ -33,14 +33,14 @@
 
 ## 6. Scan library
 
-- [ ] 6.1 Fetch the cloud list and merge it with local scans by id, with a cached last list for offline use. Verify with unit tests for merge cases (local only, cloud only, both, offline) and by seeing the phone's scans on the simulator.
-- [ ] 6.2 Cloud-only cards and review screen: view splat, room size and status, without recording actions. Verify on the simulator with a scan recorded on the phone.
-- [ ] 6.3 Rename syncs to the service and shows on the other device after refresh; a failed sync says so. Verify by renaming on one device and refreshing the other.
-- [ ] 6.4 Save action in the viewer using the share sheet, offered only once the splat has loaded. Verify the exported `.ply` is named after the scan and opens in Files.
+- [ ] 6.1 Fetch the cloud list and merge it with local scans by id, with a cached last list for offline use. Verify with unit tests for merge cases (local only, cloud only, both, offline) and by seeing the phone's scans on the simulator. CODE WRITTEN and unit-tested (merge cases, saved list, offline fallback via the saved copy: 4 new tests). NOT YET SEEN ON TWO DEVICES.
+- [ ] 6.2 Cloud-only cards and review screen: view splat, room size and status, without recording actions. Verify on the simulator with a scan recorded on the phone. CODE WRITTEN (cloud-only cards and review screen without recording actions). NOT YET RUN ON A DEVICE.
+- [ ] 6.3 Rename syncs to the service and shows on the other device after refresh; a failed sync says so. Verify by renaming on one device and refreshing the other. CODE WRITTEN and unit-tested (saves locally, reports "not synced" when the service is unreachable, cloud-only scans rename the saved copy). NOT YET CHECKED ACROSS DEVICES.
+- [ ] 6.4 Save action in the viewer using the share sheet, offered only once the splat has loaded. Verify the exported `.ply` is named after the scan and opens in Files. CODE WRITTEN (Save .ply button after the splat loads, share sheet with `<scan name>.ply`). NOT YET RUN ON A DEVICE.
 
 ## 7. Migration and cleanup
 
-- [ ] 7.1 Claim script for ownerless scans with conditional writes. Verify a dry run lists them, a real run assigns them, and a second run changes nothing.
+- [x] 7.1 Claim script for ownerless scans with conditional writes. Verify a dry run lists them, a real run assigns them, and a second run changes nothing. DONE in development: dry run listed 3 ownerless scans, 2 were claimed for your account (the old failed `room-test-1` was skipped), and a second run claimed none. 12 script and API tests pass.
 - [ ] 7.2 Remove the shared-key check, route fallback, secret and config. Verify an old-style request is rejected, the new build still works, and `terraform plan` shows no key resources.
 - [ ] 7.3 Update the README and the status document with the sign-in setup, the Google client steps and the invite list. Verify by following them from a clean checkout.
 

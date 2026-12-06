@@ -1,5 +1,5 @@
 import { authedFetch } from "@/auth/authedApi";
-import type { RoomDimensions } from "../types";
+import type { CloudScanSummary, RoomDimensions } from "../types";
 
 export type StageTiming = {
     stage: string;
@@ -53,3 +53,10 @@ export const requestUploadUrls = (id: string, details: UploadDetails) =>
 
 export const fetchRemoteStatus = (id: string) =>
     call<RemoteStatus>(`/scans/${id}`);
+
+/** The signed-in user's scans, including ones recorded on other devices. */
+export const fetchCloudScans = () =>
+    call<{ scans: CloudScanSummary[] }>("/scans");
+
+export const renameCloudScan = (id: string, name: string) =>
+    call<{ id: string; name: string }>(`/scans/${id}`, "PATCH", { name });

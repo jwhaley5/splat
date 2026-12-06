@@ -40,15 +40,15 @@ def read_config() -> tuple[str, str, str]:
     return domain.group(1), client.group(1), api.group(1)
 
 
-def call_api(api: str, path: str, token: str | None) -> int:
+def call_api(api: str, path: str, token: str | None, want_body: bool = False):
     request = urllib.request.Request(api + path)
     if token:
         request.add_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
-            return response.status
+            return (response.status, json.loads(response.read())) if want_body else response.status
     except urllib.error.HTTPError as error:
-        return error.code
+        return (error.code, {}) if want_body else error.code
 
 
 def pkce_pair() -> tuple[str, str]:
@@ -162,7 +162,8 @@ def main() -> None:
     print("Refresh token returned:", "refresh_token" in tokens)
 
     print("API without a token is refused:", call_api(api, "/scans", None) == 401)
-    print("API with your access token lists scans:", call_api(api, "/scans", tokens["access_token"]) == 200)
+    status, listing = call_api(api, "/scans", tokens["access_token"], want_body=True)
+    print("API with your access token lists scans:", status == 200, f"({len(listing.get('scans', []))} in your library)")
     print("API hides a scan that does not exist:", call_api(api, "/scans/not-a-real-scan", tokens["access_token"]) == 404)
 
     refresh = tokens["refresh_token"]

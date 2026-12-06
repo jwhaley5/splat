@@ -23,4 +23,9 @@ final class HybridSplatView: HybridSplatViewSpec {
   }
 
   func resetView() throws { view.resetCamera() }
+
+  func shareSplat(cacheKey: String, name: String) throws {
+    do { try view.share(cacheKey: cacheKey, name: name) }
+    catch { throw RuntimeError(error.localizedDescription) }
+  }
 }

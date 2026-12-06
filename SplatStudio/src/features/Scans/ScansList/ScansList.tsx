@@ -14,7 +14,8 @@ const summary = (scans: ScanListing[]) => {
 };
 
 export const ScansList = () => {
-    const { data, isLoading, isError, error } = useScans();
+    const { data, isLoading, isError, error, syncing, syncFailed } =
+        useScans();
 
     return (
         <ScrollView layout={{ flex: 1 }}>
@@ -44,6 +45,17 @@ export const ScansList = () => {
                         layout={{ marginBottom: 12, marginLeft: 4 }}
                     >
                         {summary(data)}
+                        {syncing ? "  ·  Refreshing…" : ""}
+                    </Text>
+                )}
+                {syncFailed && (
+                    <Text
+                        color={colors.dangerText}
+                        fontSize={13}
+                        layout={{ marginBottom: 12, marginLeft: 4 }}
+                    >
+                        Couldn't refresh from the cloud. Showing what is saved
+                        on this device.
                     </Text>
                 )}
                 {data?.map((scan) => (

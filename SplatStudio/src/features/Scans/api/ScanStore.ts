@@ -1,11 +1,14 @@
 import type { Connection } from "nitro-sqlite";
 import type {
+    CloudScanRow,
+    CloudScanSummary,
     RecordingEvent,
     RemoteState,
     Scan,
     ScanListing,
     ScanStatus,
 } from "../types";
+import { mergeLibrary } from "../library";
 
 const transitions: Record<ScanStatus, ScanStatus[]> = {
     recording: ["finalizing", "failed", "interrupted"],
@@ -148,6 +151,55 @@ export class ScanStore {
         return result.rows._array;
     }
 
+    /** Replaces the saved cloud list with a fresh one. */
+    async replaceCloud(
+        scans: CloudScanSummary[],
+        fetchedAt: string,
+    ): Promise<void> {
+        await this.db.transaction(async (tx) => {
+            await tx.executeAsync("DELETE FROM cloud_scans");
+            for (const scan of scans) {
+                await tx.executeAsync(
+                    "INSERT INTO cloud_scans (id, name, created_at, duration_seconds, state, stage, updated_at, dimensions, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [
+                        scan.id,
+                        scan.name?.trim() || "Scan",
+                        scan.createdAt ?? fetchedAt,
+                        scan.durationSeconds,
+                        scan.state,
+                        scan.stage,
+                        scan.updatedAt,
+                        scan.dimensions ? JSON.stringify(scan.dimensions) : null,
+                        fetchedAt,
+                    ],
+                );
+            }
+        });
+    }
+
+    async listCloud(): Promise<CloudScanRow[]> {
+        const result = await this.db.executeAsync<CloudScanRow>(
+            "SELECT * FROM cloud_scans ORDER BY created_at DESC, id DESC",
+        );
+        return result.rows._array;
+    }
+
+    async getCloud(id: string): Promise<CloudScanRow | undefined> {
+        const result = await this.db.executeAsync<CloudScanRow>(
+            "SELECT * FROM cloud_scans WHERE id = ?",
+            [id],
+        );
+        return result.rows._array[0];
+    }
+
+    /** Renames the saved cloud copy, if there is one. The recording on this device is renamed separately. */
+    async renameCloud(id: string, name: string): Promise<void> {
+        await this.db.executeAsync(
+            "UPDATE cloud_scans SET name = ? WHERE id = ?",
+            [name.trim(), id],
+        );
+    }
+
     async reconcile(): Promise<void> {
         await this.db.executeAsync(
             "UPDATE scans SET status = 'interrupted', error = 'Recording did not finish before the app closed.' WHERE status IN ('recording', 'finalizing')",
@@ -157,9 +209,18 @@ export class ScanStore {
         );
     }
 
-    async listWithAvailability(
+    async listLibrary(
         fileExists: (path: string) => boolean,
     ): Promise<ScanListing[]> {
+        return mergeLibrary(
+            await this.listWithAvailability(fileExists),
+            await this.listCloud(),
+        );
+    }
+
+    async listWithAvailability(
+        fileExists: (path: string) => boolean,
+    ): Promise<(Scan & { available: boolean })[]> {
         const scans = await this.list();
         return scans.map((scan) => ({
             ...scan,

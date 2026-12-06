@@ -38,9 +38,16 @@ const subscribe = (listener: () => void) => {
 export const setRemote = async (id: string, view: RemoteView) => {
     views.set(id, view);
     listeners.forEach((listener) => listener());
-    await (
-        await getScanStore()
-    ).setRemote(id, view.state, view.stage ?? null, view.message ?? null);
+    try {
+        await (
+            await getScanStore()
+        ).setRemote(id, view.state, view.stage ?? null, view.message ?? null);
+    } catch (error) {
+        // A scan recorded on another device has no row here; its state lives in the saved cloud list.
+        if (!String(error).includes("Scan not found")) {
+            throw error;
+        }
+    }
 };
 
 const seed = (scan: Scan): RemoteView => ({

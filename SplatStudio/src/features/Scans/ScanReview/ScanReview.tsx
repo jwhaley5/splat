@@ -1,7 +1,7 @@
 import { Text, TextInput, View } from "nitro-ui-renderer";
 import { SplatArt } from "@/components/Brand";
 import { Button } from "@/components/Button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
@@ -9,8 +9,11 @@ import { theme } from "@/theme";
 import { getScanStore } from "../api/getScanStore";
 import { useRemoteStatus } from "../api/remoteStatus";
 import { StageTimeline } from "./StageTimeline";
+import { renameScan } from "../api/renameScan";
+import { renameCloudScan } from "../api/scanApi";
 import { uploadScan } from "../api/uploadScan";
 import { useScan } from "../api/useScan";
+import { parseDimensions } from "../library";
 import {
     formatDate,
     formatDimensions,
@@ -51,9 +54,12 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
     const camera = useCamera();
     const navigation = useRootNavigation();
     const [error, setError] = useState("");
-    const { scan, available } = details;
+    const { scan, available, cloudOnly } = details;
+    const inCloud = available || cloudOnly;
     const remote = useRemoteStatus(scan);
-    const dimensionsText = formatDimensions(remote.dimensions);
+    const dimensions =
+        remote.dimensions ?? parseDimensions(details.dimensions_json);
+    const dimensionsText = formatDimensions(dimensions);
     const canUpload =
         available &&
         (remote.state === "not_uploaded" || remote.state === "upload_failed");
@@ -67,7 +73,7 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
             url,
             cacheKey,
             title: scan.name,
-            dimensions: remote.dimensions,
+            dimensions,
         });
     };
 
@@ -109,7 +115,11 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                 fontWeight="semibold"
                 layout={{ marginTop: 12 }}
             >
-                {available ? "Scan recorded" : "Recording unavailable"}
+                {cloudOnly
+                    ? "Stored in your cloud"
+                    : available
+                      ? "Scan recorded"
+                      : "Recording unavailable"}
             </Text>
             <Text
                 color={colors.textMuted}
@@ -117,12 +127,14 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                 lineHeight={20}
                 layout={{ marginTop: 8, marginBottom: 20 }}
             >
-                {available
-                    ? "Your splat will appear here once reconstruction is available. For now, you can play back or share the recording."
-                    : (scan.error ??
-                      "The recording file is missing or the scan did not finish.")}
+                {cloudOnly
+                    ? "This scan was recorded on another device. You can view and save its splat here."
+                    : available
+                      ? "Your splat is built in the cloud once the scan has uploaded. You can also play back or share the recording."
+                      : (scan.error ??
+                        "The recording file is missing or the scan did not finish.")}
             </Text>
-            {available && (
+            {inCloud && (
                 <>
                     <Text
                         color={
@@ -224,13 +236,15 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                             </View>
                         </>
                     )}
-                    <View layout={{ alignSelf: "stretch" }}>
-                        <Button
-                            title="Play / share recording"
-                            variant="secondary"
-                            onPress={openRecording}
-                        />
-                    </View>
+                    {available && (
+                        <View layout={{ alignSelf: "stretch" }}>
+                            <Button
+                                title="Play / share recording"
+                                variant="secondary"
+                                onPress={openRecording}
+                            />
+                        </View>
+                    )}
                 </>
             )}
             {error !== "" && (
@@ -248,17 +262,41 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
 
 const ScanDetailsFooter = ({ details }: { details: ScanDetails }) => {
     const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const { scan } = details;
 
     const rename = (name: string) => {
         if (name.trim() === "") {
             return;
         }
-        getScanStore()
-            .then((store) => store.rename(scan.id, name))
-            .catch((reason) =>
-                setError(`Could not rename scan: ${String(reason)}`),
-            );
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+            getScanStore()
+                .then((store) =>
+                    renameScan(
+                        store,
+                        renameCloudScan,
+                        {
+                            id: scan.id,
+                            cloudOnly: details.cloudOnly,
+                            remote_state: scan.remote_state,
+                        },
+                        name,
+                    ),
+                )
+                .then(({ synced }) => {
+                    setError("");
+                    setNotice(
+                        synced
+                            ? ""
+                            : "Saved on this device. It has not synced to your other devices yet.",
+                    );
+                })
+                .catch((reason) =>
+                    setError(`Could not rename scan: ${String(reason)}`),
+                );
+        }, 700);
     };
 
     return (
@@ -280,6 +318,15 @@ const ScanDetailsFooter = ({ details }: { details: ScanDetails }) => {
                     .filter(Boolean)
                     .join("  ·  ")}
             </Text>
+            {notice !== "" && (
+                <Text
+                    color={colors.textMuted}
+                    fontSize={13}
+                    layout={{ marginTop: 8 }}
+                >
+                    {notice}
+                </Text>
+            )}
             {error !== "" && (
                 <Text
                     color={colors.dangerText}

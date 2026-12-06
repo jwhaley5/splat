@@ -53,6 +53,18 @@ The Google OAuth client is created by hand in the Google Cloud console (Google h
 3. Set `invited_emails` in the new account's tfvars.
 4. Run `bun run config:write` in `SplatStudio` to regenerate the app's sign-in settings.
 
+## Claiming scans from before accounts
+
+Scans uploaded before sign-in existed have no owner, so no one can see them. Assign them once to your account (find your user id with `python3 splat/auth/try_sign_in.py`, the "User id (sub)" line):
+
+```sh
+export AWS_PROFILE=development
+uv run --no-project --with boto3 python splat/auth/claim_scans.py --owner-sub <sub>          # list only
+uv run --no-project --with boto3 python splat/auth/claim_scans.py --owner-sub <sub> --apply  # claim
+```
+
+It only creates rows where none exist, so running it twice, or after another user has claimed a scan, changes nothing. `--skip <scan id>` leaves a scan alone.
+
 ## Tuning
 
 Job settings are environment variables on the job: `TARGET_FRAMES` (default 240), `TOTAL_STEPS` (Brush steps, default 15000), `MIN_REGISTERED_RATIO` (default 0.4). The job fails with a plain-language message when too few frames line up.

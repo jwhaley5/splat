@@ -53,6 +53,16 @@ export const SplatViewer = () => {
         };
     }, [viewer, url, cacheKey, attempt]);
 
+    const [saveError, setSaveError] = useState("");
+    const save = () => {
+        try {
+            setSaveError("");
+            viewer.shareSplat(cacheKey, title);
+        } catch (error) {
+            setSaveError(String(error));
+        }
+    };
+
     const ready = state.type === "ready";
     const size = formatDimensions(dimensions);
 
@@ -132,11 +142,32 @@ export const SplatViewer = () => {
                     >
                         Drag to orbit · pinch to zoom · two fingers to move
                     </Text>
-                    <Button
-                        title="Reset view"
-                        variant="secondary"
-                        onPress={() => viewer.resetView()}
-                    />
+                    <View
+                        layout={{
+                            flexDirection: "row",
+                            alignSelf: "stretch",
+                        }}
+                    >
+                        <View layout={{ flex: 1, marginRight: 8 }}>
+                            <Button
+                                title="Reset view"
+                                variant="secondary"
+                                onPress={() => viewer.resetView()}
+                            />
+                        </View>
+                        <View layout={{ flex: 1, marginLeft: 8 }}>
+                            <Button title="Save .ply" onPress={save} />
+                        </View>
+                    </View>
+                    {saveError !== "" && (
+                        <Text
+                            color={colors.dangerText}
+                            fontSize={13}
+                            layout={{ marginTop: 8 }}
+                        >
+                            {saveError}
+                        </Text>
+                    )}
                 </View>
             )}
         </View>

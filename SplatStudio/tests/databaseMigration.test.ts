@@ -5,6 +5,7 @@ import { migrateDatabase } from '../src/db/migrate'
 import { migrations } from '../src/db/migrations.generated'
 import { readMigrations } from '../db/generate'
 import { ScanStore } from '../src/features/Scans/api/ScanStore'
+import { renameScan } from '../src/features/Scans/api/renameScan'
 import { displayName, formatDuration, formatElapsed, formatShortDate, scanBadge } from '../src/features/Scans/format'
 import { buildTimeline, totalSeconds } from '../src/features/Scans/timeline'
 
@@ -32,8 +33,8 @@ describe('scan database migration', () => {
     const db = adapter(sqlite)
     await migrateDatabase(db)
     await migrateDatabase(db)
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 3 })
-    expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'photos' }, { name: 'scans' }])
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 4 })
+    expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'cloud_scans' }, { name: 'photos' }, { name: 'scans' }])
     sqlite.close()
   })
 
@@ -42,7 +43,7 @@ describe('scan database migration', () => {
     sqlite.exec("CREATE TABLE photos (filename TEXT PRIMARY KEY, indexed_at TEXT NOT NULL); INSERT INTO photos VALUES ('existing.jpg', 'date'); PRAGMA user_version=1")
     await migrateDatabase(adapter(sqlite))
     expect(sqlite.query('SELECT filename FROM photos').get()).toEqual({ filename: 'existing.jpg' })
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 3 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 4 })
     sqlite.close()
   })
 
@@ -152,7 +153,7 @@ describe('SQL migration files', () => {
     for (const migration of await readMigrations()) {
       for (const statement of migration.statements) sqlite.exec(statement)
     }
-    expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'photos' }, { name: 'scans' }])
+    expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'cloud_scans' }, { name: 'photos' }, { name: 'scans' }])
     sqlite.close()
   })
 })
@@ -237,5 +238,91 @@ describe('scan list display', () => {
     expect(scanBadge({ status: 'complete' }, true, remote)).toEqual({ label: 'Splat ready', tone: 'ready' })
     expect(scanBadge({ status: 'complete' }, true, { state: 'queued' }).label).toBe('Waiting for a GPU')
     expect(scanBadge({ status: 'complete' }, true, { state: 'upload_failed' }).tone).toBe('danger')
+  })
+
+  test('replaces the saved cloud list as a whole and reads it back', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    const dims = { metric: true, unit: 'm', width_m: 5.1, depth_m: 4, height_m: 2.5, footprint_m2: 20.4 }
+    await scans.replaceCloud(
+      [
+        { id: 'a', name: 'Kitchen', createdAt: '2026-12-05T10:00:00Z', durationSeconds: 61, state: 'ready', stage: 'done', updatedAt: '2026-12-05T11:00:00Z', dimensions: dims as never },
+        { id: 'b', name: null, createdAt: null, durationSeconds: null, state: 'processing', stage: 'colmap', updatedAt: null, dimensions: null },
+      ],
+      '2026-12-06T00:00:00Z',
+    )
+    const rows = await scans.listCloud()
+    expect(rows.map((row) => row.id)).toEqual(['b', 'a'])
+    expect(rows[0]).toMatchObject({ name: 'Scan', created_at: '2026-12-06T00:00:00Z', state: 'processing' })
+    expect(JSON.parse((await scans.getCloud('a'))!.dimensions!)).toMatchObject({ width_m: 5.1 })
+    await scans.replaceCloud([], '2026-12-06T01:00:00Z')
+    expect(await scans.listCloud()).toEqual([])
+    sqlite.close()
+  })
+
+  test('the library shows a scan once and adds scans recorded elsewhere', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    await scans.create('here', 'Local name', '2026-12-04T00:00:00Z')
+    await scans.transition('here', 'recording', 'finalizing')
+    await scans.transition('here', 'finalizing', 'complete', 5)
+    await scans.replaceCloud(
+      [
+        { id: 'here', name: 'Renamed elsewhere', createdAt: '2026-12-04T00:00:00Z', durationSeconds: 5, state: 'ready', stage: 'done', updatedAt: null, dimensions: null },
+        { id: 'there', name: 'Other phone', createdAt: '2026-12-05T00:00:00Z', durationSeconds: 9, state: 'processing', stage: 'train', updatedAt: null, dimensions: null },
+      ],
+      '2026-12-06T00:00:00Z',
+    )
+    const library = await scans.listLibrary(() => true)
+    expect(library.map((scan) => [scan.id, scan.cloudOnly, scan.name])).toEqual([
+      ['there', true, 'Other phone'],
+      ['here', false, 'Renamed elsewhere'],
+    ])
+    expect(library[1]).toMatchObject({ available: true, remote_state: 'ready' })
+    expect(library[0]).toMatchObject({ available: false, remote_state: 'processing', status: 'complete' })
+    sqlite.close()
+  })
+
+  test('renaming keeps the name on the device when the service cannot be reached', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    await scans.create('up', 'First', '2026-12-04T00:00:00Z')
+    await scans.setRemote('up', 'ready')
+    const sent: string[] = []
+    const ok = async (_id: string, name: string) => { sent.push(name) }
+    const down = async () => { throw new Error('offline') }
+
+    expect(await renameScan(scans, ok, { id: 'up', cloudOnly: false, remote_state: 'ready' }, '  Second  ')).toEqual({ synced: true })
+    expect(sent).toEqual(['Second'])
+    expect((await scans.get('up'))!.name).toBe('Second')
+
+    expect(await renameScan(scans, down, { id: 'up', cloudOnly: false, remote_state: 'ready' }, 'Third')).toEqual({ synced: false })
+    expect((await scans.get('up'))!.name).toBe('Third')
+
+    await scans.create('never', 'Draft', '2026-12-04T00:00:00Z')
+    expect(await renameScan(scans, down, { id: 'never', cloudOnly: false, remote_state: 'not_uploaded' }, 'Kept')).toEqual({ synced: true })
+    expect((await scans.get('never'))!.name).toBe('Kept')
+    sqlite.close()
+  })
+
+  test('renaming a scan recorded elsewhere changes only the saved cloud copy and the service', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    await scans.replaceCloud([{ id: 'there', name: 'Old', createdAt: '2026-12-05T00:00:00Z', durationSeconds: 9, state: 'ready', stage: 'done', updatedAt: null, dimensions: null }], '2026-12-06T00:00:00Z')
+    const sent: string[] = []
+    const outcome = await renameScan(scans, async (_id, name) => { sent.push(name) }, { id: 'there', cloudOnly: true, remote_state: 'ready' }, 'New')
+    expect(outcome).toEqual({ synced: true })
+    expect(sent).toEqual(['New'])
+    expect((await scans.getCloud('there'))!.name).toBe('New')
+    expect(await scans.get('there')).toBeUndefined()
+    sqlite.close()
   })
 })

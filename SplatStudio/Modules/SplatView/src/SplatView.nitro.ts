@@ -12,4 +12,6 @@ export declare class SplatView extends View {
   load(url: string, cacheKey: string): void
   /** Returns the camera to its starting view. */
   resetView(): void
+  /** Opens the system share sheet with the stored splat as `<name>.ply` (Save to Files, AirDrop). Throws when the splat is not stored yet. */
+  shareSplat(cacheKey: string, name: string): void
 }

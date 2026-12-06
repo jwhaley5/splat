@@ -43,3 +43,7 @@ output "user_pool_client_id" {
 output "auth_issuer" {
   value = "https://cognito-idp.${var.region}.amazonaws.com/${aws_cognito_user_pool.users.id}"
 }
+
+output "scan_table" {
+  value = aws_dynamodb_table.scans.name
+}

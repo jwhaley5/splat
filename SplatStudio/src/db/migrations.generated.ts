@@ -46,4 +46,21 @@ export const migrations: readonly Migration[] = [
       `ALTER TABLE scans ADD COLUMN remote_message TEXT`,
     ],
   },
+  {
+    version: 4,
+    name: 'create_cloud_scans',
+    statements: [
+      `CREATE TABLE cloud_scans (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  duration_seconds REAL,
+  state TEXT NOT NULL,
+  stage TEXT,
+  updated_at TEXT,
+  dimensions TEXT,
+  fetched_at TEXT NOT NULL
+)`,
+    ],
+  },
 ]

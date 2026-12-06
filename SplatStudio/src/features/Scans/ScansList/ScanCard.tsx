@@ -19,15 +19,17 @@ const { colors } = theme;
 export const ScanCard = ({ scan }: { scan: ScanListing }) => {
     const navigation = useRootNavigation();
     const remote = useRemoteStatus(scan);
-    const badge = scanBadge(scan, scan.available, remote);
+    const openable = scan.available || scan.cloudOnly;
+    const badge = scanBadge(scan, openable, remote);
     const detail = [
         formatShortDate(scan.created_at),
         formatDuration(scan.duration_seconds),
+        scan.cloudOnly ? "In your cloud" : "",
     ]
         .filter(Boolean)
         .join("  ·  ");
     const note =
-        scan.available && remote.state === "processing"
+        openable && remote.state === "processing"
             ? remote.draftUrl
                 ? "Draft ready. Still refining."
                 : remote.message
@@ -37,12 +39,12 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
 
     return (
         <Pressable
-            disabled={!scan.available}
+            disabled={!openable}
             onPress={() => navigation.navigate("Review", { id: scan.id })}
             {...styles.card}
         >
             <View {...styles.tile}>
-                <BrandMark size={30} opacity={scan.available ? 1 : 0.4} />
+                <BrandMark size={30} opacity={openable ? 1 : 0.4} />
             </View>
             <View layout={{ flex: 1 }}>
                 <Text
@@ -73,7 +75,7 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                     </Text>
                 ) : null}
             </View>
-            {scan.available && (
+            {openable && (
                 <Text
                     color={colors.textSubtle}
                     fontSize={26}
