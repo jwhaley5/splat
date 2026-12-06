@@ -89,6 +89,7 @@ resource "aws_codebuild_project" "pipeline_image" {
           commands:
             - |
               set -e
+              if [ "$CODEBUILD_BUILD_SUCCEEDING" != "1" ]; then echo "Build failed, not pushing"; exit 1; fi
               if [ "$TARGET" = "base" ]; then docker push $ECR_REPO:$BASE_TAG; else docker push $ECR_REPO:$IMAGE_TAG; fi
     EOT
   }

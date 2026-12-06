@@ -21,6 +21,8 @@
 - [ ] 3.5 Confirm COLMAP used the GPU in the cloud (summary field) and compare its time with the CPU run.
 - [ ] 3.6 Write a failed status when a job dies without writing one (rule on Batch job failure) and replace the raw training error with a plain-language message.
 
+- [ ] 3.7 Keep the registration and alignment figures when a job fails after COLMAP (write a partial summary next to the cached dataset). Verify by failing a job at training and reading the figures from storage.
+
 ## 4. Alignment
 
 - [x] 4.1 Fit and apply the ARKit alignment with trust checks. Verified by unit tests on synthetic paths (scale, outlier rejection, straight line, noise).
