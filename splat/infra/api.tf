@@ -46,6 +46,15 @@ data "aws_iam_policy_document" "api" {
     resources = ["${aws_s3_bucket.scans.arn}/scans/*"]
   }
   statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.scans.arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["scans/*"]
+    }
+  }
+  statement {
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [aws_secretsmanager_secret.api_key.arn]
   }

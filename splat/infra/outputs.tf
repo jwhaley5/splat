@@ -21,3 +21,8 @@ output "job_queue" {
 output "job_definition" {
   value = aws_batch_job_definition.pipeline.name
 }
+
+output "api_key" {
+  value     = random_password.api_key.result
+  sensitive = true
+}

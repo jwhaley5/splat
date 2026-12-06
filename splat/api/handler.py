@@ -4,13 +4,18 @@ import os
 import re
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 BUCKET = os.environ["BUCKET"]
 SECRET_ARN = os.environ["API_KEY_SECRET_ARN"]
 URL_SECONDS = 3600
 
-s3 = boto3.client("s3")
+s3 = boto3.client(
+    "s3",
+    region_name=os.environ["AWS_REGION"],
+    config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
+)
 secrets = boto3.client("secretsmanager")
 SCAN_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 _api_key = None

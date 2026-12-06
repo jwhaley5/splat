@@ -8,3 +8,6 @@ android/.kotlin/
 android/local.properties
 android/**/build/
 android/**/.cxx/
+
+# Generated from Terraform outputs; contains the API key.
+/src/config.local.ts

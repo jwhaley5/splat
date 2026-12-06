@@ -62,3 +62,14 @@ resource "aws_ecr_lifecycle_policy" "pipeline" {
     }]
   })
 }
+
+resource "aws_s3_bucket_cors_configuration" "scans" {
+  bucket = aws_s3_bucket.scans.id
+
+  cors_rule {
+    allowed_methods = ["GET", "HEAD"]
+    allowed_origins = ["*"]
+    allowed_headers = ["*"]
+    max_age_seconds = 3600
+  }
+}
