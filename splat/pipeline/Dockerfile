@@ -2,7 +2,7 @@
 # Built for linux/amd64 (AWS Batch G5/G6). The NVIDIA driver comes from the host through the NVIDIA
 # container runtime. CUDA libraries come from the PyTorch wheels, and gsplat is a prebuilt wheel, so
 # nothing compiles here and the image needs no CUDA toolkit.
-FROM ubuntu:22.04
+FROM public.ecr.aws/docker/library/ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
