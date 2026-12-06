@@ -56,8 +56,11 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
 
     const viewSplat = (url: string) => {
         try {
+            // A signed link has no file extension, so the viewer needs the filename to know the format.
             camera.openUrl(
-                `https://superspl.at/editor?load=${encodeURIComponent(url)}`,
+                `https://superspl.at/editor?load=${encodeURIComponent(
+                    url,
+                )}&filename=scene.ply`,
             );
         } catch (reason) {
             setError(String(reason));
