@@ -38,6 +38,10 @@ The job SHALL NOT apply an alignment unless it has enough paired frames, a camer
 ### Requirement: Work without poses
 The job SHALL produce a splat for a scan that has no pose file, without real-world scale.
 
+#### Scenario: Damaged pose file
+- **WHEN** the pose file has truncated or malformed lines, or alignment fails for any reason
+- **THEN** unreadable lines are skipped and the splat is still produced, unaligned if the remaining poses cannot be trusted
+
 #### Scenario: Camera-mode scan
 - **WHEN** a scan was recorded without ARKit
 - **THEN** processing completes and the summary does not claim real-world scale

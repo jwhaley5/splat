@@ -55,8 +55,12 @@ def reconstruct(
         )
 
     alignment = None
+    align_error = None
     if poses is not None and frame_times:
-        alignment = align_reconstruction(model, frame_times, poses)
+        try:
+            alignment = align_reconstruction(model, frame_times, poses)
+        except Exception as error:  # noqa: BLE001 - alignment is optional; never lose the reconstruction over it
+            align_error = f"{type(error).__name__}: {error}"
 
     sparse = work / "sparse" / "0"
     sparse.mkdir(parents=True)
@@ -68,6 +72,7 @@ def reconstruct(
         "align_scale": None if alignment is None else round(alignment.scale, 4),
         "align_rmse_m": None if alignment is None else round(alignment.rmse, 3),
         "align_frames": None if alignment is None else alignment.inliers,
+        "align_error": align_error,
         "registered_frames": registered,
         "total_frames": total,
         "registered_ratio": round(ratio, 3),

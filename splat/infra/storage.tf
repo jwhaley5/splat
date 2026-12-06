@@ -27,6 +27,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "scans" {
   bucket = aws_s3_bucket.scans.id
 
   rule {
+    id     = "expire-saved-reconstructions"
+    status = "Enabled"
+    filter {
+      prefix = "work/"
+    }
+    expiration {
+      days = 7
+    }
+  }
+
+  rule {
     id     = "abort-stale-uploads"
     status = "Enabled"
     filter {

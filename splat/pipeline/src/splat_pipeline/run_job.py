@@ -52,7 +52,8 @@ def main() -> int:
         print(f"Unexpected key: {args.key}", file=sys.stderr)
         return 2
     prefix = f"scans/{match.group(1)}"
-    cache_key = f"{prefix}/work/dataset.tar"
+    cache_key = f"work/{match.group(1)}/dataset.tar"  # its own prefix so a lifecycle rule can expire it
+    legacy_cache_key = f"{prefix}/work/dataset.tar"
 
     s3 = boto3.client("s3")
     status = Status(s3, args.bucket, prefix)
@@ -68,10 +69,14 @@ def main() -> int:
 
     try:
         dataset = work / "dataset"
-        if reuse and object_exists(s3, args.bucket, cache_key):
+        saved = next(
+            (key for key in (cache_key, legacy_cache_key) if reuse and object_exists(s3, args.bucket, key)),
+            None,
+        )
+        if saved:
             status.update("processing", "download", "Using the saved camera positions.")
             archive = work / "dataset.tar"
-            s3.download_file(args.bucket, cache_key, str(archive))
+            s3.download_file(args.bucket, saved, str(archive))
             unpack(archive, dataset)
             archive.unlink()
             summary["reused_dataset"] = True

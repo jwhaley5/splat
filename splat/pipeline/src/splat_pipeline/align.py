@@ -34,15 +34,25 @@ class Alignment:
 
 
 def read_arkit_positions(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Times (seconds into the video) and camera positions (metres) from poses.jsonl."""
+    """Times (seconds into the video) and camera positions (metres) from poses.jsonl.
+
+    Lines that are truncated or malformed are skipped, so one bad line cannot lose the whole file.
+    """
     times, positions = [], []
     with path.open() as handle:
         for line in handle:
-            row = json.loads(line)
-            if "matrix" not in row or row.get("tracking") not in TRUSTED_TRACKING:
+            try:
+                row = json.loads(line)
+                if "matrix" not in row or row.get("tracking") not in TRUSTED_TRACKING:
+                    continue
+                moment = float(row["t"])
+                translation = [float(value) for value in row["matrix"][12:15]]
+            except (ValueError, KeyError, TypeError):
                 continue
-            times.append(row["t"])
-            positions.append(row["matrix"][12:15])  # column-major, so these are the translation
+            if len(translation) != 3:
+                continue
+            times.append(moment)
+            positions.append(translation)  # column-major matrix, so these are the translation
     return np.array(times, dtype=np.float64), np.array(positions, dtype=np.float64)
 
 

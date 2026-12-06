@@ -87,7 +87,7 @@ def status(scan_id):
 
 def handler(event, _context):
     supplied = (event.get("headers") or {}).get("x-api-key", "")
-    if not hmac.compare_digest(supplied, api_key()):
+    if not hmac.compare_digest(supplied.encode(), api_key().encode()):
         return respond(401, {"error": "unauthorized"})
     scan_id = (event.get("pathParameters") or {}).get("id", "")
     if not SCAN_ID.match(scan_id):

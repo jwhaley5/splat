@@ -65,3 +65,24 @@ def test_reads_arkit_positions_and_skips_untrusted_frames(tmp_path):
     times, positions = read_arkit_positions(file)
     assert times.tolist() == [0.0, 2.0]
     assert positions_at(times, positions, np.array([1.0]))[0].tolist() == [2.0, 1.0, 2.0]
+
+
+def test_skips_truncated_and_malformed_lines(tmp_path):
+    good = json.dumps(
+        {"t": 0.0, "tracking": "normal", "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1.0, 2.0, 3.0, 1]}
+    )
+    file = tmp_path / "poses.jsonl"
+    file.write_text(
+        "\n".join(
+            [
+                good,
+                '{"t": 1.0, "tracking": "normal", "matrix": [1, 0, 0',  # truncated mid-write
+                json.dumps({"tracking": "normal", "matrix": list(range(16))}),  # no time
+                json.dumps({"t": 2.0, "tracking": "normal", "matrix": [1, 2]}),  # matrix too short
+                "not json at all",
+            ]
+        )
+    )
+    times, positions = read_arkit_positions(file)
+    assert times.tolist() == [0.0]
+    assert positions.tolist() == [[1.0, 2.0, 3.0]]

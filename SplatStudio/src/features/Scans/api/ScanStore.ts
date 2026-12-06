@@ -152,6 +152,9 @@ export class ScanStore {
         await this.db.executeAsync(
             "UPDATE scans SET status = 'interrupted', error = 'Recording did not finish before the app closed.' WHERE status IN ('recording', 'finalizing')",
         );
+        await this.db.executeAsync(
+            "UPDATE scans SET remote_state = 'upload_failed', remote_stage = 'upload', remote_message = 'The upload did not finish before the app closed. Try again.' WHERE remote_state = 'uploading'",
+        );
     }
 
     async listWithAvailability(

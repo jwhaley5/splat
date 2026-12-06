@@ -119,6 +119,21 @@ describe('scan database migration', () => {
     sqlite.close()
   })
 
+  test('reconcile makes an upload left unfinished retryable', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    await scans.create('a', 'A', '2026-01-01')
+    await scans.create('b', 'B', '2026-01-02')
+    await scans.setRemote('a', 'uploading', 'upload', 'Uploading the scan.')
+    await scans.setRemote('b', 'queued', 'queued', 'Waiting for a GPU.')
+    await scans.reconcile()
+    expect(await scans.get('a')).toMatchObject({ remote_state: 'upload_failed', remote_stage: 'upload' })
+    expect(await scans.get('b')).toMatchObject({ remote_state: 'queued' })
+    sqlite.close()
+  })
+
   test('rejects a database newer than the last migration', async () => {
     const sqlite = new Database(':memory:')
     sqlite.exec('PRAGMA user_version = 99')
