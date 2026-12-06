@@ -12,8 +12,11 @@ class Status:
     Every update replaces the whole file, so the app can read the full history at any time.
     """
 
-    def __init__(self, s3, bucket: str, prefix: str):
+    def __init__(self, s3, bucket: str, prefix: str, record=None):
         self._s3 = s3
+        self._record = record
+        self._recorded: tuple[str, str] | None = None
+        self._record_extra: dict = {}
         self._bucket = bucket
         self._key = f"{prefix}/status.json"
         self._job_started_at = _now()
@@ -23,6 +26,10 @@ class Status:
     def set(self, **fields) -> None:
         """Fields kept in every later update, such as the step a draft splat came from."""
         self._extra.update(fields)
+
+    def record_fields(self, **fields) -> None:
+        """Fields for the scan table only, sent with the next state change (for example quality figures)."""
+        self._record_extra.update(fields)
 
     def _close_open_stage(self, at: str, failed: bool = False) -> None:
         if self._stages and self._stages[-1]["endedAt"] is None:
@@ -54,3 +61,13 @@ class Status:
             Body=json.dumps(body).encode(),
             ContentType="application/json",
         )
+        if self._record is not None and self._recorded != (state, stage):
+            self._recorded = (state, stage)
+            self._record.update(
+                state=state,
+                stage=stage,
+                message=message,
+                updatedAt=at,
+                **{key: extra[key] for key in ("dimensions",) if key in extra},
+                **self._record_extra,
+            )

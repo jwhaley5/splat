@@ -2,6 +2,8 @@ import { Text, View } from "nitro-ui-renderer";
 import { SplatArt, Wordmark } from "@/components/Brand";
 import { Button } from "@/components/Button";
 import { ScreenView } from "@/components/ScreenView";
+import { signOut } from "@/auth/session";
+import { useSession } from "@/auth/useSession";
 import { useCameraAvailable } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { theme } from "@/theme";
@@ -11,6 +13,7 @@ const { colors } = theme;
 export const MenuScreen = () => {
     const navigation = useRootNavigation();
     const cameraAvailable = useCameraAvailable();
+    const { email, busy } = useSession();
 
     const randomSplats = {};
     return (
@@ -72,14 +75,31 @@ export const MenuScreen = () => {
                         Camera capture is currently available on iOS.
                     </Text>
                 )}
-                <Text
-                    color={colors.textSubtle}
-                    fontSize={13}
-                    layout={{ marginTop: 18 }}
-                >
-                    Captures stay on this device. Splat creation is coming
-                    later.
-                </Text>
+                {email !== undefined && (
+                    <View
+                        layout={{
+                            marginTop: 24,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                        }}
+                    >
+                        <Text
+                            color={colors.textSubtle}
+                            fontSize={13}
+                            layout={{ flex: 1, marginRight: 12 }}
+                            numberOfLines={1}
+                        >
+                            {`Signed in as ${email}`}
+                        </Text>
+                        <Button
+                            title={busy ? "Signing out…" : "Sign out"}
+                            variant="secondary"
+                            disabled={busy}
+                            onPress={() => void signOut()}
+                        />
+                    </View>
+                )}
             </View>
         </ScreenView>
     );

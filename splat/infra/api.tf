@@ -58,6 +58,13 @@ data "aws_iam_policy_document" "api" {
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [aws_secretsmanager_secret.api_key.arn]
   }
+  statement {
+    actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
+    resources = [
+      aws_dynamodb_table.scans.arn,
+      "${aws_dynamodb_table.scans.arn}/index/by-scan",
+    ]
+  }
 }
 
 resource "aws_iam_role_policy" "api" {
@@ -82,8 +89,8 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      BUCKET             = aws_s3_bucket.scans.id
-      API_KEY_SECRET_ARN = aws_secretsmanager_secret.api_key.arn
+      BUCKET     = aws_s3_bucket.scans.id
+      TABLE_NAME = aws_dynamodb_table.scans.name
     }
   }
 
@@ -103,10 +110,12 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 resource "aws_apigatewayv2_route" "api" {
-  for_each  = toset(["POST /scans/{id}/upload", "GET /scans/{id}"])
-  api_id    = aws_apigatewayv2_api.api.id
-  route_key = each.value
-  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+  for_each           = toset(["POST /scans/{id}/upload", "GET /scans/{id}", "GET /scans", "PATCH /scans/{id}"])
+  api_id             = aws_apigatewayv2_api.api.id
+  route_key          = each.value
+  target             = "integrations/${aws_apigatewayv2_integration.api.id}"
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.jwt.id
 }
 
 resource "aws_apigatewayv2_stage" "api" {

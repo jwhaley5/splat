@@ -13,6 +13,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from . import colmap, frames
+from .scans import ScanRecord
 from .status import Status
 
 KEY = re.compile(r"^scans/([A-Za-z0-9-]{1,64})/input/scan\.mov$")
@@ -56,7 +57,7 @@ def main() -> int:
     legacy_cache_key = f"{prefix}/work/dataset.tar"
 
     s3 = boto3.client("s3")
-    status = Status(s3, args.bucket, prefix)
+    status = Status(s3, args.bucket, prefix, ScanRecord.from_environment(match.group(1)))
     target_frames = int(os.environ.get("TARGET_FRAMES", "240"))
     steps = int(os.environ.get("TOTAL_STEPS", "15000"))
     min_ratio = float(os.environ.get("MIN_REGISTERED_RATIO", "0.4"))
@@ -142,6 +143,14 @@ def main() -> int:
         )
         s3.delete_object(Bucket=args.bucket, Key=f"{prefix}/output/scene-draft.ply")
         status.set(draftStep=None)
+        status.record_fields(
+            valPsnr=summary.get("val_psnr"),
+            gaussians=summary.get("gaussians"),
+            registeredRatio=summary.get("registered_ratio"),
+            alignRmseM=summary.get("align_rmse_m"),
+            metricScale=summary.get("metric_scale"),
+            totalSeconds=summary.get("total_seconds"),
+        )
         status.update("ready", "done", "Your splat is ready.", dimensions=summary.get("dimensions"))
         return 0
     except frames.PipelineError as error:

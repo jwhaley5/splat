@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "auth"
+  ],
+  "apple": {
+    "moduleName": "Auth"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "auth"
+    ],
+    "cxxLibName": "Auth"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

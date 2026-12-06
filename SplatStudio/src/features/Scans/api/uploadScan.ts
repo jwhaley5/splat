@@ -11,7 +11,11 @@ export const uploadScan = async (camera: Camera, scan: Scan) => {
         message: "Uploading the scan.",
     });
     try {
-        const urls = await requestUploadUrls(scan.id);
+        const urls = await requestUploadUrls(scan.id, {
+            name: scan.name,
+            createdAt: scan.created_at,
+            durationSeconds: scan.duration_seconds,
+        });
         if (camera.posesExist(scan.relative_path)) {
             await camera.uploadScanFile(
                 scan.relative_path,

@@ -1,4 +1,4 @@
-import { apiConfig } from "@/config.local";
+import { authedFetch } from "@/auth/authedApi";
 import type { RoomDimensions } from "../types";
 
 export type StageTiming = {
@@ -24,13 +24,22 @@ export type RemoteStatus = {
 
 type UploadUrls = { videoUrl: string; posesUrl: string };
 
+export type UploadDetails = {
+    name: string;
+    createdAt: string;
+    durationSeconds: number | null;
+};
+
 const call = async <T>(
     path: string,
-    method: "GET" | "POST" = "GET",
+    method: "GET" | "POST" | "PATCH" = "GET",
+    body?: unknown,
 ): Promise<T> => {
-    const response = await fetch(`${apiConfig.url}${path}`, {
+    const response = await authedFetch(path, {
         method,
-        headers: { "x-api-key": apiConfig.key },
+        headers:
+            body === undefined ? undefined : { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
         throw new Error(`The scan service returned ${response.status}.`);
@@ -38,8 +47,9 @@ const call = async <T>(
     return (await response.json()) as T;
 };
 
-export const requestUploadUrls = (id: string) =>
-    call<UploadUrls>(`/scans/${id}/upload`, "POST");
+/** Registers the scan as the signed-in user's and returns the links to upload it with. */
+export const requestUploadUrls = (id: string, details: UploadDetails) =>
+    call<UploadUrls>(`/scans/${id}/upload`, "POST", details);
 
 export const fetchRemoteStatus = (id: string) =>
     call<RemoteStatus>(`/scans/${id}`);

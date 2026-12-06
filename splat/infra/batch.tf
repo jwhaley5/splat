@@ -94,6 +94,14 @@ data "aws_iam_policy_document" "job" {
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.scans.arn]
   }
+  statement {
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.scans.arn]
+  }
+  statement {
+    actions   = ["dynamodb:Query"]
+    resources = ["${aws_dynamodb_table.scans.arn}/index/by-scan"]
+  }
 }
 
 resource "aws_iam_role_policy" "job" {
@@ -205,6 +213,7 @@ resource "aws_batch_job_definition" "pipeline" {
     ]
     environment = [
       { name = "NVIDIA_DRIVER_CAPABILITIES", value = "compute,utility,graphics" },
+      { name = "TABLE_NAME", value = aws_dynamodb_table.scans.name },
     ]
     logConfiguration = {
       logDriver = "awslogs"

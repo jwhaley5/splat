@@ -30,13 +30,25 @@ REDIRECT = f"http://localhost:{PORT}/callback"
 CONFIG = Path(__file__).resolve().parents[2] / "SplatStudio" / "src" / "config.local.ts"
 
 
-def read_config() -> tuple[str, str]:
+def read_config() -> tuple[str, str, str]:
     text = CONFIG.read_text()
     domain = re.search(r'domain:\s*"([^"]+)"', text)
     client = re.search(r'clientId:\s*"([^"]+)"', text)
-    if not domain or not client:
+    api = re.search(r'url:\s*"([^"]+)"', text)
+    if not domain or not client or not api:
         sys.exit("Run `bun run config:write` in SplatStudio first.")
-    return domain.group(1), client.group(1)
+    return domain.group(1), client.group(1), api.group(1)
+
+
+def call_api(api: str, path: str, token: str | None) -> int:
+    request = urllib.request.Request(api + path)
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
 
 
 def pkce_pair() -> tuple[str, str]:
@@ -103,7 +115,7 @@ def main() -> None:
     parser.add_argument("--keep", action="store_true", help="do not revoke the session at the end")
     args = parser.parse_args()
 
-    domain, client_id = read_config()
+    domain, client_id, api = read_config()
     verifier, challenge = pkce_pair()
     state = secrets.token_urlsafe(16)
     url = f"{domain}/oauth2/authorize?" + urllib.parse.urlencode(
@@ -148,6 +160,10 @@ def main() -> None:
     print("Access token: token_use =", access.get("token_use"), "| client_id matches:", access.get("client_id") == client_id)
     print("Access token lifetime (s):", access["exp"] - access["iat"])
     print("Refresh token returned:", "refresh_token" in tokens)
+
+    print("API without a token is refused:", call_api(api, "/scans", None) == 401)
+    print("API with your access token lists scans:", call_api(api, "/scans", tokens["access_token"]) == 200)
+    print("API hides a scan that does not exist:", call_api(api, "/scans/not-a-real-scan", tokens["access_token"]) == 404)
 
     refresh = tokens["refresh_token"]
     status, renewed = post(

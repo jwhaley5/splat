@@ -1,39 +1,49 @@
-import hmac
 import json
 import os
 import re
+from datetime import datetime, timezone
+from decimal import Decimal
 
 import boto3
+from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
 BUCKET = os.environ["BUCKET"]
-SECRET_ARN = os.environ["API_KEY_SECRET_ARN"]
+TABLE = os.environ["TABLE_NAME"]
 URL_SECONDS = 3600
+MAX_NAME = 200
+MAX_SCANS = 500
 
 s3 = boto3.client(
     "s3",
     region_name=os.environ["AWS_REGION"],
     config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
 )
-secrets = boto3.client("secretsmanager")
+table = boto3.resource("dynamodb", region_name=os.environ["AWS_REGION"]).Table(TABLE)
 SCAN_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
-_api_key = None
 
 
-def api_key():
-    global _api_key
-    if _api_key is None:
-        _api_key = secrets.get_secret_value(SecretId=SECRET_ARN)["SecretString"]
-    return _api_key
+def to_json(value):
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    raise TypeError(f"Not serializable: {type(value)}")
 
 
 def respond(status, body):
     return {
         "statusCode": status,
         "headers": {"content-type": "application/json"},
-        "body": json.dumps(body),
+        "body": json.dumps(body, default=to_json),
     }
+
+
+def not_found():
+    return respond(404, {"error": "not found"})
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
 
 
 def scan_key(scan_id, name):
@@ -56,7 +66,84 @@ def head(key):
         raise
 
 
-def upload_urls(scan_id):
+def owner_of(event):
+    """The signed-in user's id. API Gateway has already checked the token, so this is trusted."""
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    return claims.get("sub")
+
+
+def body_of(event):
+    try:
+        body = json.loads(event.get("body") or "{}")
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def clean_name(value):
+    if not isinstance(value, str):
+        return None
+    name = value.strip()
+    return name[:MAX_NAME] if name else None
+
+
+def get_item(owner, scan_id):
+    return table.get_item(Key={"ownerSub": owner, "scanId": scan_id}).get("Item")
+
+
+def owned_by_someone_else(owner, scan_id):
+    found = table.query(
+        IndexName="by-scan", KeyConditionExpression=Key("scanId").eq(scan_id), Limit=1
+    ).get("Items", [])
+    return bool(found) and found[0]["ownerSub"] != owner
+
+
+def register(owner, scan_id, body):
+    """Records the scan as the user's. Safe to repeat for the same user."""
+    if owned_by_someone_else(owner, scan_id):
+        return False
+    name = clean_name(body.get("name"))
+    created = body.get("createdAt") if isinstance(body.get("createdAt"), str) else None
+    duration = body.get("durationSeconds")
+    duration = Decimal(str(duration)) if isinstance(duration, (int, float)) and duration >= 0 else None
+    stamp = now()
+    item = {
+        "ownerSub": owner,
+        "scanId": scan_id,
+        "name": name or "Scan",
+        "createdAt": (created or stamp)[:40],
+        "state": "not_uploaded",
+        "updatedAt": stamp,
+    }
+    if duration is not None:
+        item["durationSeconds"] = duration
+    try:
+        table.put_item(Item=item, ConditionExpression="attribute_not_exists(scanId)")
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        updates, names, values = ["#u = :u"], {"#u": "updatedAt"}, {":u": stamp}
+        if name:
+            updates.append("#n = :n")
+            names["#n"], values[":n"] = "name", name
+        if duration is not None:
+            updates.append("#d = :d")
+            names["#d"], values[":d"] = "durationSeconds", duration
+        table.update_item(
+            Key={"ownerSub": owner, "scanId": scan_id},
+            UpdateExpression="SET " + ", ".join(updates),
+            ExpressionAttributeNames=names,
+            ExpressionAttributeValues=values,
+        )
+    return True
+
+
+def upload_urls(owner, scan_id, event):
+    body = body_of(event)
+    if body is None:
+        return respond(400, {"error": "invalid body"})
+    if not register(owner, scan_id, body):
+        return respond(409, {"error": "scan id is already in use"})
     return respond(
         200,
         {
@@ -67,7 +154,37 @@ def upload_urls(scan_id):
     )
 
 
-def status(scan_id):
+def summary(item):
+    return {
+        "id": item["scanId"],
+        "name": item.get("name"),
+        "createdAt": item.get("createdAt"),
+        "durationSeconds": item.get("durationSeconds"),
+        "state": item.get("state", "not_uploaded"),
+        "stage": item.get("stage"),
+        "updatedAt": item.get("updatedAt"),
+        "dimensions": item.get("dimensions"),
+    }
+
+
+def list_scans(owner):
+    items, start = [], None
+    while len(items) < MAX_SCANS:
+        args = {"KeyConditionExpression": Key("ownerSub").eq(owner)}
+        if start:
+            args["ExclusiveStartKey"] = start
+        page = table.query(**args)
+        items += page.get("Items", [])
+        start = page.get("LastEvaluatedKey")
+        if not start:
+            break
+    items.sort(key=lambda item: item.get("createdAt") or "", reverse=True)
+    return respond(200, {"scans": [summary(item) for item in items[:MAX_SCANS]]})
+
+
+def status(owner, scan_id):
+    if not get_item(owner, scan_id):
+        return not_found()
     video = head(scan_key(scan_id, "input/scan.mov"))
     try:
         body = s3.get_object(Bucket=BUCKET, Key=scan_key(scan_id, "status.json"))["Body"]
@@ -85,16 +202,40 @@ def status(scan_id):
     return respond(200, result)
 
 
+def rename(owner, scan_id, event):
+    body = body_of(event)
+    name = clean_name((body or {}).get("name"))
+    if not name:
+        return respond(400, {"error": "a name is required"})
+    try:
+        table.update_item(
+            Key={"ownerSub": owner, "scanId": scan_id},
+            UpdateExpression="SET #n = :n, #u = :u",
+            ConditionExpression="attribute_exists(scanId)",
+            ExpressionAttributeNames={"#n": "name", "#u": "updatedAt"},
+            ExpressionAttributeValues={":n": name, ":u": now()},
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return not_found()
+        raise
+    return respond(200, {"id": scan_id, "name": name})
+
+
 def handler(event, _context):
-    supplied = (event.get("headers") or {}).get("x-api-key", "")
-    if not hmac.compare_digest(supplied.encode(), api_key().encode()):
+    owner = owner_of(event)
+    if not owner:
         return respond(401, {"error": "unauthorized"})
+    route = event.get("routeKey")
+    if route == "GET /scans":
+        return list_scans(owner)
     scan_id = (event.get("pathParameters") or {}).get("id", "")
     if not SCAN_ID.match(scan_id):
         return respond(400, {"error": "invalid scan id"})
-    route = event.get("routeKey")
     if route == "POST /scans/{id}/upload":
-        return upload_urls(scan_id)
+        return upload_urls(owner, scan_id, event)
     if route == "GET /scans/{id}":
-        return status(scan_id)
-    return respond(404, {"error": "not found"})
+        return status(owner, scan_id)
+    if route == "PATCH /scans/{id}":
+        return rename(owner, scan_id, event)
+    return not_found()
