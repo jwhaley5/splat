@@ -5,7 +5,7 @@ import { migrateDatabase } from '../src/db/migrate'
 import { migrations } from '../src/db/migrations.generated'
 import { readMigrations } from '../db/generate'
 import { ScanStore } from '../src/features/Scans/api/ScanStore'
-import { formatDuration, formatElapsed } from '../src/features/Scans/format'
+import { displayName, formatDuration, formatElapsed, formatShortDate, scanBadge } from '../src/features/Scans/format'
 import { buildTimeline, totalSeconds } from '../src/features/Scans/timeline'
 
 function adapter(sqlite: Database): Connection {
@@ -199,5 +199,28 @@ describe('processing timeline', () => {
     const now = Date.UTC(2026, 11, 6, 7, 0, 0)
     expect(buildTimeline(view, now).map((row) => row.status)).toEqual(['done', 'failed'])
     expect(totalSeconds(view, now)).toBe(160)
+  })
+})
+
+describe('scan list display', () => {
+  test('formats a short date and time', () => {
+    expect(formatShortDate(new Date(2026, 11, 6, 0, 52).toISOString())).toBe('Dec 6, 12:52 AM')
+    expect(formatShortDate(new Date(2026, 11, 5, 23, 37).toISOString())).toBe('Dec 5, 11:37 PM')
+    expect(formatShortDate(new Date(2026, 0, 2, 12, 5).toISOString())).toBe('Jan 2, 12:05 PM')
+  })
+
+  test('hides the default name because the date shows below it', () => {
+    const created_at = new Date(2026, 11, 6, 0, 52, 22).toISOString()
+    expect(displayName({ name: `Scan ${new Date(created_at).toLocaleString()}`, created_at })).toBe('Scan')
+    expect(displayName({ name: 'Living room', created_at })).toBe('Living room')
+  })
+
+  test('shows recording problems before cloud state', () => {
+    const remote = { state: 'ready' as const }
+    expect(scanBadge({ status: 'interrupted' }, true, remote).label).toBe('Interrupted')
+    expect(scanBadge({ status: 'complete' }, false, remote).label).toBe('Recording unavailable')
+    expect(scanBadge({ status: 'complete' }, true, remote)).toEqual({ label: 'Splat ready', tone: 'ready' })
+    expect(scanBadge({ status: 'complete' }, true, { state: 'queued' }).label).toBe('Waiting for a GPU')
+    expect(scanBadge({ status: 'complete' }, true, { state: 'upload_failed' }).tone).toBe('danger')
   })
 })

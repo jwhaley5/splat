@@ -1,14 +1,16 @@
 import { Text, View } from "nitro-ui-renderer";
-import { Button } from "@/components/Button";
+import { BrandMark } from "@/components/Brand";
+import { Pressable } from "@/components/Pressable";
+import { StatusChip } from "@/components/StatusChip";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
 import { useRemoteStatus } from "../api/remoteStatus";
 import {
-    formatDate,
+    displayName,
     formatDuration,
-    remoteLabel,
-    statusLabels,
+    formatShortDate,
+    scanBadge,
 } from "../format";
 import type { ScanListing } from "../types";
 
@@ -16,60 +18,69 @@ const { colors } = theme;
 
 export const ScanCard = ({ scan }: { scan: ScanListing }) => {
     const navigation = useRootNavigation();
-    const unavailable = scan.status === "complete" && !scan.available;
     const remote = useRemoteStatus(scan);
+    const badge = scanBadge(scan, scan.available, remote);
+    const detail = [
+        formatShortDate(scan.created_at),
+        formatDuration(scan.duration_seconds),
+    ]
+        .filter(Boolean)
+        .join("  ·  ");
+    const note =
+        scan.available && remote.state === "processing"
+            ? remote.message
+            : scan.status !== "complete"
+              ? scan.error
+              : undefined;
 
     return (
-        <View {...styles.card}>
-            <Text color={colors.text} fontSize={17} fontWeight="semibold">
-                {scan.name}
-            </Text>
-            <Text
-                color={colors.textMuted}
-                fontSize={13}
-                layout={{ marginTop: 6 }}
-            >
-                {formatDate(scan.created_at)}
-            </Text>
-            <Text
-                color={colors.textMuted}
-                fontSize={13}
-                layout={{ marginTop: 6 }}
-            >
-                {unavailable
-                    ? "Recording unavailable"
-                    : statusLabels[scan.status]}
-            </Text>
+        <Pressable
+            disabled={!scan.available}
+            onPress={() => navigation.navigate("Review", { id: scan.id })}
+            {...styles.card}
+        >
+            <View {...styles.tile}>
+                <BrandMark size={30} opacity={scan.available ? 1 : 0.4} />
+            </View>
+            <View layout={{ flex: 1 }}>
+                <Text
+                    color={colors.text}
+                    fontSize={17}
+                    fontWeight="semibold"
+                    numberOfLines={1}
+                >
+                    {displayName(scan)}
+                </Text>
+                <Text
+                    color={colors.textMuted}
+                    fontSize={13}
+                    layout={{ marginTop: 3, marginBottom: 8 }}
+                >
+                    {detail}
+                </Text>
+                <StatusChip label={badge.label} tone={badge.tone} />
+                {note ? (
+                    <Text
+                        color={colors.textSubtle}
+                        fontSize={12}
+                        lineHeight={17}
+                        numberOfLines={2}
+                        layout={{ marginTop: 8 }}
+                    >
+                        {note}
+                    </Text>
+                ) : null}
+            </View>
             {scan.available && (
                 <Text
-                    color={colors.accent}
-                    fontSize={13}
-                    layout={{ marginTop: 6 }}
+                    color={colors.textSubtle}
+                    fontSize={26}
+                    layout={{ marginLeft: 8 }}
                 >
-                    {remoteLabel(remote.state, remote.message)}
+                    ›
                 </Text>
             )}
-            {scan.duration_seconds !== null && (
-                <Text color={colors.textMuted} fontSize={13}>
-                    {formatDuration(scan.duration_seconds)}
-                </Text>
-            )}
-            {scan.error && (
-                <Text color={colors.dangerText} fontSize={13}>
-                    {scan.error}
-                </Text>
-            )}
-            {scan.available && (
-                <View layout={{ marginTop: 12 }}>
-                    <Button
-                        title="Review"
-                        onPress={() =>
-                            navigation.navigate("Review", { id: scan.id })
-                        }
-                    />
-                </View>
-            )}
-        </View>
+        </Pressable>
     );
 };
 
@@ -78,8 +89,28 @@ const styles = StyleSheet.create({
         style: {
             background: colors.surface,
             borderColor: colors.border,
+            cornerRadius: theme.radii.lg,
+            boxShadow: theme.shadows.card,
+        },
+        layout: {
+            flexDirection: "row",
+            alignItems: "center",
+            padding: 14,
+            marginBottom: 12,
+            borderWidth: 1,
+        },
+    },
+    tile: {
+        style: {
+            background: colors.surfaceRaised,
             cornerRadius: theme.radii.md,
         },
-        layout: { padding: 16, marginBottom: 12, borderWidth: 1 },
+        layout: {
+            width: 56,
+            height: 56,
+            marginRight: 14,
+            alignItems: "center",
+            justifyContent: "center",
+        },
     },
 });
