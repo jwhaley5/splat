@@ -13,8 +13,12 @@ from gsplat.strategy import DefaultStrategy
 
 from .dataset import Scene, load_scene
 from .frames import PipelineError
+from .schedule import reached_cap, should_stop_early
 
 MAX_SIDE = int(os.environ.get("TRAIN_MAX_SIDE", "1280"))
+MAX_GAUSSIANS = int(os.environ.get("MAX_GAUSSIANS", "0"))  # 0 means no cap
+EARLY_STOP = os.environ.get("EARLY_STOP", "0") == "1"
+EVAL_EVERY = int(os.environ.get("EVAL_EVERY", "1000"))
 SH_DEGREE = 3
 SSIM_LAMBDA = 0.2
 REFERENCE_STEPS = 30_000  # the schedule gsplat's defaults are tuned for
@@ -165,6 +169,11 @@ def train(
     sh_interval = max(1, int(1000 * factor))
     generator = np.random.default_rng(42)
     loss_value = float("nan")
+    curve: list[dict] = []
+    scores: list[float] = []
+    steps_run = steps
+    stopped_early = False
+    capped_at = None
 
     try:
         for step in range(steps):
@@ -189,8 +198,27 @@ def train(
                 loss_value = float(loss.item())
                 if not math.isfinite(loss_value):
                     raise PipelineError("Training diverged. Try a slower, steadier scan.")
-            if progress and step % 1000 == 0:
-                progress(step, steps)
+            count = int(splats["means"].shape[0])
+            if reached_cap(count, MAX_GAUSSIANS) and strategy.refine_stop_iter > step:
+                strategy.refine_stop_iter = step  # stop adding Gaussians; training continues
+                capped_at = step
+            if step % 1000 == 0:
+                point = {
+                    "step": step,
+                    "seconds": round(time.time() - started, 1),
+                    "gaussians": count,
+                    "loss": round(loss_value, 4),
+                }
+                if EARLY_STOP and step > 0 and step % EVAL_EVERY == 0:
+                    scores.append(evaluate(splats, val_views) or 0.0)
+                    point["val_psnr"] = round(scores[-1], 2)
+                curve.append(point)
+                if progress:
+                    progress(step, steps)
+                if EARLY_STOP and val_views and should_stop_early(scores, step, steps):
+                    steps_run = step
+                    stopped_early = True
+                    break
     except torch.cuda.OutOfMemoryError:
         raise PipelineError("The scene was too large to train. Try a shorter scan.") from None
 
@@ -208,6 +236,12 @@ def train(
     )
     return {
         "train_steps": steps,
+        "steps_run": steps_run,
+        "stopped_early": stopped_early,
+        "gaussian_cap": MAX_GAUSSIANS or None,
+        "capped_at_step": capped_at,
+        "train_max_side": MAX_SIDE,
+        "curve": curve,
         "gaussians": int(splats["means"].shape[0]),
         "train_views": len(train_views),
         "val_views": len(val_views),
