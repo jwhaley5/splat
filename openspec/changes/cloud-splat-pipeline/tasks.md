@@ -1,0 +1,43 @@
+# Tasks
+
+## 1. Capture screen and poses
+
+- [x] 1.1 One capture screen with Photo | Scan and ARKit | Camera switches; remove the separate camera screen. Verified by typecheck and app tests; on-device check pending (see 6.2).
+- [x] 1.2 ARKit scans save a per-frame pose file beside the video. Verified by the pose file contents on the phone (1.3 MB for a 3-minute scan).
+- [ ] 1.3 Confirm on a phone that switching ARKit to Camera and back works, and that Camera-source recordings play upright.
+
+## 2. Upload and API
+
+- [x] 2.1 Scan service (Lambda + HTTP API) with shared-key auth, id validation and presigned upload links. Verified with curl: unauthorized request rejected, links returned.
+- [x] 2.2 Native upload method and automatic upload after a recording is saved. Verified by a real upload from the phone (212 MB video and poses reached storage, job started).
+- [ ] 2.3 Mark scans left as uploading at app start as upload failed so they can be retried.
+
+## 3. Cloud job
+
+- [x] 3.1 Terraform: storage, trigger, Batch GPU Spot, API, secrets, build project. Verified by apply and by an upload starting a job.
+- [x] 3.2 Frame selection and COLMAP with exhaustive matching and a registration gate. Verified in the cloud on a real scan (stages ran, timings recorded).
+- [x] 3.3 Status record with stage history; dataset cache for retraining. Verified by unit tests and live status during a run.
+- [ ] 3.4 Train with gsplat on the GPU and write the splat and summary. Verify a job reaches status ready and `output/scene.ply` opens in a viewer.
+- [ ] 3.5 Confirm COLMAP used the GPU in the cloud (summary field) and compare its time with the CPU run.
+- [ ] 3.6 Write a failed status when a job dies without writing one (rule on Batch job failure) and replace the raw training error with a plain-language message.
+
+## 4. Alignment
+
+- [x] 4.1 Fit and apply the ARKit alignment with trust checks. Verified by unit tests on synthetic paths (scale, outlier rejection, straight line, noise).
+- [ ] 4.2 Verify on the real phone scan: scale gives a believable room size, residual is a few centimetres, most frames are used.
+
+## 5. App status display
+
+- [x] 5.1 Cloud state columns (migration 3), polling, stage timeline and live timers. Verified by migration and timeline unit tests.
+- [x] 5.2 Scan list redesign. Verified by unit tests for the chip and date logic; visual check on a phone pending (see 6.2).
+- [x] 5.3 View and download buttons for a ready scan. Verified to compile; opening in the viewer is unverified.
+
+## 6. Image build and integration
+
+- [x] 6.1 Job image built in CodeBuild as a base layer plus a thin code layer, with import smoke tests. Verified by a build that passed the smoke test.
+- [ ] 6.2 End to end from a phone: record, auto-upload, watch the timeline, open the splat. Verify on a device after a full native rebuild.
+- [ ] 6.3 Document how to operate and deploy it (done in `docs/status-2026-12-06.md` and `splat/README.md`); keep them current as the pending items above close.
+
+## Workflow follow-up
+
+- Archive this change after 3.4, 4.2 and 6.2 pass.

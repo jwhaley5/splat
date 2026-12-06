@@ -7,7 +7,7 @@ Capture, browse, and share local reference photos in the Splat Studio iOS protot
 ## Requirements
 
 ### Requirement: Capture still photos
-The iOS app SHALL provide a rear-camera preview, request camera permission, and save captured JPEG photos in its Documents `Captures` directory.
+The iOS app SHALL provide a rear-camera preview, request camera permission, and save captured JPEG photos in its Documents `Captures` directory. Photos SHALL be taken from the capture screen's Photo mode.
 
 #### Scenario: Save a photo
 - **WHEN** the user takes a photo with the camera ready
@@ -16,6 +16,10 @@ The iOS app SHALL provide a rear-camera preview, request camera permission, and 
 #### Scenario: Permission denied
 - **WHEN** camera access is denied
 - **THEN** the app displays a message explaining that access must be enabled
+
+#### Scenario: Switch between photo and scan
+- **WHEN** the user switches between Photo and Scan on the capture screen
+- **THEN** the preview restarts for that mode and the shutter button takes a photo or records a scan accordingly
 
 ### Requirement: Browse and share photos
 The app SHALL provide a photo gallery with thumbnails and an option to open each available photo in the platform preview and share it.
