@@ -18,6 +18,7 @@ train = [
     "ninja",
     "jaxtyping",
     "packaging",
+    "setuptools",
     "rich",
 ]
 
