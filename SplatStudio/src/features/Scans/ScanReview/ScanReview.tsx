@@ -7,8 +7,10 @@ import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
 import { getScanStore } from "../api/getScanStore";
+import { useRemoteStatus } from "../api/remoteStatus";
+import { uploadScan } from "../api/uploadScan";
 import { useScan } from "../api/useScan";
-import { formatDate, formatDuration } from "../format";
+import { formatDate, formatDuration, remoteLabel } from "../format";
 import type { ScanDetails } from "../types";
 
 const { colors } = theme;
@@ -42,6 +44,32 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
     const camera = useCamera();
     const [error, setError] = useState("");
     const { scan, available } = details;
+    const remote = useRemoteStatus(scan);
+    const canUpload =
+        available &&
+        (remote.state === "not_uploaded" || remote.state === "upload_failed");
+
+    const upload = () => {
+        uploadScan(camera, scan).catch(() => undefined);
+    };
+
+    const viewSplat = (url: string) => {
+        try {
+            camera.openUrl(
+                `https://superspl.at/editor?load=${encodeURIComponent(url)}`,
+            );
+        } catch (reason) {
+            setError(String(reason));
+        }
+    };
+
+    const downloadSplat = (url: string) => {
+        try {
+            camera.openUrl(url);
+        } catch (reason) {
+            setError(String(reason));
+        }
+    };
 
     const openRecording = () => {
         try {
@@ -74,13 +102,67 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                       "The recording file is missing or the scan did not finish.")}
             </Text>
             {available && (
-                <View layout={{ alignSelf: "stretch" }}>
-                    <Button
-                        title="Play / share recording"
-                        variant="secondary"
-                        onPress={openRecording}
-                    />
-                </View>
+                <>
+                    <Text
+                        color={
+                            remote.state === "failed" ||
+                            remote.state === "upload_failed"
+                                ? colors.dangerText
+                                : colors.accent
+                        }
+                        fontSize={15}
+                        fontWeight="semibold"
+                        layout={{ marginBottom: 12 }}
+                    >
+                        {remoteLabel(remote.state, remote.message)}
+                    </Text>
+                    {canUpload && (
+                        <View
+                            layout={{ alignSelf: "stretch", marginBottom: 10 }}
+                        >
+                            <Button
+                                title="Upload and build splat"
+                                onPress={upload}
+                            />
+                        </View>
+                    )}
+                    {remote.state === "ready" && remote.splatUrl && (
+                        <>
+                            <View
+                                layout={{
+                                    alignSelf: "stretch",
+                                    marginBottom: 10,
+                                }}
+                            >
+                                <Button
+                                    title="View splat"
+                                    onPress={() => viewSplat(remote.splatUrl!)}
+                                />
+                            </View>
+                            <View
+                                layout={{
+                                    alignSelf: "stretch",
+                                    marginBottom: 10,
+                                }}
+                            >
+                                <Button
+                                    title="Download .ply"
+                                    variant="secondary"
+                                    onPress={() =>
+                                        downloadSplat(remote.splatUrl!)
+                                    }
+                                />
+                            </View>
+                        </>
+                    )}
+                    <View layout={{ alignSelf: "stretch" }}>
+                        <Button
+                            title="Play / share recording"
+                            variant="secondary"
+                            onPress={openRecording}
+                        />
+                    </View>
+                </>
             )}
             {error !== "" && (
                 <Text

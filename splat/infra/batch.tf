@@ -182,7 +182,7 @@ resource "aws_batch_job_definition" "pipeline" {
     executionRoleArn = aws_iam_role.job_execution.arn
     resourceRequirements = [
       { type = "VCPU", value = "4" },
-      { type = "MEMORY", value = "14000" },
+      { type = "MEMORY", value = "12000" },
       { type = "GPU", value = "1" },
     ]
     environment = [

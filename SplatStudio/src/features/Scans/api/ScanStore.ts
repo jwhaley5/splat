@@ -1,5 +1,11 @@
 import type { Connection } from "nitro-sqlite";
-import type { RecordingEvent, Scan, ScanListing, ScanStatus } from "../types";
+import type {
+    RecordingEvent,
+    RemoteState,
+    Scan,
+    ScanListing,
+    ScanStatus,
+} from "../types";
 
 const transitions: Record<ScanStatus, ScanStatus[]> = {
     recording: ["finalizing", "failed", "interrupted"],
@@ -33,6 +39,9 @@ export class ScanStore {
             relative_path: path,
             duration_seconds: null,
             error: null,
+            remote_state: "not_uploaded",
+            remote_stage: null,
+            remote_message: null,
         };
     }
 
@@ -107,6 +116,21 @@ export class ScanStore {
 
     async markFailed(id: string, error: unknown): Promise<void> {
         await this.transition(id, "recording", "failed", null, String(error));
+    }
+
+    async setRemote(
+        id: string,
+        state: RemoteState,
+        stage: string | null = null,
+        message: string | null = null,
+    ): Promise<void> {
+        const result = await this.db.executeAsync(
+            "UPDATE scans SET remote_state = ?, remote_stage = ?, remote_message = ? WHERE id = ?",
+            [state, stage, message, id],
+        );
+        if (result.rowsAffected !== 1) {
+            throw new Error("Scan not found");
+        }
     }
 
     async get(id: string): Promise<Scan | undefined> {

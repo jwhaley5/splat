@@ -3,7 +3,13 @@ import { Button } from "@/components/Button";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
-import { formatDate, formatDuration, statusLabels } from "../format";
+import { useRemoteStatus } from "../api/remoteStatus";
+import {
+    formatDate,
+    formatDuration,
+    remoteLabel,
+    statusLabels,
+} from "../format";
 import type { ScanListing } from "../types";
 
 const { colors } = theme;
@@ -11,6 +17,7 @@ const { colors } = theme;
 export const ScanCard = ({ scan }: { scan: ScanListing }) => {
     const navigation = useRootNavigation();
     const unavailable = scan.status === "complete" && !scan.available;
+    const remote = useRemoteStatus(scan);
 
     return (
         <View {...styles.card}>
@@ -33,6 +40,15 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                     ? "Recording unavailable"
                     : statusLabels[scan.status]}
             </Text>
+            {scan.available && (
+                <Text
+                    color={colors.accent}
+                    fontSize={13}
+                    layout={{ marginTop: 6 }}
+                >
+                    {remoteLabel(remote.state, remote.message)}
+                </Text>
+            )}
             {scan.duration_seconds !== null && (
                 <Text color={colors.textMuted} fontSize={13}>
                     {formatDuration(scan.duration_seconds)}

@@ -31,7 +31,7 @@ describe('scan database migration', () => {
     const db = adapter(sqlite)
     await migrateDatabase(db)
     await migrateDatabase(db)
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 2 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 3 })
     expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'photos' }, { name: 'scans' }])
     sqlite.close()
   })
@@ -41,7 +41,7 @@ describe('scan database migration', () => {
     sqlite.exec("CREATE TABLE photos (filename TEXT PRIMARY KEY, indexed_at TEXT NOT NULL); INSERT INTO photos VALUES ('existing.jpg', 'date'); PRAGMA user_version=1")
     await migrateDatabase(adapter(sqlite))
     expect(sqlite.query('SELECT filename FROM photos').get()).toEqual({ filename: 'existing.jpg' })
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 2 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 3 })
     sqlite.close()
   })
 
@@ -102,6 +102,19 @@ describe('scan database migration', () => {
     await scans.create('scan-1', 'One', '2026-01-01')
     await scans.markFailed('scan-1', new Error('No camera'))
     expect(await scans.get('scan-1')).toMatchObject({ status: 'failed', error: 'Error: No camera' })
+    sqlite.close()
+  })
+
+  test('stores the cloud state separately from the recording status', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    await scans.create('scan-1', 'One', '2026-01-01')
+    expect(await scans.get('scan-1')).toMatchObject({ remote_state: 'not_uploaded', remote_stage: null })
+    await scans.setRemote('scan-1', 'processing', 'train', 'Training the splat.')
+    expect(await scans.get('scan-1')).toMatchObject({ status: 'recording', remote_state: 'processing', remote_stage: 'train', remote_message: 'Training the splat.' })
+    await expect(scans.setRemote('missing', 'ready')).rejects.toThrow('Scan not found')
     sqlite.close()
   })
 

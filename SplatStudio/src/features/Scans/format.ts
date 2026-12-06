@@ -1,4 +1,4 @@
-import type { ScanStatus } from "./types";
+import type { RemoteState, ScanStatus } from "./types";
 
 export const formatDuration = (seconds: number | null) => {
     if (seconds === null) {
@@ -16,4 +16,25 @@ export const statusLabels: Record<ScanStatus, string> = {
     complete: "Complete",
     interrupted: "Interrupted",
     failed: "Failed",
+};
+
+export const remoteLabel = (
+    state: RemoteState,
+    message: string | undefined,
+): string => {
+    switch (state) {
+        case "not_uploaded":
+            return "Not uploaded yet";
+        case "uploading":
+            return "Uploading…";
+        case "queued":
+            return "Waiting for a GPU…";
+        case "processing":
+            return message ?? "Building your splat…";
+        case "ready":
+            return "Splat ready";
+        case "upload_failed":
+        case "failed":
+            return message ?? "Processing failed";
+    }
 };

@@ -47,6 +47,29 @@ final class HybridCamera: HybridCameraSpec {
     let url = try CaptureFiles.recordingURL(relativePath)
     return FileManager.default.fileExists(atPath: url.path)
   }
+  func posesExist(relativePath: String) throws -> Bool {
+    FileManager.default.fileExists(atPath: try CaptureFiles.posesURL(forRecording: relativePath).path)
+  }
+
+  func uploadScanFile(relativePath: String, poses: Bool, url: String) throws -> Promise<Void> {
+    let file = poses ? try CaptureFiles.posesURL(forRecording: relativePath) : try CaptureFiles.recordingURL(relativePath)
+    guard FileManager.default.fileExists(atPath: file.path) else { throw RuntimeError("The file to upload no longer exists") }
+    guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid upload address") }
+    return Promise.async {
+      var request = URLRequest(url: target)
+      request.httpMethod = "PUT"
+      let (_, response) = try await URLSession.shared.upload(for: request, fromFile: file)
+      guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        throw RuntimeError("The upload was rejected")
+      }
+    }
+  }
+
+  func openUrl(url: String) throws {
+    guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid address") }
+    DispatchQueue.main.async { UIApplication.shared.open(target) }
+  }
+
   func openRecording(relativePath: String) throws {
     let url = try CaptureFiles.recordingURL(relativePath)
     guard FileManager.default.fileExists(atPath: url.path) else { throw RuntimeError("Recording no longer exists") }

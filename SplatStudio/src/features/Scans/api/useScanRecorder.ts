@@ -3,6 +3,7 @@ import type { Camera } from "app-camera";
 import { useRootNavigation } from "@/navigation/types";
 import type { RecordingEvent } from "../types";
 import { getScanStore } from "./getScanStore";
+import { uploadScan } from "./uploadScan";
 
 export type RecorderPhase =
     "idle" | "starting" | "recording" | "saving" | "failed";
@@ -15,6 +16,17 @@ const markFailed = async (id: string, error: unknown) => {
         await (await getScanStore()).markFailed(id, error);
     } catch {
         // The original error is what the user needs to see.
+    }
+};
+
+const startUpload = async (camera: Camera, id: string) => {
+    try {
+        const scan = await (await getScanStore()).get(id);
+        if (scan) {
+            await uploadScan(camera, scan);
+        }
+    } catch {
+        // uploadScan already recorded the failure for the Review screen.
     }
 };
 
@@ -50,6 +62,7 @@ export const useScanRecorder = (camera: Camera) => {
                 .then(() => {
                     if (event.type === "finished") {
                         changePhase("idle");
+                        void startUpload(camera, event.id);
                         navigation.navigate("Review", { id: event.id });
                     } else {
                         fail(event.message ?? "Recording failed.");

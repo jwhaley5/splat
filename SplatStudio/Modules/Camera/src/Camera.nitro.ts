@@ -16,6 +16,12 @@ export declare class Camera extends View {
   startRecording(id: string): void
   stopRecording(): void
   recordingExists(relativePath: string): boolean
+  /** Whether the ARKit pose file saved beside the recording exists. */
+  posesExist(relativePath: string): boolean
+  /** PUTs a saved scan's video, or its pose file, to a presigned HTTPS URL. Resolves once the server accepts it. */
+  uploadScanFile(relativePath: string, poses: boolean, url: string): Promise<void>
+  /** Opens an HTTPS URL in the system browser. */
+  openUrl(url: string): void
   openRecording(relativePath: string): void
   listPhotos(): string[]
   photoPath(name: string): string

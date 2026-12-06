@@ -36,4 +36,14 @@ export const migrations: readonly Migration[] = [
 )`,
     ],
   },
+  {
+    version: 3,
+    name: 'add_scan_remote_state',
+    statements: [
+      `ALTER TABLE scans ADD COLUMN remote_state TEXT NOT NULL DEFAULT 'not_uploaded'
+  CHECK (remote_state IN ('not_uploaded', 'uploading', 'upload_failed', 'queued', 'processing', 'ready', 'failed'))`,
+      `ALTER TABLE scans ADD COLUMN remote_stage TEXT`,
+      `ALTER TABLE scans ADD COLUMN remote_message TEXT`,
+    ],
+  },
 ]
