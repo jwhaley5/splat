@@ -3,6 +3,7 @@ import { Button } from "@/components/Button";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
+import { formatDate, formatDuration, statusLabels } from "../format";
 import type { ScanListing } from "../types";
 
 const { colors } = theme;
@@ -21,18 +22,20 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                 fontSize={13}
                 layout={{ marginTop: 6 }}
             >
-                {scan.created_at}
+                {formatDate(scan.created_at)}
             </Text>
             <Text
                 color={colors.textMuted}
                 fontSize={13}
                 layout={{ marginTop: 6 }}
             >
-                {unavailable ? "Recording unavailable" : scan.status}
+                {unavailable
+                    ? "Recording unavailable"
+                    : statusLabels[scan.status]}
             </Text>
             {scan.duration_seconds !== null && (
                 <Text color={colors.textMuted} fontSize={13}>
-                    {`${Math.round(scan.duration_seconds)} seconds`}
+                    {formatDuration(scan.duration_seconds)}
                 </Text>
             )}
             {scan.error && (

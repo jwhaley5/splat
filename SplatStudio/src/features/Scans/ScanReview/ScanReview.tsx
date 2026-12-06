@@ -2,12 +2,13 @@ import { Text, TextInput, View } from "nitro-ui-renderer";
 import { SplatArt } from "@/components/Brand";
 import { Button } from "@/components/Button";
 import { useState } from "react";
-import { useScanCamera } from "@/cameras";
+import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
 import { getScanStore } from "../api/getScanStore";
 import { useScan } from "../api/useScan";
+import { formatDate, formatDuration } from "../format";
 import type { ScanDetails } from "../types";
 
 const { colors } = theme;
@@ -38,7 +39,7 @@ export const ScanReview = ({ id }: { id: string }) => {
 };
 
 const ReviewStage = ({ details }: { details: ScanDetails }) => {
-    const camera = useScanCamera();
+    const camera = useCamera();
     const [error, setError] = useState("");
     const { scan, available } = details;
 
@@ -69,8 +70,8 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
             >
                 {available
                     ? "Your splat will appear here once reconstruction is available. For now, you can play back or share the recording."
-                    : scan.error ??
-                      "The recording file is missing or the scan did not finish."}
+                    : (scan.error ??
+                      "The recording file is missing or the scan did not finish.")}
             </Text>
             {available && (
                 <View layout={{ alignSelf: "stretch" }}>
@@ -122,7 +123,7 @@ const ScanDetailsFooter = ({ details }: { details: ScanDetails }) => {
                 layout={{ marginTop: 8 }}
             >
                 {[
-                    new Date(scan.created_at).toLocaleString(),
+                    formatDate(scan.created_at),
                     formatDuration(scan.duration_seconds),
                 ]
                     .filter(Boolean)
@@ -139,14 +140,6 @@ const ScanDetailsFooter = ({ details }: { details: ScanDetails }) => {
             )}
         </View>
     );
-};
-
-const formatDuration = (seconds: number | null) => {
-    if (seconds === null) {
-        return "";
-    }
-    const whole = Math.max(0, Math.round(seconds));
-    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
 
 const styles = StyleSheet.create({

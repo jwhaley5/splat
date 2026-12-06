@@ -1,9 +1,9 @@
 import { useAsync } from "@/api/useAsync";
-import { useScanCamera } from "@/cameras";
+import { useCamera } from "@/cameras";
 import { getScanStore } from "./getScanStore";
 
 export const useScans = () => {
-    const camera = useScanCamera();
+    const camera = useCamera();
     return useAsync(
         async () =>
             (await getScanStore()).listWithAvailability((path) =>

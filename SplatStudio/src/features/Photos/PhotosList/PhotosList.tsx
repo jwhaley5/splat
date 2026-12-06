@@ -38,7 +38,7 @@ export const PhotosList = () => {
                 {data?.length === 0 && (
                     <EmptyState
                         title="No photos yet"
-                        hint="Open the camera to take your first one."
+                        hint="Choose Capture from the menu and switch to Photo to take your first one."
                     />
                 )}
                 <View

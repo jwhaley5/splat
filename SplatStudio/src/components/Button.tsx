@@ -29,8 +29,8 @@ export const Button = ({
                 background: primary
                     ? theme.gradients.primary
                     : danger
-                    ? colors.danger
-                    : colors.surface,
+                      ? colors.danger
+                      : colors.surface,
                 borderColor: secondary ? colors.borderStrong : undefined,
                 cornerRadius: theme.radii.md,
                 opacity: disabled ? 0.5 : 1,
@@ -50,8 +50,8 @@ export const Button = ({
                     danger
                         ? colors.onDanger
                         : primary
-                        ? colors.onPrimary
-                        : colors.text
+                          ? colors.onPrimary
+                          : colors.text
                 }
             >
                 {title}

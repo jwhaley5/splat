@@ -1,6 +1,5 @@
 import { NavigationContainer, createStackNavigator } from "nitro-ui-navigation";
 import { useCameraAvailable } from "@/cameras";
-import { CameraScreen } from "@/screens/CameraScreen";
 import { MenuScreen } from "@/screens/MenuScreen";
 import { PhotosScreen } from "@/screens/PhotosScreen";
 import { ReviewScreen } from "@/screens/ReviewScreen";
@@ -29,7 +28,7 @@ export const RootNavigator = () => {
                         <Stack.Screen
                             name="Scan"
                             component={ScanScreen}
-                            options={{ title: "New scan", headerShown: false }}
+                            options={{ title: "Capture", headerShown: false }}
                         />
                         <Stack.Screen
                             name="Review"
@@ -40,11 +39,6 @@ export const RootNavigator = () => {
                             name="Scans"
                             component={ScansScreen}
                             options={{ title: "Your scans" }}
-                        />
-                        <Stack.Screen
-                            name="Camera"
-                            component={CameraScreen}
-                            options={{ title: "Capture" }}
                         />
                         <Stack.Screen
                             name="Photos"

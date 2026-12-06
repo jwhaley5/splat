@@ -2,52 +2,104 @@ import { CameraHost } from "app-camera";
 import { Text, useSafeAreaInsets, View } from "nitro-ui-renderer";
 import { CaptureButton } from "@/components/Camera/CaptureButton";
 import { CloseButton } from "@/components/Camera/CloseButton";
-import { useScanCamera } from "@/cameras";
+import { SegmentedControl } from "@/components/Camera/SegmentedControl";
+import { StatusPill } from "@/components/Camera/StatusPill";
+import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
+import {
+    isCameraProblem,
+    STARTING,
+    TAKING_PHOTO,
+    useCameraStatus,
+} from "../api/useCameraStatus";
+import { useCaptureMode } from "../api/useCaptureMode";
 import { useScanRecorder } from "../api/useScanRecorder";
+import type { CaptureKind, CaptureSource } from "../types";
 import { TrackingHint } from "./TrackingHint";
 
 const { colors } = theme;
 
+const kinds: { value: CaptureKind; label: string }[] = [
+    { value: "photo", label: "Photo" },
+    { value: "scan", label: "Scan" },
+];
+
+const sources: { value: CaptureSource; label: string }[] = [
+    { value: "arkit", label: "ARKit" },
+    { value: "camera", label: "Camera" },
+];
+
 export const ScanCamera = () => {
-    const camera = useScanCamera();
+    const camera = useCamera();
     const navigation = useRootNavigation();
     const insets = useSafeAreaInsets();
-    const { phase, tracking, problem, start, finish } = useScanRecorder();
+    const status = useCameraStatus(camera);
+    const { kind, source, setKind, setSource } = useCaptureMode(camera);
+    const { phase, tracking, failure, start, finish } = useScanRecorder(camera);
 
+    const photo = kind === "photo";
     const recording = phase === "recording";
     const busy = phase === "starting" || recording || phase === "saving";
+    const cameraProblem = isCameraProblem(status) ? status : "";
+    const problem = photo
+        ? cameraProblem
+        : failure || (phase === "idle" ? cameraProblem : "");
+    const unavailable =
+        status === STARTING ||
+        status === TAKING_PHOTO ||
+        phase === "starting" ||
+        phase === "saving";
     const bottom = insets.bottom + 28;
 
     return (
         <View {...styles.screen}>
             <CameraHost camera={camera} layout={{ flex: 1 }} />
-            {recording && (
-                <View
-                    isUserInteractionEnabled={false}
-                    layout={{ ...styles.hint.layout, top: insets.top + 14 }}
-                >
+            <View
+                isUserInteractionEnabled={false}
+                layout={{ ...styles.hint.layout, top: insets.top + 64 }}
+            >
+                {photo && !problem && status !== STARTING && (
+                    <StatusPill label={status} />
+                )}
+                {!photo && source === "arkit" && recording && (
                     <TrackingHint tracking={tracking} />
-                </View>
-            )}
+                )}
+            </View>
             {!busy && (
-                <View
-                    layout={{
-                        position: "absolute",
-                        top: insets.top + 8,
-                        left: 16,
-                    }}
-                >
-                    <CloseButton onPress={() => navigation.goBack()} />
-                </View>
+                <>
+                    <View
+                        layout={{
+                            position: "absolute",
+                            top: insets.top + 8,
+                            left: 16,
+                        }}
+                    >
+                        <CloseButton onPress={() => navigation.goBack()} />
+                    </View>
+                    {!photo && (
+                        <View
+                            layout={{
+                                position: "absolute",
+                                top: insets.top + 8,
+                                right: 16,
+                            }}
+                        >
+                            <SegmentedControl
+                                options={sources}
+                                value={source}
+                                onChange={setSource}
+                            />
+                        </View>
+                    )}
+                </>
             )}
             {problem !== "" && (
                 <View
                     isUserInteractionEnabled={false}
                     style={styles.problem.style}
-                    layout={{ ...styles.problem.layout, bottom: bottom + 100 }}
+                    layout={{ ...styles.problem.layout, bottom: bottom + 160 }}
                 >
                     <Text
                         color={colors.dangerText}
@@ -59,11 +111,26 @@ export const ScanCamera = () => {
                 </View>
             )}
             <View layout={{ ...styles.controls.layout, bottom }}>
+                {!busy && (
+                    <View layout={{ marginBottom: 18 }}>
+                        <SegmentedControl
+                            options={kinds}
+                            value={kind}
+                            onChange={setKind}
+                        />
+                    </View>
+                )}
                 <CaptureButton
-                    mode="record"
+                    mode={photo ? "photo" : "record"}
                     active={recording}
-                    disabled={phase === "starting" || phase === "saving"}
-                    onPress={recording ? finish : start}
+                    disabled={unavailable}
+                    onPress={
+                        photo
+                            ? () => camera.capture()
+                            : recording
+                              ? finish
+                              : start
+                    }
                 />
             </View>
         </View>

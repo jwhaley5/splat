@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Image, Text, View } from "nitro-ui-renderer";
 import { ImageFactory, ImageLoader } from "nitro-ui-renderer/hybrids";
 import { Pressable } from "@/components/Pressable";
-import { usePhotoCamera } from "@/cameras";
+import { useCamera } from "@/cameras";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
 import type { PhotoRow } from "../types";
@@ -19,7 +19,7 @@ export const PhotoTile = ({
     index: number;
     onError: (message: string) => void;
 }) => {
-    const camera = usePhotoCamera();
+    const camera = useCamera();
     const [failed, setFailed] = useState(false);
     const [image] = useState(
         () =>

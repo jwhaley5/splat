@@ -1,33 +1,26 @@
 import { createContext, useContext } from "react";
 import { Camera } from "app-camera";
 
-type Cameras = { photo: Camera; scan: Camera };
+let camera: Camera | undefined;
 
-let cameras: Cameras | undefined;
-
-export const getCameras = (): Cameras => {
-    if (!cameras) {
-        const scan = new Camera();
-        scan.setScanMode(true);
-        cameras = { photo: new Camera(), scan };
+export const getCamera = (): Camera => {
+    if (!camera) {
+        camera = new Camera();
+        camera.setScanMode(true);
     }
-    return cameras;
+    return camera;
 };
 
-const CameraContext = createContext<Cameras | undefined>(undefined);
+const CameraContext = createContext<Camera | undefined>(undefined);
 
 export const CameraProvider = CameraContext.Provider;
 
 export const useCameraAvailable = () => useContext(CameraContext) !== undefined;
 
-const useCameras = () => {
+export const useCamera = () => {
     const value = useContext(CameraContext);
     if (!value) {
         throw new Error("Camera is not available on this platform.");
     }
     return value;
 };
-
-export const usePhotoCamera = () => useCameras().photo;
-
-export const useScanCamera = () => useCameras().scan;

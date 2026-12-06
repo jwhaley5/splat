@@ -12,6 +12,7 @@ export const MenuScreen = () => {
     const navigation = useRootNavigation();
     const cameraAvailable = useCameraAvailable();
 
+    const randomSplats = {};
     return (
         <ScreenView>
             <View
@@ -22,6 +23,9 @@ export const MenuScreen = () => {
                 }}
             >
                 <View layout={{ alignItems: "center", marginBottom: 4 }}>
+                    <View layout={{ position: "absolute", top: 10, right: 20 }}>
+                        <SplatArt size={100} />
+                    </View>
                     <SplatArt size={220} />
                 </View>
                 <Wordmark size={36} showMark={false} />
@@ -39,12 +43,13 @@ export const MenuScreen = () => {
                     lineHeight={24}
                     layout={{ marginTop: 12, marginBottom: 28 }}
                 >
-                    Take a series of photos as you move around your subject.
+                    Record a slow scan or take photos as you move around your
+                    subject.
                 </Text>
                 {cameraAvailable ? (
                     <>
                         <Button
-                            title="New scan"
+                            title="Capture"
                             onPress={() => navigation.navigate("Scan")}
                         />
                         <View layout={{ marginTop: 12 }}>
@@ -52,13 +57,6 @@ export const MenuScreen = () => {
                                 title="Your scans"
                                 variant="secondary"
                                 onPress={() => navigation.navigate("Scans")}
-                            />
-                        </View>
-                        <View layout={{ marginTop: 12 }}>
-                            <Button
-                                title="Open camera"
-                                variant="secondary"
-                                onPress={() => navigation.navigate("Camera")}
                             />
                         </View>
                         <View layout={{ marginTop: 12 }}>
@@ -79,7 +77,8 @@ export const MenuScreen = () => {
                     fontSize={13}
                     layout={{ marginTop: 18 }}
                 >
-                    Photos stay on this device. Splat creation is coming later.
+                    Captures stay on this device. Splat creation is coming
+                    later.
                 </Text>
             </View>
         </ScreenView>

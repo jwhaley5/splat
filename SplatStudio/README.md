@@ -16,15 +16,22 @@ server running. Allow camera access when prompted. Open **Your photos** to view
 and share captures. They also appear in Files under On My iPhone → SplatStudio
 → Captures. A native rebuild is needed after camera module changes.
 
-Choose **New scan** for a full-screen camera with just a record button and a close
-(✕) button. Tap record, move slowly around the subject, and tap again to stop.
-Scanning runs through ARKit, which needs a physical iPhone. The app records silent
-video without a microphone permission request, at up to 30 frames per second, and
-shows a short hint at the top if ARKit's tracking degrades (for example, "Move
-slower"). Next to each recording it saves `Scans/<id>.poses.jsonl`: a header line
-(image size and orientation) followed by one line per video frame with its ARKit
-camera-to-world matrix, intrinsics and tracking state. The video file is rotated to
-play upright, but the poses refer to the unrotated, landscape-right frames.
+Choose **Capture** for a full-screen camera. A **Photo | Scan** switch above the
+shutter button picks between taking a still photo and recording a scan. In Scan
+mode, an **ARKit | Camera** switch at the top right picks how the video is
+recorded. Photos always use the regular camera. Both switches are hidden while a
+scan is recording, and the app remembers your last choice. Tap record, move slowly
+around the subject, and tap again to stop.
+
+With **ARKit** (the default), the app records silent video through ARKit at up to
+30 frames per second and shows a short hint at the top if tracking degrades (for
+example, "Move slower"). Next to each recording it saves `Scans/<id>.poses.jsonl`:
+a header line (image size and orientation) followed by one line per video frame
+with its ARKit camera-to-world matrix, intrinsics and tracking state. The video
+file is rotated to play upright, but the poses refer to the unrotated,
+landscape-right frames. ARKit needs a physical iPhone. With **Camera**, the app
+records plain silent video through AVFoundation, with no tracking hints and no
+pose file. Neither mode asks for microphone permission.
 When the
 recording is saved, the review screen opens; rename the scan there, play or share
 the recording, then tap Done to return to the menu or go back to the camera to scan again. A failed or interrupted scan stays on the camera
@@ -102,6 +109,10 @@ migration to regenerate `src/db/migrations.generated.ts`. The app-local
 for photo previews. Android capture is not implemented. Image generation in
 the repository's Python and web projects is separate from this app.
 
+Run `bun run typecheck` and `bun test` (database migrations, scan state and
+formatting) before committing. Format with `npx prettier --write src`. The app is
+forced to dark mode by `UIUserInterfaceStyle` in `ios/SplatStudio/Info.plist`.
+
 `ios/` and `android/` are permanent native projects. Module specs and authored
 native code belong in `Modules/`; `.nitro/` and generated bindings are build
 artifacts. Run `bun run nitro-ui prepare` after changing a native spec or module
@@ -113,6 +124,6 @@ compilation or device behavior.
 The photo index records `indexed_at` as the time of indexing, not the time of
 capture. It filters missing files from the gallery without removing their
 database rows. Images indexed at the same time may not be in capture order.
-There is no ARKit tracking, upload, in-app COLMAP processing, or splat viewer yet. The
+There is no upload, in-app COLMAP processing, or splat viewer yet. The
 automatic recording requirements are in
 [`openspec/specs/scan-capture`](../openspec/specs/scan-capture/).

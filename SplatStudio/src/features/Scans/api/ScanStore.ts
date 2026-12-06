@@ -1,5 +1,5 @@
 import type { Connection } from "nitro-sqlite";
-import type { Scan, ScanListing, ScanStatus } from "../types";
+import type { RecordingEvent, Scan, ScanListing, ScanStatus } from "../types";
 
 const transitions: Record<ScanStatus, ScanStatus[]> = {
     recording: ["finalizing", "failed", "interrupted"],
@@ -73,6 +73,40 @@ export class ScanStore {
         if (result.rowsAffected !== 1) {
             throw new Error("Scan state changed or scan was not found");
         }
+    }
+
+    /** Persists the outcome the native recorder reported for a scan. */
+    async applyRecordingEvent(event: RecordingEvent): Promise<void> {
+        if (event.type === "started") {
+            return;
+        }
+        const scan = await this.get(event.id);
+        if (!scan) {
+            throw new Error("Scan not found");
+        }
+        if (event.type === "finished") {
+            if (scan.status === "recording") {
+                await this.transition(event.id, "recording", "finalizing");
+            }
+            await this.transition(
+                event.id,
+                "finalizing",
+                "complete",
+                event.duration ?? null,
+            );
+            return;
+        }
+        await this.transition(
+            event.id,
+            scan.status,
+            event.type,
+            null,
+            event.message ?? "Recording failed.",
+        );
+    }
+
+    async markFailed(id: string, error: unknown): Promise<void> {
+        await this.transition(id, "recording", "failed", null, String(error));
     }
 
     async get(id: string): Promise<Scan | undefined> {

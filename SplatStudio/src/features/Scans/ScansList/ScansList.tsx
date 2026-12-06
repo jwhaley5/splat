@@ -21,7 +21,7 @@ export const ScansList = () => {
                 {data?.length === 0 && (
                     <EmptyState
                         title="No scans yet"
-                        hint="Start a scan from the menu and it will show up here."
+                        hint="Choose Capture from the menu and record a scan. It will show up here."
                     />
                 )}
                 {data?.map((scan) => (

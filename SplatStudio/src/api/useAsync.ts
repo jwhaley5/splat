@@ -7,17 +7,17 @@ type AsyncState<T> = {
     error?: unknown;
 };
 
+const LOADING: AsyncState<never> = { isLoading: true, isError: false };
+
 export const useAsync = <T>(
     load: () => Promise<T>,
     deps: unknown[],
 ): AsyncState<T> => {
-    const [state, setState] = useState<AsyncState<T>>({
-        isLoading: true,
-        isError: false,
-    });
+    const [state, setState] = useState<AsyncState<T>>(LOADING);
 
     useEffect(() => {
         let active = true;
+        setState((current) => (current.isLoading ? current : LOADING));
         Promise.resolve()
             .then(load)
             .then(

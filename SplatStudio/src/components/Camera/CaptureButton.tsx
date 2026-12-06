@@ -42,8 +42,8 @@ export const CaptureButton = ({
                     background: stopping
                         ? colors.danger
                         : mode === "photo"
-                        ? colors.text
-                        : theme.gradients.brand,
+                          ? colors.text
+                          : theme.gradients.brand,
                     cornerRadius: stopping ? 9 : INNER / 2,
                     boxShadow: stopping || disabled ? [] : theme.shadows.glow,
                 }}

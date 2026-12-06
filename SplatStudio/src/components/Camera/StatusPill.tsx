@@ -15,8 +15,8 @@ export const StatusPill = ({
         tone === "recording" || tone === "error"
             ? colors.danger
             : tone === "busy"
-            ? colors.textMuted
-            : colors.accent;
+              ? colors.textMuted
+              : colors.accent;
 
     return (
         <View isUserInteractionEnabled={false} {...styles.pill}>

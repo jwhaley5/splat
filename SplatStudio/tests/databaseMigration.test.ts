@@ -5,6 +5,7 @@ import { migrateDatabase } from '../src/db/migrate'
 import { migrations } from '../src/db/migrations.generated'
 import { readMigrations } from '../db/generate'
 import { ScanStore } from '../src/features/Scans/api/ScanStore'
+import { formatDuration } from '../src/features/Scans/format'
 
 function adapter(sqlite: Database): Connection {
   const executeAsync = async (sql: string, params: unknown[] = []) => {
@@ -74,6 +75,36 @@ describe('scan database migration', () => {
     sqlite.close()
   })
 
+  test('applies native recording events to a scan', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    for (const id of ['done', 'cut', 'bad', 'start']) await scans.create(id, id, '2026-01-01')
+    await scans.applyRecordingEvent({ type: 'started', id: 'start' })
+    await scans.applyRecordingEvent({ type: 'finished', id: 'done', duration: 3 })
+    await scans.applyRecordingEvent({ type: 'interrupted', id: 'cut', message: 'Recording interrupted.' })
+    await scans.applyRecordingEvent({ type: 'failed', id: 'bad' })
+    expect(await scans.get('start')).toMatchObject({ status: 'recording' })
+    expect(await scans.get('done')).toMatchObject({ status: 'complete', duration_seconds: 3 })
+    expect(await scans.get('cut')).toMatchObject({ status: 'interrupted', error: 'Recording interrupted.' })
+    expect(await scans.get('bad')).toMatchObject({ status: 'failed', error: 'Recording failed.' })
+    await expect(scans.applyRecordingEvent({ type: 'finished', id: 'done', duration: 3 })).rejects.toThrow()
+    await expect(scans.applyRecordingEvent({ type: 'failed', id: 'missing' })).rejects.toThrow('Scan not found')
+    sqlite.close()
+  })
+
+  test('marks a scan that never started recording as failed', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const scans = new ScanStore(db)
+    await scans.create('scan-1', 'One', '2026-01-01')
+    await scans.markFailed('scan-1', new Error('No camera'))
+    expect(await scans.get('scan-1')).toMatchObject({ status: 'failed', error: 'Error: No camera' })
+    sqlite.close()
+  })
+
   test('rejects a database newer than the last migration', async () => {
     const sqlite = new Database(':memory:')
     sqlite.exec('PRAGMA user_version = 99')
@@ -94,5 +125,14 @@ describe('SQL migration files', () => {
     }
     expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'photos' }, { name: 'scans' }])
     sqlite.close()
+  })
+})
+
+describe('scan formatting', () => {
+  test('formats durations as minutes and seconds', () => {
+    expect(formatDuration(null)).toBe('')
+    expect(formatDuration(-3)).toBe('0:00')
+    expect(formatDuration(9.6)).toBe('0:10')
+    expect(formatDuration(125)).toBe('2:05')
   })
 })

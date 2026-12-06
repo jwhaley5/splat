@@ -1,11 +1,7 @@
 import type { QueryResultRow } from "nitro-sqlite";
 
 export type ScanStatus =
-    | "recording"
-    | "finalizing"
-    | "complete"
-    | "interrupted"
-    | "failed";
+    "recording" | "finalizing" | "complete" | "interrupted" | "failed";
 
 export type Scan = QueryResultRow & {
     id: string;
@@ -20,6 +16,12 @@ export type Scan = QueryResultRow & {
 export type ScanListing = Scan & { available: boolean };
 
 export type ScanDetails = { scan: Scan; available: boolean };
+
+export type CaptureKind = "photo" | "scan";
+
+export type CaptureSource = "arkit" | "camera";
+
+export type CaptureMode = { kind: CaptureKind; source: CaptureSource };
 
 export type RecordingEvent = {
     type: "started" | "finished" | "failed" | "interrupted";

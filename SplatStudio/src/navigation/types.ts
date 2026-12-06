@@ -6,7 +6,6 @@ export type RootStackParamList = {
     Scan: undefined;
     Review: { id: string };
     Scans: undefined;
-    Camera: undefined;
     Photos: undefined;
 };
 

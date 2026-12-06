@@ -1,64 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { useScanCamera } from "@/cameras";
+import type { Camera } from "app-camera";
 import { useRootNavigation } from "@/navigation/types";
 import type { RecordingEvent } from "../types";
 import { getScanStore } from "./getScanStore";
 
 export type RecorderPhase =
-    | "idle"
-    | "starting"
-    | "recording"
-    | "saving"
-    | "failed";
-
-const NORMAL_CAMERA_STATUS = new Set(["Starting camera…", "Ready to scan."]);
+    "idle" | "starting" | "recording" | "saving" | "failed";
 
 const newScanId = () =>
     `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const markFailed = async (id: string, error: unknown) => {
-    const store = await getScanStore();
-    await store.transition(id, "recording", "failed", null, String(error));
+    try {
+        await (await getScanStore()).markFailed(id, error);
+    } catch {
+        // The original error is what the user needs to see.
+    }
 };
 
-const persistRecordingEvent = async (event: RecordingEvent) => {
-    const store = await getScanStore();
-    const scan = await store.get(event.id);
-    if (!scan) {
-        throw new Error("Scan not found");
-    }
-
-    if (event.type === "finished") {
-        if (scan.status === "recording") {
-            await store.transition(event.id, "recording", "finalizing");
-        }
-        await store.transition(
-            event.id,
-            "finalizing",
-            "complete",
-            event.duration ?? null,
-        );
-        return;
-    }
-
-    await store.transition(
-        event.id,
-        scan.status,
-        event.type === "interrupted" ? "interrupted" : "failed",
-        null,
-        event.message ?? "Recording failed.",
-    );
-};
-
-export const useScanRecorder = () => {
-    const camera = useScanCamera();
+export const useScanRecorder = (camera: Camera) => {
     const navigation = useRootNavigation();
     const [phase, setPhase] = useState<RecorderPhase>("idle");
-    const [scanId, setScanId] = useState<string>();
     const [failure, setFailure] = useState("");
-    const [cameraStatus, setCameraStatus] = useState("Starting camera…");
     const [tracking, setTracking] = useState("initializing");
+    // Native callbacks outlive renders, so they read the phase and scan from refs.
     const phaseRef = useRef<RecorderPhase>("idle");
+    const scanIdRef = useRef<string | undefined>(undefined);
 
     const changePhase = (next: RecorderPhase) => {
         phaseRef.current = next;
@@ -71,7 +38,6 @@ export const useScanRecorder = () => {
     };
 
     useEffect(() => {
-        camera.onStatusChange = setCameraStatus;
         camera.onTrackingChange = setTracking;
         camera.onRecordingEvent = (data) => {
             const event: RecordingEvent = JSON.parse(data);
@@ -79,7 +45,8 @@ export const useScanRecorder = () => {
                 changePhase("recording");
                 return;
             }
-            persistRecordingEvent(event)
+            getScanStore()
+                .then((store) => store.applyRecordingEvent(event))
                 .then(() => {
                     if (event.type === "finished") {
                         changePhase("idle");
@@ -93,7 +60,6 @@ export const useScanRecorder = () => {
                 );
         };
         return () => {
-            camera.onStatusChange = undefined;
             camera.onTrackingChange = undefined;
             camera.onRecordingEvent = undefined;
         };
@@ -106,6 +72,7 @@ export const useScanRecorder = () => {
         changePhase("starting");
         setFailure("");
         const id = newScanId();
+        scanIdRef.current = id;
         try {
             const store = await getScanStore();
             await store.create(
@@ -113,10 +80,9 @@ export const useScanRecorder = () => {
                 `Scan ${new Date().toLocaleString()}`,
                 new Date().toISOString(),
             );
-            setScanId(id);
             camera.startRecording(id);
         } catch (error) {
-            await markFailed(id, error).catch(() => undefined);
+            await markFailed(id, error);
             fail(`Could not start scan: ${String(error)}`);
         }
     };
@@ -129,23 +95,12 @@ export const useScanRecorder = () => {
         try {
             camera.stopRecording();
         } catch (error) {
-            if (scanId) {
-                markFailed(scanId, error).catch(() => undefined);
+            if (scanIdRef.current) {
+                void markFailed(scanIdRef.current, error);
             }
             fail(`Could not finish scan: ${String(error)}`);
         }
     };
 
-    const cameraProblem =
-        phase === "idle" && !NORMAL_CAMERA_STATUS.has(cameraStatus)
-            ? cameraStatus
-            : "";
-
-    return {
-        phase,
-        tracking,
-        problem: failure || cameraProblem,
-        start,
-        finish,
-    };
+    return { phase, tracking, failure, start, finish };
 };

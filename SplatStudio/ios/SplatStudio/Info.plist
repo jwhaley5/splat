@@ -5,9 +5,11 @@
 	<key>CFBundleDisplayName</key>
 	<string>SplatStudio</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Capture photos of objects and spaces for your splat projects.</string>
+	<string>Capture photos and scans of objects and spaces for your splat projects.</string>
 	<key>NitroSQLite_DatabaseLocation</key>
 	<string>ApplicationSupport</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
