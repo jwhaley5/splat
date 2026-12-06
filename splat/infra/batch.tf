@@ -115,6 +115,24 @@ resource "aws_launch_template" "batch" {
     }
   }
 
+  tag_specifications {
+    resource_type = "instance"
+    tags = {
+      Name    = "${var.prefix}-batch-gpu"
+      Purpose = "Splat Studio GPU job: turns scan videos into Gaussian splats (AWS Batch Spot)"
+      Owner   = "project-owner"
+    }
+  }
+
+  tag_specifications {
+    resource_type = "volume"
+    tags = {
+      Name    = "${var.prefix}-batch-gpu"
+      Purpose = "Splat Studio GPU job: turns scan videos into Gaussian splats (AWS Batch Spot)"
+      Owner   = "project-owner"
+    }
+  }
+
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
