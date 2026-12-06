@@ -54,12 +54,20 @@ resource "aws_ecr_repository" "pipeline" {
 resource "aws_ecr_lifecycle_policy" "pipeline" {
   repository = aws_ecr_repository.pipeline.name
   policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Keep the last 5 images"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 5 }
-      action       = { type = "expire" }
-    }]
+    rules = [
+      {
+        rulePriority = 1
+        description  = "Drop untagged images after a week"
+        selection    = { tagStatus = "untagged", countType = "sinceImagePushed", countUnit = "days", countNumber = 7 }
+        action       = { type = "expire" }
+      },
+      {
+        rulePriority = 2
+        description  = "Keep the last 3 base images (the heavy layer, tagged base-<hash>)"
+        selection    = { tagStatus = "tagged", tagPrefixList = ["base-"], countType = "imageCountMoreThan", countNumber = 3 }
+        action       = { type = "expire" }
+      },
+    ]
   })
 }
 

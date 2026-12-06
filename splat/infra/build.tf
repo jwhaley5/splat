@@ -76,11 +76,20 @@ resource "aws_codebuild_project" "pipeline_image" {
             - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
         build:
           commands:
-            - docker build -t $ECR_REPO:$IMAGE_TAG .
-            - docker run --rm $ECR_REPO:$IMAGE_TAG python -c "import cv2, numpy, pycolmap, torch, gsplat; print('imports ok', pycolmap.__version__, torch.__version__, gsplat.__version__)"
+            - |
+              set -e
+              if [ "$TARGET" = "base" ]; then
+                docker build -f Dockerfile.base -t $ECR_REPO:$BASE_TAG .
+                docker run --rm $ECR_REPO:$BASE_TAG python -c "import cv2, numpy, pycolmap, torch, gsplat; print('base imports ok', pycolmap.__version__, torch.__version__, gsplat.__version__)"
+              else
+                docker build --build-arg BASE_IMAGE=$ECR_REPO:$BASE_TAG -t $ECR_REPO:$IMAGE_TAG .
+                docker run --rm $ECR_REPO:$IMAGE_TAG python -c "import splat_pipeline.run_job; print('job imports ok')"
+              fi
         post_build:
           commands:
-            - docker push $ECR_REPO:$IMAGE_TAG
+            - |
+              set -e
+              if [ "$TARGET" = "base" ]; then docker push $ECR_REPO:$BASE_TAG; else docker push $ECR_REPO:$IMAGE_TAG; fi
     EOT
   }
 
@@ -105,6 +114,15 @@ resource "aws_codebuild_project" "pipeline_image" {
     environment_variable {
       name  = "IMAGE_TAG"
       value = var.image_tag
+    }
+    # Overridden per build by scripts/build-image.sh.
+    environment_variable {
+      name  = "TARGET"
+      value = "job"
+    }
+    environment_variable {
+      name  = "BASE_TAG"
+      value = "base-unset"
     }
   }
 
