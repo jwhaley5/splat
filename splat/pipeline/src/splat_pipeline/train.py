@@ -18,6 +18,7 @@ from .schedule import reached_cap, should_stop_early
 MAX_SIDE = int(os.environ.get("TRAIN_MAX_SIDE", "1280"))
 MAX_GAUSSIANS = int(os.environ.get("MAX_GAUSSIANS", "0"))  # 0 means no cap
 EARLY_STOP = os.environ.get("EARLY_STOP", "0") == "1"
+DRAFT_STEPS = {int(item) for item in os.environ.get("DRAFT_STEPS", "3000").split(",") if item.strip()}
 EVAL_EVERY = int(os.environ.get("EVAL_EVERY", "1000"))
 SH_DEGREE = 3
 SSIM_LAMBDA = 0.2
@@ -137,11 +138,26 @@ def evaluate(splats, views: list[dict]) -> float | None:
     return sum(scores) / len(scores)
 
 
+def write_ply(splats, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    export_splats(
+        means=splats["means"],
+        scales=splats["scales"],
+        quats=splats["quats"],
+        opacities=splats["opacities"],
+        sh0=splats["sh0"],
+        shN=splats["shN"],
+        format="ply",
+        save_to=str(path),
+    )
+
+
 def train(
     dataset: Path,
     output: Path,
     steps: int,
     progress: Callable[[int, int], None] | None = None,
+    on_draft: Callable[[int, Path], None] | None = None,
 ) -> dict:
     """Train a Gaussian splat from the COLMAP dataset and write output/scene.ply."""
     if not torch.cuda.is_available():
@@ -219,21 +235,15 @@ def train(
                     steps_run = step
                     stopped_early = True
                     break
+            if on_draft and step in DRAFT_STEPS and step < steps - 1000:
+                draft = output / "scene-draft.ply"
+                write_ply(splats, draft)
+                on_draft(step, draft)
     except torch.cuda.OutOfMemoryError:
         raise PipelineError("The scene was too large to train. Try a shorter scan.") from None
 
     psnr = evaluate(splats, val_views)
-    output.mkdir(parents=True, exist_ok=True)
-    export_splats(
-        means=splats["means"],
-        scales=splats["scales"],
-        quats=splats["quats"],
-        opacities=splats["opacities"],
-        sh0=splats["sh0"],
-        shN=splats["shN"],
-        format="ply",
-        save_to=str(output / "scene.ply"),
-    )
+    write_ply(splats, output / "scene.ply")
     return {
         "train_steps": steps,
         "steps_run": steps_run,

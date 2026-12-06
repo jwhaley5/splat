@@ -18,6 +18,11 @@ class Status:
         self._key = f"{prefix}/status.json"
         self._job_started_at = _now()
         self._stages: list[dict] = []
+        self._extra: dict = {}
+
+    def set(self, **fields) -> None:
+        """Fields kept in every later update, such as the step a draft splat came from."""
+        self._extra.update(fields)
 
     def _close_open_stage(self, at: str, failed: bool = False) -> None:
         if self._stages and self._stages[-1]["endedAt"] is None:
@@ -40,6 +45,7 @@ class Status:
             "updatedAt": at,
             "jobStartedAt": self._job_started_at,
             "stages": self._stages,
+            **self._extra,
             **extra,
         }
         self._s3.put_object(

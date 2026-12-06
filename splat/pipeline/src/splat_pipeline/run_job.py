@@ -112,8 +112,14 @@ def main() -> int:
         def progress(step: int, total: int) -> None:
             status.update("processing", "train", f"Training the splat ({step:,} of {total:,} steps).")
 
+        def on_draft(step: int, path: Path) -> None:
+            s3.upload_file(str(path), args.bucket, f"{prefix}/output/scene-draft.ply")
+            status.set(draftStep=step)
+            status.update("processing", "train", f"Draft ready from step {step:,}. Still refining.")
+            path.unlink()
+
         status.update("processing", "train", "Training the splat.")
-        summary.update(train.train(dataset, work / "out", steps, progress))
+        summary.update(train.train(dataset, work / "out", steps, progress, on_draft))
 
         status.update("processing", "upload", "Saving the splat.")
         s3.upload_file(str(work / "out" / "scene.ply"), args.bucket, f"{prefix}/output/scene.ply")
@@ -124,6 +130,8 @@ def main() -> int:
             Body=json.dumps(summary, indent=2).encode(),
             ContentType="application/json",
         )
+        s3.delete_object(Bucket=args.bucket, Key=f"{prefix}/output/scene-draft.ply")
+        status.set(draftStep=None)
         status.update("ready", "done", "Your splat is ready.")
         return 0
     except frames.PipelineError as error:

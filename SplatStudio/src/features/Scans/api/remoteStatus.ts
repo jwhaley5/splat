@@ -12,6 +12,7 @@ export type RemoteView = {
     stage?: string;
     message?: string;
     splatUrl?: string;
+    draftUrl?: string;
     uploadedAt?: string;
     stages?: StageTiming[];
 };
@@ -52,6 +53,7 @@ const toView = (status: RemoteStatus): RemoteView | undefined =>
               stage: status.stage,
               message: status.message,
               splatUrl: status.splatUrl,
+              draftUrl: status.draftUrl,
               uploadedAt: status.uploadedAt,
               stages: status.stages,
           }

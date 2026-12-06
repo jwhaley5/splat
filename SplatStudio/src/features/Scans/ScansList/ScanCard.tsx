@@ -28,7 +28,9 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
         .join("  ·  ");
     const note =
         scan.available && remote.state === "processing"
-            ? remote.message
+            ? remote.draftUrl
+                ? "Draft ready. Still refining."
+                : remote.message
             : scan.status !== "complete"
               ? scan.error
               : undefined;

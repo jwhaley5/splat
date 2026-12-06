@@ -12,6 +12,8 @@ export type RemoteStatus = {
     stage?: string;
     message?: string;
     splatUrl?: string;
+    draftUrl?: string;
+    draftStep?: number;
     uploadedAt?: string;
     jobStartedAt?: string;
     stages?: StageTiming[];

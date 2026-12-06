@@ -118,6 +118,17 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                         {remoteLabel(remote.state, remote.message)}
                     </Text>
                     <StageTimeline view={remote} />
+                    {remote.state === "processing" && remote.draftUrl && (
+                        <View
+                            layout={{ alignSelf: "stretch", marginBottom: 10 }}
+                        >
+                            <Button
+                                title="View draft (still refining)"
+                                variant="secondary"
+                                onPress={() => viewSplat(remote.draftUrl!)}
+                            />
+                        </View>
+                    )}
                     {canUpload && (
                         <View
                             layout={{ alignSelf: "stretch", marginBottom: 10 }}

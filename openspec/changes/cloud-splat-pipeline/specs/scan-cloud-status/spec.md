@@ -67,3 +67,14 @@ The scan list SHALL show each scan as one tappable card with its name, date, dur
 #### Scenario: Unavailable recording
 - **WHEN** a completed scan's recording file is missing
 - **THEN** its card is dimmed and cannot be opened
+
+### Requirement: Offer a draft while the splat refines
+While a scan is processing and a draft exists, the app SHALL offer to view the draft, labelled as still refining, and SHALL replace it with the final splat when ready.
+
+#### Scenario: Draft available
+- **WHEN** the status reports a draft during training
+- **THEN** the review screen offers a draft view and the scan list notes that a draft is ready
+
+#### Scenario: Final splat ready
+- **WHEN** the scan becomes ready
+- **THEN** the draft action is replaced by the final splat's view and download actions

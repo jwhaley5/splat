@@ -78,6 +78,8 @@ def status(scan_id):
         result = {"state": "queued" if video else "not_uploaded"}
     if video:
         result["uploadedAt"] = video["LastModified"].isoformat()
+    if result.get("state") == "processing" and result.get("draftStep"):
+        result["draftUrl"] = presign("get_object", scan_key(scan_id, "output/scene-draft.ply"))
     if result.get("state") == "ready":
         result["splatUrl"] = presign("get_object", scan_key(scan_id, "output/scene.ply"))
     return respond(200, result)

@@ -23,6 +23,9 @@
 
 - [ ] 3.7 Keep the registration and alignment figures when a job fails after COLMAP (write a partial summary next to the cached dataset). Verify by failing a job at training and reading the figures from storage.
 
+- [ ] 3.8 Draft splat during training (code written, not yet run). Verify on a real job: `output/scene-draft.ply` appears after the draft step while training continues, the app shows the draft button, and the draft is gone when the scan is ready.
+- [ ] 3.9 Training speed knobs (Gaussian cap, early stopping, image size) and a training curve in the summary. Verify by running variants on the cached dataset and recording time against held-out score.
+
 ## 4. Alignment
 
 - [x] 4.1 Fit and apply the ARKit alignment with trust checks. Verified by unit tests on synthetic paths (scale, outlier rejection, straight line, noise).

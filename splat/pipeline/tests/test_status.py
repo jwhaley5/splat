@@ -36,3 +36,15 @@ def test_marks_the_running_stage_as_failed():
     assert last["stage"] == "colmap"
     assert last["failed"] is True
     assert last["endedAt"] is not None
+
+
+def test_extra_fields_stay_in_every_later_update():
+    s3 = FakeS3()
+    status = Status(s3, "bucket", "scans/abc")
+    status.update("processing", "train", "Training")
+    status.set(draftStep=3000)
+    status.update("processing", "train", "Still training")
+    assert s3.bodies[-1]["draftStep"] == 3000
+    status.set(draftStep=None)
+    status.update("ready", "done", "Done")
+    assert s3.bodies[-1]["draftStep"] is None

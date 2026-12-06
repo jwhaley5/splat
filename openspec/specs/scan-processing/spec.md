@@ -96,3 +96,14 @@ The system SHALL cap total GPU compute, limit each job's running time, and run n
 #### Scenario: Idle system
 - **WHEN** no jobs are queued or running
 - **THEN** no GPU instances are running
+
+### Requirement: Publish a draft splat while training continues
+The job SHALL export a rough splat at an early training step, make it available to the app, and delete it once the final splat is saved.
+
+#### Scenario: Draft during training
+- **WHEN** training passes the draft step
+- **THEN** the job uploads a draft splat, records the step it came from in the status record, and keeps training
+
+#### Scenario: Training finishes
+- **WHEN** the final splat is saved
+- **THEN** the draft is removed and the status record no longer reports one
