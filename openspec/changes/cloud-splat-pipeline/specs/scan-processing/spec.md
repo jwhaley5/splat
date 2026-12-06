@@ -107,11 +107,3 @@ The job SHALL export a rough splat at an early training step, make it available 
 #### Scenario: Training finishes
 - **WHEN** the final splat is saved
 - **THEN** the draft is removed and the status record no longer reports one
-
-### Requirement: Expire saved reconstruction results
-The system SHALL delete a scan's saved reconstruction results (the chosen frames and camera positions) a fixed number of days after they are written.
-
-#### Scenario: Results age out
-- **WHEN** saved reconstruction results are seven days old
-- **THEN** they are deleted and a retrain for that scan falls back to reconstructing again
-

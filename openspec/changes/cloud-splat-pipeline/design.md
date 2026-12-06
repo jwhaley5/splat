@@ -46,4 +46,4 @@ The app already records scans (see `scan-capture`) and the repository has a CPU-
 - [~5 minutes before the job's code runs (instance launch and 6.5 GB image pull)] -> the timeline shows it honestly; options are a smaller image, lazy image loading, or a baked AMI.
 - [A job that dies before writing status leaves stale or no status] -> add a rule on Batch job failure to write a failed status.
 - [Uploads are foreground only] -> a native background upload session is future work.
-- [Customer home videos in third-party or shared storage] -> retention and access decisions are needed before real inspections.
+- [Customer home videos and saved frames are kept indefinitely] -> deliberate while the pipeline is being tuned (retraining from saved results is the main workflow). Before real inspections, set a retention period with the security team: saved reconstructions already sit under `work/<id>/`, so one lifecycle rule covers them; input videos need a key layout change or tagged uploads first.

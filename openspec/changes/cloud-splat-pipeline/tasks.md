@@ -26,7 +26,7 @@
 - [ ] 3.8 Draft splat during training (code written, not yet run). Verify on a real job: `output/scene-draft.ply` appears after the draft step while training continues, the app shows the draft button, and the draft is gone when the scan is ready.
 - [x] 3.9 Training speed knobs (Gaussian cap, early stopping, image size) and a training curve in the summary. Verified by four variants on the cached dataset: a 500k cap at 960 px with early stopping trained in 270 s at PSNR 24.53, versus 3124 s at 22.83 uncapped; those are now the defaults.
 
-- [x] 3.10 Never lose a scan to a damaged pose file, and expire saved reconstruction results after 7 days. Verified by pose-parsing tests and by the lifecycle rule applied to the `work/` prefix. Input videos are not yet expired (needs a key layout change or tagged uploads).
+- [x] 3.10 Never lose a scan to a damaged pose file. Verified by pose-parsing tests. Saved reconstruction results live under `work/<id>/` so an expiry rule can be added with one lifecycle rule; none is set while the pipeline is being tuned (see design, Risks).
 
 ## 4. Alignment
 
