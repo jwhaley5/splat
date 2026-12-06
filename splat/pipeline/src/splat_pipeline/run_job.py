@@ -4,16 +4,40 @@ import os
 import re
 import shutil
 import sys
+import tarfile
 import time
 import traceback
 from pathlib import Path
 
 import boto3
+from botocore.exceptions import ClientError
 
-from . import colmap, frames, train
+from . import colmap, frames
 from .status import Status
 
 KEY = re.compile(r"^scans/([A-Za-z0-9-]{1,64})/input/scan\.mov$")
+
+
+def object_exists(s3, bucket: str, key: str) -> bool:
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+        return True
+    except ClientError as error:
+        if error.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
+
+
+def pack(dataset: Path, archive: Path) -> None:
+    with tarfile.open(archive, "w") as tar:
+        tar.add(dataset / "images", arcname="images")
+        tar.add(dataset / "sparse", arcname="sparse")
+
+
+def unpack(archive: Path, dataset: Path) -> None:
+    dataset.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive) as tar:
+        tar.extractall(dataset, filter="data")
 
 
 def main() -> int:
@@ -28,12 +52,14 @@ def main() -> int:
         print(f"Unexpected key: {args.key}", file=sys.stderr)
         return 2
     prefix = f"scans/{match.group(1)}"
+    cache_key = f"{prefix}/work/dataset.tar"
 
     s3 = boto3.client("s3")
     status = Status(s3, args.bucket, prefix)
     target_frames = int(os.environ.get("TARGET_FRAMES", "240"))
     steps = int(os.environ.get("TOTAL_STEPS", "15000"))
     min_ratio = float(os.environ.get("MIN_REGISTERED_RATIO", "0.4"))
+    reuse = os.environ.get("REUSE_DATASET") == "1"
     work = args.workdir / match.group(1)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -41,25 +67,43 @@ def main() -> int:
     summary: dict = {"scan_id": match.group(1), "steps_requested": steps}
 
     try:
-        status.update("processing", "download", "Downloading the video.")
-        video = work / "scan.mov"
-        s3.download_file(args.bucket, args.key, str(video))
-        summary["duration_seconds"] = frames.probe_duration(video)
+        dataset = work / "dataset"
+        if reuse and object_exists(s3, args.bucket, cache_key):
+            status.update("processing", "download", "Using the saved camera positions.")
+            archive = work / "dataset.tar"
+            s3.download_file(args.bucket, cache_key, str(archive))
+            unpack(archive, dataset)
+            archive.unlink()
+            summary["reused_dataset"] = True
+        else:
+            status.update("processing", "download", "Downloading the video.")
+            video = work / "scan.mov"
+            s3.download_file(args.bucket, args.key, str(video))
+            summary["duration_seconds"] = frames.probe_duration(video)
 
-        status.update("processing", "frames", "Choosing sharp frames.")
-        summary.update(
-            frames.extract_frames(video, work / "images", target_frames, max_width=1440, sample_fps=6)
-        )
+            status.update("processing", "frames", "Choosing sharp frames.")
+            summary.update(
+                frames.extract_frames(video, work / "images", target_frames, max_width=1440, sample_fps=6)
+            )
 
-        status.update("processing", "colmap", "Working out where the camera moved.")
-        summary.update(colmap.reconstruct(work / "images", work, min_ratio))
+            status.update("processing", "colmap", "Working out where the camera moved.")
+            summary.update(colmap.reconstruct(work / "images", work, min_ratio))
+            dataset.mkdir()
+            shutil.move(str(work / "images"), dataset / "images")
+            shutil.move(str(work / "sparse"), dataset / "sparse")
+            video.unlink()
+            archive = work / "dataset.tar"
+            pack(dataset, archive)
+            s3.upload_file(str(archive), args.bucket, cache_key)
+            archive.unlink()
+
+        from . import train  # imported late: the training stack is large
+
+        def progress(step: int, total: int) -> None:
+            status.update("processing", "train", f"Training the splat ({step:,} of {total:,} steps).")
 
         status.update("processing", "train", "Training the splat.")
-        dataset = work / "dataset"
-        dataset.mkdir()
-        shutil.move(str(work / "images"), dataset / "images")
-        shutil.move(str(work / "sparse"), dataset / "sparse")
-        summary.update(train.train(dataset, work / "out", steps, work / "brush.log"))
+        summary.update(train.train(dataset, work / "out", steps, progress))
 
         status.update("processing", "upload", "Saving the splat.")
         s3.upload_file(str(work / "out" / "scene.ply"), args.bucket, f"{prefix}/output/scene.ply")
@@ -70,7 +114,7 @@ def main() -> int:
             Body=json.dumps(summary, indent=2).encode(),
             ContentType="application/json",
         )
-        status.update("ready", "done", "Your splat is ready.", registeredFrames=summary["registered_frames"])
+        status.update("ready", "done", "Your splat is ready.")
         return 0
     except frames.PipelineError as error:
         status.update("failed", "failed", str(error))

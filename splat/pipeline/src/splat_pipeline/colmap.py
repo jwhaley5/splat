@@ -13,15 +13,20 @@ def reconstruct(images: Path, work: Path, min_registered_ratio: float) -> dict:
     models.mkdir()
     threads = os.cpu_count() or 4
 
+    device = pycolmap.Device.auto  # the CUDA build of pycolmap uses the GPU when there is one
     extraction = pycolmap.FeatureExtractionOptions()
     extraction.num_threads = threads
     pycolmap.extract_features(
-        database, images, camera_mode=pycolmap.CameraMode.SINGLE, extraction_options=extraction
+        database,
+        images,
+        camera_mode=pycolmap.CameraMode.SINGLE,
+        extraction_options=extraction,
+        device=device,
     )
 
     matching = pycolmap.FeatureMatchingOptions()
     matching.num_threads = threads
-    pycolmap.match_exhaustive(database, matching_options=matching)
+    pycolmap.match_exhaustive(database, matching_options=matching, device=device)
 
     mapping = pycolmap.IncrementalPipelineOptions()
     mapping.num_threads = threads
@@ -52,4 +57,5 @@ def reconstruct(images: Path, work: Path, min_registered_ratio: float) -> dict:
         "candidate_models": len(reconstructions),
         "selected_model": model_id,
         "pycolmap_version": pycolmap.__version__,
+        "colmap_gpu": bool(getattr(pycolmap, "has_cuda", False)),
     }

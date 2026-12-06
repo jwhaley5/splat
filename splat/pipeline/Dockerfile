@@ -1,30 +1,27 @@
 # syntax=docker/dockerfile:1
-# Built for linux/amd64 (AWS Batch G5/G6). The NVIDIA driver and its Vulkan ICD come from the host
-# through the NVIDIA container runtime; this image only needs the Vulkan loader.
-FROM ubuntu:24.04
+# Built for linux/amd64 (AWS Batch G5/G6). The NVIDIA driver comes from the host through the NVIDIA
+# container runtime. CUDA libraries come from the PyTorch wheels, and gsplat is a prebuilt wheel, so
+# nothing compiles here and the image needs no CUDA toolkit.
+FROM ubuntu:22.04
 
-ARG BRUSH_VERSION=v0.3.0
 ENV DEBIAN_FRONTEND=noninteractive \
-    NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     UV_LINK_MODE=copy \
     UV_PYTHON_INSTALL_DIR=/opt/python \
-    BRUSH_BIN=/usr/local/bin/brush_app
+    PYTHONUNBUFFERED=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl xz-utils ffmpeg libvulkan1 vulkan-tools \
-        libgl1 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 libx11-6 libxcb1 \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
-
-RUN curl -fsSL "https://github.com/ArthurBrussee/brush/releases/download/${BRUSH_VERSION}/brush-app-x86_64-unknown-linux-gnu.tar.xz" \
-    | tar -xJ --strip-components=1 --wildcards -C /usr/local/bin '*/brush_app'
 
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv python install 3.12 && uv sync --frozen --no-install-project --no-dev
+RUN uv python install 3.10 && uv sync --frozen --no-install-project --no-dev --extra train
 COPY src ./src
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --extra train
+# COLMAP's CUDA build replaces the CPU build so feature extraction and matching use the GPU.
+RUN uv pip uninstall pycolmap && uv pip install --no-deps pycolmap-cuda12==4.2.1
 ENV PATH="/app/.venv/bin:${PATH}"
 
 CMD ["python", "-m", "splat_pipeline.run_job", "--help"]
