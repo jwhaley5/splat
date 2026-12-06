@@ -5,6 +5,7 @@ import { PhotosScreen } from "@/screens/PhotosScreen";
 import { ReviewScreen } from "@/screens/ReviewScreen";
 import { ScanScreen } from "@/screens/ScanScreen";
 import { ScansScreen } from "@/screens/ScansScreen";
+import { ViewerScreen } from "@/screens/ViewerScreen";
 import { theme } from "@/theme";
 import type { RootStackParamList } from "./types";
 
@@ -44,6 +45,11 @@ export const RootNavigator = () => {
                             name="Photos"
                             component={PhotosScreen}
                             options={{ title: "Your photos" }}
+                        />
+                        <Stack.Screen
+                            name="Viewer"
+                            component={ViewerScreen}
+                            options={{ title: "Splat", headerShown: false }}
                         />
                     </>
                 )}

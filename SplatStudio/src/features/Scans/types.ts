@@ -25,6 +25,17 @@ export type Scan = QueryResultRow & {
     remote_message: string | null;
 };
 
+export type RoomDimensions =
+    | {
+          metric: true;
+          unit: "m";
+          width_m: number;
+          depth_m: number;
+          height_m: number;
+          footprint_m2: number;
+      }
+    | { metric: false; unit: string; extents: number[] };
+
 export type ScanListing = Scan & { available: boolean };
 
 export type ScanDetails = { scan: Scan; available: boolean };
@@ -33,7 +44,13 @@ export type CaptureKind = "photo" | "scan";
 
 export type CaptureSource = "arkit" | "camera";
 
-export type CaptureMode = { kind: CaptureKind; source: CaptureSource };
+export type ScanLens = "wide" | "ultraWide";
+
+export type CaptureMode = {
+    kind: CaptureKind;
+    source: CaptureSource;
+    lens: ScanLens;
+};
 
 export type RecordingEvent = {
     type: "started" | "finished" | "failed" | "interrupted";

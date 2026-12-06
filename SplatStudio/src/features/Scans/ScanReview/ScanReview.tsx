@@ -11,7 +11,13 @@ import { useRemoteStatus } from "../api/remoteStatus";
 import { StageTimeline } from "./StageTimeline";
 import { uploadScan } from "../api/uploadScan";
 import { useScan } from "../api/useScan";
-import { formatDate, formatDuration, remoteLabel } from "../format";
+import {
+    formatDate,
+    formatDimensions,
+    formatDuration,
+    remoteLabel,
+    splatCacheKey,
+} from "../format";
 import type { ScanDetails } from "../types";
 
 const { colors } = theme;
@@ -43,9 +49,11 @@ export const ScanReview = ({ id }: { id: string }) => {
 
 const ReviewStage = ({ details }: { details: ScanDetails }) => {
     const camera = useCamera();
+    const navigation = useRootNavigation();
     const [error, setError] = useState("");
     const { scan, available } = details;
     const remote = useRemoteStatus(scan);
+    const dimensionsText = formatDimensions(remote.dimensions);
     const canUpload =
         available &&
         (remote.state === "not_uploaded" || remote.state === "upload_failed");
@@ -54,7 +62,16 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
         uploadScan(camera, scan).catch(() => undefined);
     };
 
-    const viewSplat = (url: string) => {
+    const openViewer = (url: string, cacheKey: string) => {
+        navigation.navigate("Viewer", {
+            url,
+            cacheKey,
+            title: scan.name,
+            dimensions: remote.dimensions,
+        });
+    };
+
+    const openInEditor = (url: string) => {
         try {
             // A signed link has no file extension, so the viewer needs the filename to know the format.
             camera.openUrl(
@@ -128,9 +145,23 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                             <Button
                                 title="View draft (still refining)"
                                 variant="secondary"
-                                onPress={() => viewSplat(remote.draftUrl!)}
+                                onPress={() =>
+                                    openViewer(
+                                        remote.draftUrl!,
+                                        `${scan.id}_draft${remote.draftStep ?? 0}`,
+                                    )
+                                }
                             />
                         </View>
+                    )}
+                    {remote.state === "ready" && dimensionsText !== "" && (
+                        <Text
+                            color={colors.textMuted}
+                            fontSize={14}
+                            layout={{ marginBottom: 12 }}
+                        >
+                            {`Room size: ${dimensionsText}`}
+                        </Text>
                     )}
                     {canUpload && (
                         <View
@@ -152,7 +183,29 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                             >
                                 <Button
                                     title="View splat"
-                                    onPress={() => viewSplat(remote.splatUrl!)}
+                                    onPress={() =>
+                                        openViewer(
+                                            remote.splatUrl!,
+                                            splatCacheKey(
+                                                scan.id,
+                                                remote.updatedAt,
+                                            ),
+                                        )
+                                    }
+                                />
+                            </View>
+                            <View
+                                layout={{
+                                    alignSelf: "stretch",
+                                    marginBottom: 10,
+                                }}
+                            >
+                                <Button
+                                    title="Open in SuperSplat"
+                                    variant="secondary"
+                                    onPress={() =>
+                                        openInEditor(remote.splatUrl!)
+                                    }
                                 />
                             </View>
                             <View

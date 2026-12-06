@@ -40,6 +40,8 @@ final class HybridCamera: HybridCameraSpec {
   private var previewController: PhotoPreviewController?
 
   func setScanMode(enabled: Bool) throws { view.setScanMode(enabled) }
+  func setWideLens(enabled: Bool) throws { try view.setWideLens(enabled) }
+  func wideLensAvailable() throws -> Bool { CameraPreview.ultraWideCamera != nil }
   func capture() throws { view.capture() }
   func startRecording(id: String) throws { try view.startRecording(id: id) }
   func stopRecording() throws { try view.stopRecording() }
@@ -133,6 +135,7 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
   private var recordingStoppedAt: Date?
   private var interrupted = false
   var onTracking: ((String) -> Void)?
+  private var useUltraWide = false // Main thread only. Applies to the plain camera, not ARKit.
   private var scanMode = false // Main thread only. Scan mode previews and records through ARKit.
   private let recorder = ARScanRecorder()
   private var arView: ARSCNView?
@@ -196,6 +199,23 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     if active { stopBackend() }
     scanMode = enabled
     if active { startBackend() }
+  }
+
+  static var ultraWideCamera: AVCaptureDevice? {
+    AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)
+  }
+
+  /// Chooses the lens the plain camera uses. ARKit can't be pointed at the ultra-wide camera, so scan mode ignores it.
+  func setWideLens(_ enabled: Bool) throws {
+    guard enabled != useUltraWide else { return }
+    if enabled, Self.ultraWideCamera == nil { throw RuntimeError("This device has no ultra-wide camera") }
+    guard recordingId == nil, !takingPhoto else { throw RuntimeError("Wait for the camera to finish before changing the lens") }
+    useUltraWide = enabled
+    if active, !scanMode {
+      ready = false
+      show("Starting camera…")
+      startCamera()
+    }
   }
 
   private func startBackend() {
@@ -301,13 +321,15 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
   }
 
   private func startCamera() {
+    let ultraWide = useUltraWide
     sessionQueue.async { [weak self] in
       guard let self else { return }
-      if !self.configured {
-        do {
-          guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
-            throw NSError(domain: "Camera", code: 1, userInfo: [NSLocalizedDescriptionKey: "No back camera available."])
-          }
+      do {
+        guard let camera = (ultraWide ? Self.ultraWideCamera : nil)
+          ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+          throw NSError(domain: "Camera", code: 1, userInfo: [NSLocalizedDescriptionKey: "No back camera available."])
+        }
+        if !self.configured {
           let input = try AVCaptureDeviceInput(device: camera)
           self.session.beginConfiguration()
           guard self.session.canAddInput(input), self.session.canAddOutput(self.photoOutput), self.session.canAddOutput(self.movieOutput) else {
@@ -320,10 +342,23 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
           self.session.addOutput(self.movieOutput)
           self.session.commitConfiguration()
           self.configured = true
-        } catch {
-          DispatchQueue.main.async { [weak self] in self?.show(error.localizedDescription) }
-          return
+        } else if let current = self.session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first,
+          current.device.uniqueID != camera.uniqueID {
+          let input = try AVCaptureDeviceInput(device: camera)
+          self.session.beginConfiguration()
+          self.session.removeInput(current)
+          if self.session.canAddInput(input) {
+            self.session.addInput(input)
+          } else {
+            self.session.addInput(current)
+          }
+          self.session.commitConfiguration()
         }
+        // Stabilization crops and warps each frame differently, which hurts Structure-from-Motion.
+        self.movieOutput.connection(with: .video)?.preferredVideoStabilizationMode = .off
+      } catch {
+        DispatchQueue.main.async { [weak self] in self?.show(error.localizedDescription) }
+        return
       }
       if !self.session.isRunning { self.session.startRunning() }
       DispatchQueue.main.async { [weak self] in

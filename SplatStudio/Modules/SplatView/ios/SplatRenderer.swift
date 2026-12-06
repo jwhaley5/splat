@@ -1,0 +1,267 @@
+internal import Foundation
+internal import Metal
+internal import simd
+
+struct SplatUniforms {
+  var view: simd_float4x4
+  var projection: SIMD4<Float>  // focal x, focal y, width, height (pixels)
+  var clip: SIMD4<Float>  // near plane, unused
+}
+
+enum SplatRendererError: LocalizedError {
+  case noGPU
+  case shader(String)
+
+  var errorDescription: String? {
+    switch self {
+    case .noGPU: return "This device can't render splats."
+    case .shader(let message): return "The splat renderer failed to start: \(message)"
+    }
+  }
+}
+
+/// Draws a Gaussian splat as depth-sorted, alpha-blended screen-space ellipses.
+///
+/// The covariance is projected per Gaussian in the vertex shader (EWA splatting). Back-to-front order comes from a
+/// CPU counting sort that runs off the main thread whenever the camera has moved enough to matter; the last finished
+/// order is drawn in the meantime.
+final class SplatRenderer {
+  let device: MTLDevice
+  var camera = OrbitCamera(target: .zero, radius: 1)
+  var onOrderChanged: (() -> Void)?
+  private(set) var count = 0
+  private(set) var radius: Float = 1
+
+  private let pipeline: MTLRenderPipelineState
+  private var splatBuffer: MTLBuffer?
+  private var orderBuffers: [MTLBuffer] = []
+  private var published = -1
+  private var sorting = false
+  private var sortedEye = SIMD3<Float>(repeating: .infinity)
+  private var sortedForward = SIMD3<Float>(0, 0, 1)
+  private let sortQueue = DispatchQueue(label: "com.example.splatstudio.splat-sort", qos: .userInitiated)
+
+  init(device: MTLDevice, pixelFormat: MTLPixelFormat) throws {
+    self.device = device
+    let library: MTLLibrary
+    do {
+      library = try device.makeLibrary(source: Self.shaderSource, options: nil)
+    } catch {
+      throw SplatRendererError.shader(error.localizedDescription)
+    }
+    let descriptor = MTLRenderPipelineDescriptor()
+    descriptor.vertexFunction = library.makeFunction(name: "splat_vertex")
+    descriptor.fragmentFunction = library.makeFunction(name: "splat_fragment")
+    let attachment = descriptor.colorAttachments[0]!
+    attachment.pixelFormat = pixelFormat
+    attachment.isBlendingEnabled = true
+    attachment.rgbBlendOperation = .add
+    attachment.alphaBlendOperation = .add
+    attachment.sourceRGBBlendFactor = .one
+    attachment.sourceAlphaBlendFactor = .one
+    attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+    attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+    do {
+      pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+    } catch {
+      throw SplatRendererError.shader(error.localizedDescription)
+    }
+  }
+
+  func setCloud(_ cloud: SplatCloud) throws {
+    let length = cloud.splats.count * MemoryLayout<GPUSplat>.stride
+    guard let splats = cloud.splats.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: length, options: .storageModeShared) }) else {
+      throw SplatRendererError.shader("not enough memory for \(cloud.splats.count) Gaussians")
+    }
+    let orderLength = cloud.splats.count * MemoryLayout<UInt32>.stride
+    let orders = (0..<3).compactMap { _ in device.makeBuffer(length: orderLength, options: .storageModeShared) }
+    guard orders.count == 3 else { throw SplatRendererError.shader("not enough memory to sort the Gaussians") }
+    splatBuffer = splats
+    orderBuffers = orders
+    count = cloud.splats.count
+    radius = cloud.radius
+    camera = OrbitCamera(target: cloud.center, radius: cloud.radius)
+    published = -1
+    sortedEye = SIMD3<Float>(repeating: .infinity)
+    updateOrder(force: true)
+  }
+
+  /// Sorts for the current camera when it has moved enough since the last sort, unless a sort is already running.
+  func updateOrder(force: Bool = false) {
+    guard count > 0, !sorting, let splats = splatBuffer else { return }
+    let eye = camera.eye
+    let forward = camera.forward
+    if !force && simd_dot(forward, sortedForward) > 0.9995 && simd_length(eye - sortedEye) < camera.distance * 0.01 {
+      return
+    }
+    sorting = true
+    let slot = (published + 1) % 3
+    let target = orderBuffers[slot]
+    let total = count
+    sortQueue.async { [weak self] in
+      Self.sort(splats: splats, count: total, eye: eye, forward: forward, into: target)
+      DispatchQueue.main.async {
+        guard let self, self.splatBuffer === splats else { return }
+        self.published = slot
+        self.sortedEye = eye
+        self.sortedForward = forward
+        self.sorting = false
+        self.onOrderChanged?()
+        self.updateOrder()
+      }
+    }
+  }
+
+  /// Sorts on the calling thread. Used by tests that need the first frame to be complete.
+  func sortNow() {
+    guard count > 0, let splats = splatBuffer else { return }
+    let slot = (published + 1) % 3
+    Self.sort(splats: splats, count: count, eye: camera.eye, forward: camera.forward, into: orderBuffers[slot])
+    published = slot
+    sortedEye = camera.eye
+    sortedForward = camera.forward
+  }
+
+  func encode(_ encoder: MTLRenderCommandEncoder, size: CGSize) {
+    guard count > 0, published >= 0, let splats = splatBuffer, size.width > 0, size.height > 0 else { return }
+    let focal = Float(size.height) * 0.5 / tan(OrbitCamera.verticalFieldOfView * 0.5)
+    var uniforms = SplatUniforms(
+      view: camera.viewMatrix,
+      projection: SIMD4(focal, focal, Float(size.width), Float(size.height)),
+      clip: SIMD4(camera.nearPlane, 0, 0, 0)
+    )
+    encoder.setRenderPipelineState(pipeline)
+    encoder.setVertexBuffer(splats, offset: 0, index: 0)
+    encoder.setVertexBuffer(orderBuffers[published], offset: 0, index: 1)
+    encoder.setVertexBytes(&uniforms, length: MemoryLayout<SplatUniforms>.stride, index: 2)
+    encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
+  }
+
+  /// Writes splat indices into `target`, farthest from the camera first.
+  private static func sort(splats: MTLBuffer, count: Int, eye: SIMD3<Float>, forward: SIMD3<Float>, into target: MTLBuffer) {
+    let items = splats.contents().bindMemory(to: GPUSplat.self, capacity: count)
+    let order = target.contents().bindMemory(to: UInt32.self, capacity: count)
+    let depths = UnsafeMutablePointer<Float>.allocate(capacity: count)
+    let keys = UnsafeMutablePointer<UInt16>.allocate(capacity: count)
+    defer {
+      depths.deallocate()
+      keys.deallocate()
+    }
+    var farthest: Float = 1e-6
+    for index in 0..<count {
+      let c = items[index].centerOpacity
+      let depth = (c.x - eye.x) * forward.x + (c.y - eye.y) * forward.y + (c.z - eye.z) * forward.z
+      depths[index] = depth
+      if depth > farthest { farthest = depth }
+    }
+    let buckets = 65536
+    var histogram = [Int](repeating: 0, count: buckets)
+    let scale = Float(buckets - 1) / farthest
+    for index in 0..<count {
+      let key = UInt16(min(max(depths[index] * scale, 0), Float(buckets - 1)))
+      keys[index] = key
+      histogram[Int(key)] += 1
+    }
+    var offset = 0
+    for bucket in stride(from: buckets - 1, through: 0, by: -1) {
+      let size = histogram[bucket]
+      histogram[bucket] = offset
+      offset += size
+    }
+    for index in 0..<count {
+      let key = Int(keys[index])
+      order[histogram[key]] = UInt32(index)
+      histogram[key] += 1
+    }
+  }
+
+  static let shaderSource = """
+    #include <metal_stdlib>
+    using namespace metal;
+
+    struct Splat {
+      float4 centerOpacity;
+      float4 color;
+      float4 covA;
+      float4 covB;
+    };
+
+    struct Uniforms {
+      float4x4 view;
+      float4 projection;
+      float4 clip;
+    };
+
+    struct VertexOut {
+      float4 position [[position]];
+      float4 color;
+      float2 local;
+    };
+
+    vertex VertexOut splat_vertex(
+      uint vertexId [[vertex_id]],
+      uint instanceId [[instance_id]],
+      constant Splat *splats [[buffer(0)]],
+      constant uint *order [[buffer(1)]],
+      constant Uniforms &u [[buffer(2)]]
+    ) {
+      VertexOut out;
+      out.position = float4(0.0, 0.0, 2.0, 1.0);
+      out.color = float4(0.0);
+      out.local = float2(0.0);
+
+      Splat s = splats[order[instanceId]];
+      float4 v = u.view * float4(s.centerOpacity.xyz, 1.0);
+      if (v.z < u.clip.x) { return out; }
+
+      float fx = u.projection.x, fy = u.projection.y;
+      float width = u.projection.z, height = u.projection.w;
+
+      float3x3 sigma = float3x3(
+        float3(s.covA.x, s.covA.y, s.covA.z),
+        float3(s.covA.y, s.covA.w, s.covB.x),
+        float3(s.covA.z, s.covB.x, s.covB.y)
+      );
+      float3x3 rotation = float3x3(u.view[0].xyz, u.view[1].xyz, u.view[2].xyz);
+      float3x3 covView = rotation * sigma * transpose(rotation);
+
+      float limX = 1.3 * 0.5 * width / fx;
+      float limY = 1.3 * 0.5 * height / fy;
+      float tx = clamp(v.x / v.z, -limX, limX) * v.z;
+      float ty = clamp(v.y / v.z, -limY, limY) * v.z;
+      float3 j0 = float3(fx / v.z, 0.0, -fx * tx / (v.z * v.z));
+      float3 j1 = float3(0.0, fy / v.z, -fy * ty / (v.z * v.z));
+      float3 a = covView * j0;
+      float3 b = covView * j1;
+      float c00 = dot(j0, a) + 0.3;
+      float c01 = dot(j0, b);
+      float c11 = dot(j1, b) + 0.3;
+
+      float mid = 0.5 * (c00 + c11);
+      float spread = sqrt(max(0.1, mid * mid - (c00 * c11 - c01 * c01)));
+      float l1 = mid + spread;
+      float l2 = max(mid - spread, 0.1);
+      float2 axis1 = abs(c01) < 1e-7 ? (c00 >= c11 ? float2(1.0, 0.0) : float2(0.0, 1.0)) : normalize(float2(c01, l1 - c00));
+      float2 axis2 = float2(-axis1.y, axis1.x);
+
+      float2 center = float2(fx * v.x / v.z + 0.5 * width, fy * v.y / v.z + 0.5 * height);
+      float2 corner = float2((vertexId & 1) ? 1.0 : -1.0, (vertexId & 2) ? 1.0 : -1.0);
+      float2 extent = 3.0 * (corner.x * sqrt(l1) * axis1 + corner.y * sqrt(l2) * axis2);
+      extent = clamp(extent, float2(-1024.0), float2(1024.0));
+      float2 pixel = center + extent;
+
+      if (center.x < -300.0 || center.x > width + 300.0 || center.y < -300.0 || center.y > height + 300.0) { return out; }
+
+      out.position = float4(pixel.x / width * 2.0 - 1.0, 1.0 - pixel.y / height * 2.0, 0.5, 1.0);
+      out.color = float4(s.color.rgb, s.centerOpacity.w);
+      out.local = corner * 3.0;
+      return out;
+    }
+
+    fragment float4 splat_fragment(VertexOut in [[stage_in]]) {
+      float alpha = in.color.a * exp(-0.5 * dot(in.local, in.local));
+      if (alpha < 1.0 / 255.0) { discard_fragment(); }
+      return float4(in.color.rgb * alpha, alpha);
+    }
+    """
+}

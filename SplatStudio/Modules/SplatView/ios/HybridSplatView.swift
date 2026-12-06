@@ -1,7 +1,26 @@
+internal import Foundation
 internal import NitroModules
+internal import NitroUIRenderer
 
 final class HybridSplatView: HybridSplatViewSpec {
-  func getMessage() throws -> String {
-    return "Hello from SplatView"
+  typealias AllowedChildrenType = Never
+  let view = SplatMetalView()
+  let layoutNode = LayoutNode()
+  var parentReference: (any HybridViewSpec)?
+  var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
+  var onStateChange: (any Callback<String, Void>)? {
+    didSet {
+      view.onState = { [weak self] event in
+        do { try self?.onStateChange?.callSync(event) }
+        catch { NSLog("Splat state callback failed: %@", String(describing: error)) }
+      }
+    }
   }
+
+  func load(url: String, cacheKey: String) throws {
+    guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid splat address") }
+    view.load(url: target, cacheKey: cacheKey)
+  }
+
+  func resetView() throws { view.resetCamera() }
 }

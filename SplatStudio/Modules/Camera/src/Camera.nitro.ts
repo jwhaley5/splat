@@ -12,6 +12,10 @@ export declare class Camera extends View {
   onTrackingChange?: (state: string) => void
   /** Scan mode previews and records through ARKit, which also saves a pose file beside the video. Photo mode uses the plain camera. */
   setScanMode(enabled: boolean): void
+  /** Chooses the ultra-wide (0.5x) lens for the plain camera, used by photos and Camera-source scans. ARKit can't use it, so ARKit scans ignore this. Throws while recording or taking a photo, or when the device has no ultra-wide camera. */
+  setWideLens(enabled: boolean): void
+  /** Whether this device has a back ultra-wide camera. */
+  wideLensAvailable(): boolean
   capture(): void
   startRecording(id: string): void
   stopRecording(): void

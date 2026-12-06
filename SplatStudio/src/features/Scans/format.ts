@@ -1,4 +1,4 @@
-import type { RemoteState, Scan, ScanStatus } from "./types";
+import type { RemoteState, RoomDimensions, Scan, ScanStatus } from "./types";
 
 export const formatDuration = (seconds: number | null) => {
     if (seconds === null) {
@@ -124,3 +124,14 @@ export const scanBadge = (
             return { label: "Processing failed", tone: "danger" };
     }
 };
+
+export const formatDimensions = (dimensions: RoomDimensions | undefined) => {
+    if (!dimensions?.metric) {
+        return "";
+    }
+    return `${dimensions.width_m} × ${dimensions.depth_m} m, ${dimensions.height_m} m high`;
+};
+
+/** Cache key for a downloaded splat: the scan id, then a version so a rebuilt splat is fetched again. */
+export const splatCacheKey = (id: string, version: string | undefined) =>
+    `${id}_${(version ?? "").replace(/\D/g, "") || "final"}`;

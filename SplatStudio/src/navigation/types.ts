@@ -1,5 +1,6 @@
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
+import type { RoomDimensions } from "@/features/Scans/types";
 
 export type RootStackParamList = {
     Menu: undefined;
@@ -7,6 +8,12 @@ export type RootStackParamList = {
     Review: { id: string };
     Scans: undefined;
     Photos: undefined;
+    Viewer: {
+        url: string;
+        cacheKey: string;
+        title: string;
+        dimensions?: RoomDimensions;
+    };
 };
 
 export function useRootNavigation() {

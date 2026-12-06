@@ -1,4 +1,5 @@
 import { apiConfig } from "@/config.local";
+import type { RoomDimensions } from "../types";
 
 export type StageTiming = {
     stage: string;
@@ -16,6 +17,8 @@ export type RemoteStatus = {
     draftStep?: number;
     uploadedAt?: string;
     jobStartedAt?: string;
+    updatedAt?: string;
+    dimensions?: RoomDimensions | null;
     stages?: StageTiming[];
 };
 

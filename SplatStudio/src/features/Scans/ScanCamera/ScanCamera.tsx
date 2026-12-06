@@ -16,7 +16,7 @@ import {
 } from "../api/useCameraStatus";
 import { useCaptureMode } from "../api/useCaptureMode";
 import { useScanRecorder } from "../api/useScanRecorder";
-import type { CaptureKind, CaptureSource } from "../types";
+import type { CaptureKind, CaptureSource, ScanLens } from "../types";
 import { TrackingHint } from "./TrackingHint";
 
 const { colors } = theme;
@@ -31,15 +31,22 @@ const sources: { value: CaptureSource; label: string }[] = [
     { value: "camera", label: "Camera" },
 ];
 
+const lenses: { value: ScanLens; label: string }[] = [
+    { value: "wide", label: "1x" },
+    { value: "ultraWide", label: "0.5x" },
+];
+
 export const ScanCamera = () => {
     const camera = useCamera();
     const navigation = useRootNavigation();
     const insets = useSafeAreaInsets();
     const status = useCameraStatus(camera);
-    const { kind, source, setKind, setSource } = useCaptureMode(camera);
+    const { kind, source, lens, lensAvailable, setKind, setSource, setLens } =
+        useCaptureMode(camera);
     const { phase, tracking, failure, start, finish } = useScanRecorder(camera);
 
     const photo = kind === "photo";
+    const plainCamera = photo || source === "camera";
     const recording = phase === "recording";
     const busy = phase === "starting" || recording || phase === "saving";
     const cameraProblem = isCameraProblem(status) ? status : "";
@@ -78,19 +85,31 @@ export const ScanCamera = () => {
                     >
                         <CloseButton onPress={() => navigation.goBack()} />
                     </View>
-                    {!photo && (
+                    {(!photo || lensAvailable) && (
                         <View
                             layout={{
                                 position: "absolute",
                                 top: insets.top + 8,
                                 right: 16,
+                                alignItems: "flex-end",
                             }}
                         >
-                            <SegmentedControl
-                                options={sources}
-                                value={source}
-                                onChange={setSource}
-                            />
+                            {!photo && (
+                                <SegmentedControl
+                                    options={sources}
+                                    value={source}
+                                    onChange={setSource}
+                                />
+                            )}
+                            {plainCamera && lensAvailable && (
+                                <View layout={{ marginTop: photo ? 0 : 8 }}>
+                                    <SegmentedControl
+                                        options={lenses}
+                                        value={lens}
+                                        onChange={setLens}
+                                    />
+                                </View>
+                            )}
                         </View>
                     )}
                 </>
@@ -129,7 +148,13 @@ export const ScanCamera = () => {
                             ? () => camera.capture()
                             : recording
                               ? finish
-                              : start
+                              : () =>
+                                    void start(
+                                        source === "camera" &&
+                                            lens === "ultraWide"
+                                            ? "0.5x"
+                                            : undefined,
+                                    )
                     }
                 />
             </View>

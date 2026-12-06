@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import type { RemoteState, Scan } from "../types";
+import type { RemoteState, RoomDimensions, Scan } from "../types";
 import { getScanStore } from "./getScanStore";
 import {
     fetchRemoteStatus,
@@ -13,8 +13,11 @@ export type RemoteView = {
     message?: string;
     splatUrl?: string;
     draftUrl?: string;
+    draftStep?: number;
+    updatedAt?: string;
     uploadedAt?: string;
     stages?: StageTiming[];
+    dimensions?: RoomDimensions;
 };
 
 const POLL_MS = 5000;
@@ -54,6 +57,9 @@ const toView = (status: RemoteStatus): RemoteView | undefined =>
               message: status.message,
               splatUrl: status.splatUrl,
               draftUrl: status.draftUrl,
+              draftStep: status.draftStep,
+              updatedAt: status.updatedAt,
+              dimensions: status.dimensions ?? undefined,
               uploadedAt: status.uploadedAt,
               stages: status.stages,
           }

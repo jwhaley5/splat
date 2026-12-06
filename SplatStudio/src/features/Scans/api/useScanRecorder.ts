@@ -78,7 +78,7 @@ export const useScanRecorder = (camera: Camera) => {
         };
     }, [camera, navigation]);
 
-    const start = async () => {
+    const start = async (label?: string) => {
         if (phaseRef.current !== "idle" && phaseRef.current !== "failed") {
             return;
         }
@@ -90,7 +90,7 @@ export const useScanRecorder = (camera: Camera) => {
             const store = await getScanStore();
             await store.create(
                 id,
-                `Scan ${new Date().toLocaleString()}`,
+                `Scan ${new Date().toLocaleString()}${label ? ` (${label})` : ""}`,
                 new Date().toISOString(),
             );
             camera.startRecording(id);
