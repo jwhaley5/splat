@@ -17,8 +17,8 @@
 - [x] 3.1 Terraform: storage, trigger, Batch GPU Spot, API, secrets, build project. Verified by apply and by an upload starting a job.
 - [x] 3.2 Frame selection and COLMAP with exhaustive matching and a registration gate. Verified in the cloud on a real scan (stages ran, timings recorded).
 - [x] 3.3 Status record with stage history; dataset cache for retraining. Verified by unit tests and live status during a run.
-- [ ] 3.4 Train with gsplat on the GPU and write the splat and summary. Verify a job reaches status ready and `output/scene.ply` opens in a viewer.
-- [ ] 3.5 Confirm COLMAP used the GPU in the cloud (summary field) and compare its time with the CPU run.
+- [x] 3.4 Train with gsplat on the GPU and write the splat and summary. Verified: a from-scratch job on the phone scan reached ready in 31 min (job 9f63d280); the splat opens in the SuperSplat viewer.
+- [x] 3.5 Confirm COLMAP used the GPU in the cloud. Verified: `colmap_gpu` is true in the summary. It did not make COLMAP faster overall (21 min in the from-scratch run), so COLMAP is now the main bottleneck (see group 7).
 - [ ] 3.6 Write a failed status when a job dies without writing one (rule on Batch job failure) and replace the raw training error with a plain-language message.
 
 - [ ] 3.7 Keep the registration and alignment figures when a job fails after COLMAP (write a partial summary next to the cached dataset). Verify by failing a job at training and reading the figures from storage.
@@ -29,7 +29,7 @@
 ## 4. Alignment
 
 - [x] 4.1 Fit and apply the ARKit alignment with trust checks. Verified by unit tests on synthetic paths (scale, outlier rejection, straight line, noise).
-- [ ] 4.2 Verify on the real phone scan: scale gives a believable room size, residual is a few centimetres, most frames are used.
+- [x] 4.2 Verify on the real phone scan: scale gives a believable room size, residual is a few centimetres, most frames are used. Verified: scale 0.2298, residual 1.7 cm, 237 of 239 registered frames used; camera path 2.1 x 0.6 x 2.4 m.
 
 ## 5. App status display
 
