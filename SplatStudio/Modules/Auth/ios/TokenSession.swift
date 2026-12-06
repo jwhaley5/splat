@@ -48,13 +48,8 @@ actor TokenSession {
     if let refresh = Keychain.read(Self.refreshAccount) {
       _ = try? await Self.request(config, ["token": refresh, "client_id": config.clientId], path: "/oauth2/revoke")
     }
+    // No browser step: the sign-in session is ephemeral, so it leaves no cookie behind to clear.
     clear()
-    var logout = URLComponents(string: config.domain + "/logout")
-    logout?.queryItems = [
-      URLQueryItem(name: "client_id", value: config.clientId),
-      URLQueryItem(name: "logout_uri", value: config.signOutUri),
-    ]
-    if let url = logout?.url { _ = try? await WebSession.run(url: url, callbackScheme: config.callbackScheme) }
   }
 
   private func renew(_ config: AuthConfig, refresh: String) async throws -> String? {

@@ -26,7 +26,9 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
           }
         }
         session.presentationContextProvider = owner
-        session.prefersEphemeralWebBrowserSession = false
+        // Ephemeral: no shared browser cookies, so iOS skips its "wants to use ... to Sign In" prompt and there is
+        // nothing to log out of afterwards. The cost is typing the Google account each time, which is rare.
+        session.prefersEphemeralWebBrowserSession = true
         active = (session, owner)
         let started = session.start()
         authLog("web session: start() returned \(started)")

@@ -13,6 +13,6 @@ export declare class Auth extends HybridObject {
   signIn(): Promise<string>
   /** A valid access token, renewed first when it is about to expire. Undefined when there is no session, or when the session has ended (the Keychain is cleared). Rejects when the network fails, which does not end the session. */
   accessToken(): Promise<string | undefined>
-  /** Revokes the refresh token on the server, clears the Keychain and ends the browser sign-in session. */
+  /** Revokes the refresh token on the server and clears the Keychain. The sign-in browser session is ephemeral, so there is nothing else to end. */
   signOut(): Promise<void>
 }
