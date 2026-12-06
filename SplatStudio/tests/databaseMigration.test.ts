@@ -5,7 +5,8 @@ import { migrateDatabase } from '../src/db/migrate'
 import { migrations } from '../src/db/migrations.generated'
 import { readMigrations } from '../db/generate'
 import { ScanStore } from '../src/features/Scans/api/ScanStore'
-import { formatDuration } from '../src/features/Scans/format'
+import { formatDuration, formatElapsed } from '../src/features/Scans/format'
+import { buildTimeline, totalSeconds } from '../src/features/Scans/timeline'
 
 function adapter(sqlite: Database): Connection {
   const executeAsync = async (sql: string, params: unknown[] = []) => {
@@ -147,5 +148,56 @@ describe('scan formatting', () => {
     expect(formatDuration(-3)).toBe('0:00')
     expect(formatDuration(9.6)).toBe('0:10')
     expect(formatDuration(125)).toBe('2:05')
+  })
+})
+
+describe('processing timeline', () => {
+  const at = (seconds: number) => new Date(Date.UTC(2026, 11, 6, 6, 0, seconds)).toISOString()
+
+  test('formats elapsed time', () => {
+    expect(formatElapsed(45)).toBe('45s')
+    expect(formatElapsed(125)).toBe('2m 05s')
+    expect(formatElapsed(3720)).toBe('1h 02m')
+  })
+
+  test('shows the queue as running before the job writes a status', () => {
+    const now = Date.UTC(2026, 11, 6, 6, 0, 30)
+    const rows = buildTimeline({ state: 'queued', uploadedAt: at(0) }, now)
+    expect(rows).toEqual([{ key: 'queue', label: 'Waiting for a GPU', status: 'running', seconds: 30 }])
+  })
+
+  test('times each stage and marks the rest pending while processing', () => {
+    const now = Date.UTC(2026, 11, 6, 6, 5, 0)
+    const rows = buildTimeline(
+      {
+        state: 'processing',
+        uploadedAt: at(0),
+        stages: [
+          { stage: 'download', startedAt: at(120), endedAt: at(135) },
+          { stage: 'frames', startedAt: at(135), endedAt: at(200) },
+          { stage: 'colmap', startedAt: at(200), endedAt: null },
+        ],
+      },
+      now,
+    )
+    expect(rows.map((row) => [row.key, row.status, row.seconds])).toEqual([
+      ['queue', 'done', 120],
+      ['download', 'done', 15],
+      ['frames', 'done', 65],
+      ['colmap', 'running', 100],
+      ['train', 'pending', null],
+      ['upload', 'pending', null],
+    ])
+  })
+
+  test('marks the failed stage and stops the total at the end', () => {
+    const view = {
+      state: 'failed' as const,
+      uploadedAt: at(0),
+      stages: [{ stage: 'colmap', startedAt: at(100), endedAt: at(160), failed: true }],
+    }
+    const now = Date.UTC(2026, 11, 6, 7, 0, 0)
+    expect(buildTimeline(view, now).map((row) => row.status)).toEqual(['done', 'failed'])
+    expect(totalSeconds(view, now)).toBe(160)
   })
 })
