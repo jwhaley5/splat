@@ -4,5 +4,6 @@
 __pycache__/
 /output.png
 /outputs/
+/reconstructions/
 /web/node_modules/
 /web/dist/
