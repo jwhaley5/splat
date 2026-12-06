@@ -2,6 +2,8 @@
 
 Status: draft, 2026-12-05. Owner: John Whaley.
 
+> **Current state:** see [status-2026-12-06.md](status-2026-12-06.md). Several decisions here changed during the build: training uses gsplat (Brush does not run in the container), ARKit capture exists and drives a metric alignment step, the job image is built in CodeBuild as two layers, and COLMAP defaults to exhaustive matching.
+
 This plan turns the original "Gaussian splatting for home inspections" notes into a build plan for **Splat Studio**, the standalone Nitro UI app in `SplatStudio/`. It is not part of the inspections app. The first target is the **development** AWS account. Once the pipeline works there, it moves to the customer account.
 
 **Where things live.** Everything on the backend (job container, Terraform infrastructure, upload and status API, web viewer) lives in this `image-gen` repository, under `splat/` (section 2.1). The iOS app stays in `SplatStudio/` and talks to the backend only through the upload and status API and the files in S3.
