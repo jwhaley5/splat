@@ -8,10 +8,13 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
 
   static func run(url: URL, callbackScheme: String) async throws -> URL {
     try await withCheckedThrowingContinuation { continuation in
+      authLog("web session: requested")
       DispatchQueue.main.async {
+        authLog("web session: on the main thread")
         let owner = WebSession()
         let session = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) { callback, error in
           active = nil
+          authLog("web session: completed, error: \(String(describing: error)), callback: \(callback != nil)")
           if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
             continuation.resume(throwing: AuthError.cancelled)
           } else if let error {
@@ -25,7 +28,9 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
         session.presentationContextProvider = owner
         session.prefersEphemeralWebBrowserSession = false
         active = (session, owner)
-        if !session.start() {
+        let started = session.start()
+        authLog("web session: start() returned \(started)")
+        if !started {
           active = nil
           continuation.resume(throwing: AuthError.failed("The sign-in window could not be opened."))
         }

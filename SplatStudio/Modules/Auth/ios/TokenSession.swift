@@ -17,12 +17,16 @@ actor TokenSession {
     guard let url = AuthFlow.authorizeURL(config, challenge: pkce.challenge, state: state) else {
       throw AuthError.failed("The sign-in settings are invalid.")
     }
+    authLog("opening the web session")
     let callback = try await WebSession.run(url: url, callbackScheme: config.callbackScheme)
+    authLog("web session returned to the app")
     let code = try AuthFlow.code(from: callback, expectedState: state)
+    authLog("exchanging the code")
     let tokens = try await Self.request(config, [
       "grant_type": "authorization_code", "client_id": config.clientId, "code": code,
       "redirect_uri": config.redirectUri, "code_verifier": pkce.verifier,
     ])
+    authLog("token endpoint answered \(tokens.status)")
     guard tokens.status == 200, let refresh = tokens.json["refresh_token"] as? String else {
       throw AuthError.failed("Sign-in could not be completed (\(tokens.json["error"] as? String ?? "\(tokens.status)")).")
     }

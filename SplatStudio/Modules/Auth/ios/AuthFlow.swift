@@ -1,6 +1,11 @@
 internal import CryptoKit
 internal import Foundation
 
+/// Progress lines for the Xcode console. Never include tokens, codes or the verifier.
+func authLog(_ message: String) {
+  NSLog("[Auth] %@", message)
+}
+
 struct AuthConfig {
   let domain: String
   let clientId: String

@@ -16,9 +16,19 @@ final class HybridAuth: HybridAuthSpec {
 
   func signIn() throws -> Promise<String> {
     let config = try requireConfig()
+    authLog("signIn called")
     return .async { [session] in
-      do { return try await session.signIn(config) }
-      catch let error as AuthError { throw RuntimeError(error.code) }
+      do {
+        let email = try await session.signIn(config)
+        authLog("signIn finished")
+        return email
+      } catch let error as AuthError {
+        authLog("signIn failed: \(error.code)")
+        throw RuntimeError(error.code)
+      } catch {
+        authLog("signIn failed unexpectedly: \(error)")
+        throw error
+      }
     }
   }
 

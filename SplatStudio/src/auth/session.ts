@@ -63,11 +63,25 @@ export const signIn = async () => {
         return;
     }
     set({ busy: true, error: undefined });
+    // The native module writes the session to the Keychain before it answers. If the answer is slow to
+    // arrive in JavaScript, noticing the stored session keeps the screen from sticking on "Opening sign-in".
+    const watcher = setInterval(() => {
+        const email = native.currentUser();
+        if (email && state.busy) {
+            console.log("[Auth] js: session found in the Keychain before signIn resolved");
+            set({ status: "signedIn", email, busy: false });
+        }
+    }, 1000);
     try {
+        console.log("[Auth] js: signIn started");
         const email = await native.signIn();
+        console.log("[Auth] js: signIn resolved");
         set({ status: "signedIn", email, busy: false });
     } catch (reason) {
+        console.log(`[Auth] js: signIn rejected: ${String(reason)}`);
         set({ busy: false, error: messageFor(reason) });
+    } finally {
+        clearInterval(watcher);
     }
 };
 
