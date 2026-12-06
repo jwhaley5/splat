@@ -1,5 +1,9 @@
 {
   "name": "SplatStudio",
+  "ios": {
+    "project": "ios/SplatStudio.xcodeproj",
+    "scheme": "SplatStudio"
+  },
   "modules": [
     "Modules/*",
     "node_modules/nitro-ui-glass"

@@ -7,35 +7,31 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		B8A55E013070000000000002 /* NitroUIFramework.c in Sources */ = {isa = PBXBuildFile; fileRef = B8A55E023070000000000002 /* NitroUIFramework.c */; settings = {COMPILER_FLAGS = "-w -fno-modules -DSTATIC_HERMES -DNDEBUG -fno-strict-aliasing -fno-strict-overflow -I\"$(NITRO_PROJECT_ROOT)/.nitro/native/nitro-hermes/Generated/include\" -I\"$(NITRO_PROJECT_ROOT)/.nitro/native/nitro-hermes/hermes/include\" -I\"$(NITRO_PROJECT_ROOT)/.nitro/native/nitro-ui-runtime/Sources/NitroUIRuntimeCxx/include\""; }; };
-		B8A55E013070000000000001 /* NitroUIImages.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B8A55E023070000000000001 /* NitroUIImages.xcassets */; };
 		B85AAA02305B23CA002C8DF6 /* NitroUIApp in Frameworks */ = {isa = PBXBuildFile; productRef = B85AAA01305B23CA002C8DF6 /* NitroUIApp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		B8A55E023070000000000002 /* NitroUIFramework.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = NitroUIFramework.c; sourceTree = DERIVED_FILE_DIR; };
-		B8A55E023070000000000001 /* NitroUIImages.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NitroUIImages.xcassets; sourceTree = DERIVED_FILE_DIR; };
-		AABBCCDD0000000000000001 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "../.nitro/NitroUI.xcconfig"; sourceTree = "<group>"; };
-		B85AA9E8305B1D50002C8DF6 /* NitroUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "NitroUI.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../.nitro/NitroUI.xcconfig; sourceTree = "<group>"; };
+		B85AA9E8305B1D50002C8DF6 /* SplatStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SplatStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		B85AA9FA305B1D52002C8DF6 /* Exceptions for "NitroUI" folder in "NitroUI" target */ = {
+		B85AA9FA305B1D52002C8DF6 /* Exceptions for "SplatStudio" folder in "SplatStudio" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = B85AA9E7305B1D50002C8DF6 /* NitroUI */;
+			target = B85AA9E7305B1D50002C8DF6 /* SplatStudio */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		B85AA9EA305B1D50002C8DF6 /* NitroUI */ = {
+		B85AA9EA305B1D50002C8DF6 /* SplatStudio */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				B85AA9FA305B1D52002C8DF6 /* Exceptions for "NitroUI" folder in "NitroUI" target */,
+				B85AA9FA305B1D52002C8DF6 /* Exceptions for "SplatStudio" folder in "SplatStudio" target */,
 			);
-			path = "NitroUI";
+			path = SplatStudio;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -50,20 +46,27 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		62182EC430C4A31A00F84399 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		B85AA9DF305B1D50002C8DF6 = {
 			isa = PBXGroup;
 			children = (
-				B8A55E023070000000000002 /* NitroUIFramework.c */,
-				B8A55E023070000000000001 /* NitroUIImages.xcassets */,
-				B85AA9EA305B1D50002C8DF6 /* NitroUI */,
+				B85AA9EA305B1D50002C8DF6 /* SplatStudio */,
 				B85AA9E9305B1D50002C8DF6 /* Products */,
+				62182EC430C4A31A00F84399 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
 		B85AA9E9305B1D50002C8DF6 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B85AA9E8305B1D50002C8DF6 /* NitroUI.app */,
+				B85AA9E8305B1D50002C8DF6 /* SplatStudio.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -71,9 +74,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		B85AA9E7305B1D50002C8DF6 /* NitroUI */ = {
+		B85AA9E7305B1D50002C8DF6 /* SplatStudio */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B85AA9FB305B1D52002C8DF6 /* Build configuration list for PBXNativeTarget "NitroUI" */;
+			buildConfigurationList = B85AA9FB305B1D52002C8DF6 /* Build configuration list for PBXNativeTarget "SplatStudio" */;
 			buildPhases = (
 				B8F1E2D3307A1B2C00C4D5E6 /* Bundle JavaScript */,
 				B85AA9E4305B1D50002C8DF6 /* Sources */,
@@ -83,14 +86,14 @@
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
-				B85AA9EA305B1D50002C8DF6 /* NitroUI */,
+				B85AA9EA305B1D50002C8DF6 /* SplatStudio */,
 			);
-			name = "NitroUI";
+			name = SplatStudio;
 			packageProductDependencies = (
 				B85AAA01305B23CA002C8DF6 /* NitroUIApp */,
 			);
-			productName = "NitroUI";
-			productReference = B85AA9E8305B1D50002C8DF6 /* NitroUI.app */;
+			productName = SplatStudio;
+			productReference = B85AA9E8305B1D50002C8DF6 /* SplatStudio.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -108,7 +111,7 @@
 					};
 				};
 			};
-			buildConfigurationList = B85AA9E3305B1D50002C8DF6 /* Build configuration list for PBXProject "NitroUI" */;
+			buildConfigurationList = B85AA9E3305B1D50002C8DF6 /* Build configuration list for PBXProject "SplatStudio" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -125,7 +128,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				B85AA9E7305B1D50002C8DF6 /* NitroUI */,
+				B85AA9E7305B1D50002C8DF6 /* SplatStudio */,
 			);
 		};
 /* End PBXProject section */
@@ -134,7 +137,6 @@
 		B85AA9E6305B1D50002C8DF6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
-				B8A55E013070000000000001 /* NitroUIImages.xcassets in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
@@ -143,23 +145,16 @@
 		B8F1E2D3307A1B2C00C4D5E6 /* Bundle JavaScript */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
 			name = "Bundle JavaScript";
-			outputFileListPaths = (
-			);
 			outputPaths = (
 				"$(DERIVED_FILE_DIR)/NitroUIFramework.c",
 				"$(DERIVED_FILE_DIR)/NitroUIImages.xcassets",
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$NITRO_BUN_BINARY\" \"$NITRO_CLI_PATH\" bundle --root \"$NITRO_PROJECT_ROOT\" --xcode\n";
+			shellScript = (
+				"\"$NITRO_BUN_BINARY\" \"$NITRO_CLI_PATH\" bundle --root \"$NITRO_PROJECT_ROOT\" --xcode",
+				"",
+			);
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -167,23 +162,21 @@
 		B85AA9E4305B1D50002C8DF6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
-				B8A55E013070000000000002 /* NitroUIFramework.c in Sources */,
 			);
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "NitroUI" */ = {
+		B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 42J5FWDX93;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.splatstudio;
-				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 42J5FWDX93;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "NitroUI/Info.plist";
+				INFOPLIST_FILE = SplatStudio/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -191,7 +184,9 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.0.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -clang-header-expose-decls=has-expose-attr-or-stdlib";
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.splatstudio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -204,17 +199,16 @@
 			};
 			name = Debug;
 		};
-		B85AA9FD305B1D52002C8DF6 /* Release configuration for PBXNativeTarget "NitroUI" */ = {
+		B85AA9FD305B1D52002C8DF6 /* Release configuration for PBXNativeTarget "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 42J5FWDX93;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.splatstudio;
-				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 42J5FWDX93;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "NitroUI/Info.plist";
+				INFOPLIST_FILE = SplatStudio/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -222,7 +216,9 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.0.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -clang-header-expose-decls=has-expose-attr-or-stdlib";
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.splatstudio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -235,9 +231,9 @@
 			};
 			name = Release;
 		};
-		B85AA9FE305B1D52002C8DF6 /* Debug configuration for PBXProject "NitroUI" */ = {
+		B85AA9FE305B1D52002C8DF6 /* Debug configuration for PBXProject "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -299,9 +295,9 @@
 			};
 			name = Debug;
 		};
-		B85AA9FF305B1D52002C8DF6 /* Release configuration for PBXProject "NitroUI" */ = {
+		B85AA9FF305B1D52002C8DF6 /* Release configuration for PBXProject "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -359,19 +355,19 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B85AA9E3305B1D50002C8DF6 /* Build configuration list for PBXProject "NitroUI" */ = {
+		B85AA9E3305B1D50002C8DF6 /* Build configuration list for PBXProject "SplatStudio" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B85AA9FE305B1D52002C8DF6 /* Debug configuration for PBXProject "NitroUI" */,
-				B85AA9FF305B1D52002C8DF6 /* Release configuration for PBXProject "NitroUI" */,
+				B85AA9FE305B1D52002C8DF6 /* Debug configuration for PBXProject "SplatStudio" */,
+				B85AA9FF305B1D52002C8DF6 /* Release configuration for PBXProject "SplatStudio" */,
 			);
 			defaultConfigurationName = Release;
 		};
-		B85AA9FB305B1D52002C8DF6 /* Build configuration list for PBXNativeTarget "NitroUI" */ = {
+		B85AA9FB305B1D52002C8DF6 /* Build configuration list for PBXNativeTarget "SplatStudio" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "NitroUI" */,
-				B85AA9FD305B1D52002C8DF6 /* Release configuration for PBXNativeTarget "NitroUI" */,
+				B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "SplatStudio" */,
+				B85AA9FD305B1D52002C8DF6 /* Release configuration for PBXNativeTarget "SplatStudio" */,
 			);
 			defaultConfigurationName = Release;
 		};
@@ -380,7 +376,7 @@
 /* Begin XCLocalSwiftPackageReference section */
 		B85AAA00305B23CA002C8DF6 /* XCLocalSwiftPackageReference "../.nitro/app" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = "../.nitro/app";
+			relativePath = ../.nitro/app;
 		};
 /* End XCLocalSwiftPackageReference section */
 

@@ -17,6 +17,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db:generate": "bun db/generate.ts",
     "postinstall": "nitro-ui prepare",
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",

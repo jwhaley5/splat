@@ -1,0 +1,109 @@
+import type { Connection } from "nitro-sqlite";
+import type { Scan, ScanListing, ScanStatus } from "../types";
+
+const transitions: Record<ScanStatus, ScanStatus[]> = {
+    recording: ["finalizing", "failed", "interrupted"],
+    finalizing: ["complete", "failed", "interrupted"],
+    complete: [],
+    interrupted: [],
+    failed: [],
+};
+
+export class ScanStore {
+    constructor(private readonly db: Connection) {}
+
+    async create(id: string, name: string, createdAt: string): Promise<Scan> {
+        if (!/^[a-zA-Z0-9-]+$/.test(id)) {
+            throw new Error("Invalid scan identifier");
+        }
+        const cleanName = name.trim();
+        if (!cleanName) {
+            throw new Error("Scan name cannot be empty");
+        }
+        const path = `Scans/${id}.mov`;
+        await this.db.executeAsync(
+            "INSERT INTO scans (id, name, created_at, status, relative_path) VALUES (?, ?, ?, ?, ?)",
+            [id, cleanName, createdAt, "recording", path],
+        );
+        return {
+            id,
+            name: cleanName,
+            created_at: createdAt,
+            status: "recording",
+            relative_path: path,
+            duration_seconds: null,
+            error: null,
+        };
+    }
+
+    async rename(id: string, name: string): Promise<void> {
+        const cleanName = name.trim();
+        if (!cleanName) {
+            throw new Error("Scan name cannot be empty");
+        }
+        const result = await this.db.executeAsync(
+            "UPDATE scans SET name = ? WHERE id = ?",
+            [cleanName, id],
+        );
+        if (result.rowsAffected !== 1) {
+            throw new Error("Scan not found");
+        }
+    }
+
+    async transition(
+        id: string,
+        from: ScanStatus,
+        to: ScanStatus,
+        duration: number | null = null,
+        error: string | null = null,
+    ): Promise<void> {
+        if (!transitions[from].includes(to)) {
+            throw new Error(`Invalid scan transition: ${from} to ${to}`);
+        }
+        if (
+            to === "complete" &&
+            (duration === null || !Number.isFinite(duration) || duration <= 0)
+        ) {
+            throw new Error("Completed scan needs a duration");
+        }
+        const result = await this.db.executeAsync(
+            "UPDATE scans SET status = ?, duration_seconds = ?, error = ? WHERE id = ? AND status = ?",
+            [to, duration, error, id, from],
+        );
+        if (result.rowsAffected !== 1) {
+            throw new Error("Scan state changed or scan was not found");
+        }
+    }
+
+    async get(id: string): Promise<Scan | undefined> {
+        const result = await this.db.executeAsync<Scan>(
+            "SELECT * FROM scans WHERE id = ?",
+            [id],
+        );
+        return result.rows._array[0];
+    }
+
+    async list(): Promise<Scan[]> {
+        const result = await this.db.executeAsync<Scan>(
+            "SELECT * FROM scans ORDER BY created_at DESC, id DESC",
+        );
+        return result.rows._array;
+    }
+
+    async reconcile(): Promise<void> {
+        await this.db.executeAsync(
+            "UPDATE scans SET status = 'interrupted', error = 'Recording did not finish before the app closed.' WHERE status IN ('recording', 'finalizing')",
+        );
+    }
+
+    async listWithAvailability(
+        fileExists: (path: string) => boolean,
+    ): Promise<ScanListing[]> {
+        const scans = await this.list();
+        return scans.map((scan) => ({
+            ...scan,
+            available:
+                scan.status === "complete" && fileExists(scan.relative_path),
+        }));
+    }
+}

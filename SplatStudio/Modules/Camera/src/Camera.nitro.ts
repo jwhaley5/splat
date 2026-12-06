@@ -7,7 +7,16 @@ export * from '#nitro/Camera'
 export declare class Camera extends View {
   public constructor()
   onStatusChange?: (message: string) => void
+  onRecordingEvent?: (event: string) => void
+  /** ARKit tracking quality while scanning: normal, initializing, excessiveMotion, insufficientFeatures, relocalizing or notAvailable. */
+  onTrackingChange?: (state: string) => void
+  /** Scan mode previews and records through ARKit, which also saves a pose file beside the video. Photo mode uses the plain camera. */
+  setScanMode(enabled: boolean): void
   capture(): void
+  startRecording(id: string): void
+  stopRecording(): void
+  recordingExists(relativePath: string): boolean
+  openRecording(relativePath: string): void
   listPhotos(): string[]
   photoPath(name: string): string
   openPhoto(name: string): void

@@ -5,4 +5,18 @@ enum CaptureFiles {
     try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent("Captures", isDirectory: true)
   }
+
+  static func recordingURL(_ relativePath: String) throws -> URL {
+    guard relativePath.range(of: "^Scans/[A-Za-z0-9-]+\\.mov$", options: .regularExpression) != nil else {
+      throw NSError(domain: "Camera", code: 4, userInfo: [NSLocalizedDescriptionKey: "Invalid recording path"])
+    }
+    let documents = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    return documents.appendingPathComponent(relativePath)
+  }
+
+  /// The per-frame pose file saved beside a scan recording: `Scans/<id>.mov` becomes `Scans/<id>.poses.jsonl`.
+  static func posesURL(forRecording relativePath: String) throws -> URL {
+    let recording = try recordingURL(relativePath)
+    return recording.deletingPathExtension().appendingPathExtension("poses.jsonl")
+  }
 }
