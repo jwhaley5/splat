@@ -1,7 +1,0 @@
-**
-!pyproject.toml
-!uv.lock
-!README.md
-!src/
-!src/image_gen/
-!src/image_gen/*.py
