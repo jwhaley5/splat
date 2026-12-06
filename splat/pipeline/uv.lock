@@ -83,7 +83,6 @@ dependencies = [
     { name = "ninja" },
     { name = "numpy" },
     { name = "rich" },
-    { name = "torch", version = "2.4.1", source = { registry = "https://download.pytorch.org/whl/cu124" }, marker = "python_version < '0'" },
     { name = "torch", version = "2.4.1+cu124", source = { registry = "https://download.pytorch.org/whl/cu124" } },
 ]
 wheels = [
@@ -509,6 +508,7 @@ train = [
     { name = "gsplat", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "jaxtyping" },
     { name = "ninja" },
+    { name = "packaging" },
     { name = "rich" },
     { name = "torch", version = "2.4.1", source = { registry = "https://download.pytorch.org/whl/cu124" }, marker = "platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux'" },
     { name = "torch", version = "2.4.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
@@ -528,6 +528,7 @@ requires-dist = [
     { name = "ninja", marker = "extra == 'train'" },
     { name = "numpy", specifier = ">=2.0,<2.3" },
     { name = "opencv-python-headless", specifier = ">=4.10" },
+    { name = "packaging", marker = "extra == 'train'" },
     { name = "pycolmap", specifier = "==4.2.1" },
     { name = "rich", marker = "extra == 'train'" },
     { name = "torch", marker = "sys_platform == 'linux' and extra == 'train'", specifier = "==2.4.1", index = "https://download.pytorch.org/whl/cu124" },

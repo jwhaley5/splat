@@ -17,6 +17,7 @@ train = [
     "gsplat @ https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-linux_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "ninja",
     "jaxtyping",
+    "packaging",
     "rich",
 ]
 

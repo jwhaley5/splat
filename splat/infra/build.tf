@@ -80,7 +80,7 @@ resource "aws_codebuild_project" "pipeline_image" {
               set -e
               if [ "$TARGET" = "base" ]; then
                 docker build -f Dockerfile.base -t $ECR_REPO:$BASE_TAG .
-                docker run --rm $ECR_REPO:$BASE_TAG python -c "import cv2, numpy, pycolmap, torch, gsplat; print('base imports ok', pycolmap.__version__, torch.__version__, gsplat.__version__)"
+                docker run --rm $ECR_REPO:$BASE_TAG python -c "import cv2, numpy, pycolmap, torch, gsplat; import gsplat.cuda._backend as backend; print('base imports ok', pycolmap.__version__, torch.__version__, gsplat.__version__, 'gsplat backend', backend._C is not None)"
               else
                 docker build --build-arg BASE_IMAGE=$ECR_REPO:$BASE_TAG -t $ECR_REPO:$IMAGE_TAG .
                 docker run --rm $ECR_REPO:$IMAGE_TAG python -c "import splat_pipeline.run_job; print('job imports ok')"
