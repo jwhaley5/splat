@@ -1,10 +1,20 @@
 import { apiConfig } from "@/config.local";
 
+export type StageTiming = {
+    stage: string;
+    startedAt: string;
+    endedAt: string | null;
+    failed?: boolean;
+};
+
 export type RemoteStatus = {
     state: string;
     stage?: string;
     message?: string;
     splatUrl?: string;
+    uploadedAt?: string;
+    jobStartedAt?: string;
+    stages?: StageTiming[];
 };
 
 type UploadUrls = { videoUrl: string; posesUrl: string };

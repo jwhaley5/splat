@@ -8,6 +8,7 @@ import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
 import { getScanStore } from "../api/getScanStore";
 import { useRemoteStatus } from "../api/remoteStatus";
+import { StageTimeline } from "./StageTimeline";
 import { uploadScan } from "../api/uploadScan";
 import { useScan } from "../api/useScan";
 import { formatDate, formatDuration, remoteLabel } from "../format";
@@ -116,6 +117,7 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                     >
                         {remoteLabel(remote.state, remote.message)}
                     </Text>
+                    <StageTimeline view={remote} />
                     {canUpload && (
                         <View
                             layout={{ alignSelf: "stretch", marginBottom: 10 }}

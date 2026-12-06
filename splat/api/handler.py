@@ -46,13 +46,13 @@ def presign(method, key):
     )
 
 
-def exists(key):
+def head(key):
+    """The object's metadata, or None when it does not exist."""
     try:
-        s3.head_object(Bucket=BUCKET, Key=key)
-        return True
+        return s3.head_object(Bucket=BUCKET, Key=key)
     except ClientError as error:
         if error.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
-            return False
+            return None
         raise
 
 
@@ -68,14 +68,16 @@ def upload_urls(scan_id):
 
 
 def status(scan_id):
+    video = head(scan_key(scan_id, "input/scan.mov"))
     try:
         body = s3.get_object(Bucket=BUCKET, Key=scan_key(scan_id, "status.json"))["Body"]
         result = json.loads(body.read())
     except ClientError as error:
         if error.response["Error"]["Code"] != "NoSuchKey":
             raise
-        uploaded = exists(scan_key(scan_id, "input/scan.mov"))
-        result = {"state": "queued" if uploaded else "not_uploaded"}
+        result = {"state": "queued" if video else "not_uploaded"}
+    if video:
+        result["uploadedAt"] = video["LastModified"].isoformat()
     if result.get("state") == "ready":
         result["splatUrl"] = presign("get_object", scan_key(scan_id, "output/scene.ply"))
     return respond(200, result)

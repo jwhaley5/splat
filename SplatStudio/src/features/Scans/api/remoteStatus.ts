@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { RemoteState, Scan } from "../types";
 import { getScanStore } from "./getScanStore";
-import { fetchRemoteStatus, type RemoteStatus } from "./scanApi";
+import {
+    fetchRemoteStatus,
+    type RemoteStatus,
+    type StageTiming,
+} from "./scanApi";
 
 export type RemoteView = {
     state: RemoteState;
     stage?: string;
     message?: string;
     splatUrl?: string;
+    uploadedAt?: string;
+    stages?: StageTiming[];
 };
 
 const POLL_MS = 5000;
@@ -46,6 +52,8 @@ const toView = (status: RemoteStatus): RemoteView | undefined =>
               stage: status.stage,
               message: status.message,
               splatUrl: status.splatUrl,
+              uploadedAt: status.uploadedAt,
+              stages: status.stages,
           }
         : undefined;
 
@@ -56,7 +64,10 @@ export const useRemoteStatus = (scan: Scan): RemoteView => {
         subscribe,
         () => views.get(scan.id) ?? fallback,
     );
-    const needsUrl = view.state === "ready" && !view.splatUrl;
+    const finished = view.state === "ready" || view.state === "failed";
+    const needsUrl =
+        (view.state === "ready" && !view.splatUrl) ||
+        (finished && !view.stages);
     const polling = POLLED.includes(view.state);
 
     useEffect(() => {
