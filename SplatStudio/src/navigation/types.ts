@@ -3,7 +3,6 @@ import type { StackNavigationProp } from "nitro-ui-navigation";
 import type { RoomDimensions } from "@/features/Scans/types";
 
 export type RootStackParamList = {
-    SignIn: undefined;
     Menu: undefined;
     Scan: undefined;
     Review: { id: string };
