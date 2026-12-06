@@ -24,7 +24,7 @@
 - [ ] 3.7 Keep the registration and alignment figures when a job fails after COLMAP (write a partial summary next to the cached dataset). Verify by failing a job at training and reading the figures from storage.
 
 - [ ] 3.8 Draft splat during training (code written, not yet run). Verify on a real job: `output/scene-draft.ply` appears after the draft step while training continues, the app shows the draft button, and the draft is gone when the scan is ready.
-- [ ] 3.9 Training speed knobs (Gaussian cap, early stopping, image size) and a training curve in the summary. Verify by running variants on the cached dataset and recording time against held-out score.
+- [x] 3.9 Training speed knobs (Gaussian cap, early stopping, image size) and a training curve in the summary. Verified by four variants on the cached dataset: a 500k cap at 960 px with early stopping trained in 270 s at PSNR 24.53, versus 3124 s at 22.83 uncapped; those are now the defaults.
 
 ## 4. Alignment
 

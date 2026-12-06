@@ -15,12 +15,14 @@ from .dataset import Scene, load_scene
 from .frames import PipelineError
 from .schedule import reached_cap, should_stop_early
 
-MAX_SIDE = int(os.environ.get("TRAIN_MAX_SIDE", "1280"))
-MAX_GAUSSIANS = int(os.environ.get("MAX_GAUSSIANS", "0"))  # 0 means no cap
-EARLY_STOP = os.environ.get("EARLY_STOP", "0") == "1"
-DRAFT_STEPS = {int(item) for item in os.environ.get("DRAFT_STEPS", "3000").split(",") if item.strip()}
+MAX_SIDE = int(os.environ.get("TRAIN_MAX_SIDE", "960"))
+MAX_GAUSSIANS = int(os.environ.get("MAX_GAUSSIANS", "500000"))  # 0 means no cap
+EARLY_STOP = os.environ.get("EARLY_STOP", "1") == "1"
+DRAFT_STEPS = {int(item) for item in os.environ.get("DRAFT_STEPS", "").split(",") if item.strip()}
 EVAL_EVERY = int(os.environ.get("EVAL_EVERY", "1000"))
 SH_DEGREE = 3
+# Defaults chosen from the 2026-12-06 experiments (docs/status-2026-12-06.md): a 500k cap trained 11x faster
+# than uncapped, scored higher on held-out frames, and made a file 10x smaller.
 SSIM_LAMBDA = 0.2
 REFERENCE_STEPS = 30_000  # the schedule gsplat's defaults are tuned for
 C0 = 0.28209479177387814
