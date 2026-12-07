@@ -22,6 +22,14 @@ with ARKit poses), uploads it to S3, an AWS Batch GPU job turns it into a
 | `scripts/reconstruct_scan.py` | Local video to COLMAP reconstruction (standalone `uv` script). |
 | `openspec/` | Specs and the open `cloud-splat-pipeline` change. |
 
+## Example output
+
+A scan from this pipeline, reconstructed with COLMAP + gsplat, cropped to the
+table and published on SuperSplat. Click the preview to open the interactive
+scene:
+
+[![A wooden dining table with cream chairs, a fringed runner and a bowl of tulips, on a green and cream checkerboard floor](docs/images/dining-room-table.webp)](https://superspl.at/scene/dfc6df21)
+
 ## Backend
 
 Deploy and build from `splat/`:
