@@ -80,6 +80,6 @@ class Status:
                 stage=stage,
                 message=message,
                 updatedAt=at,
-                **{key: extra[key] for key in ("dimensions",) if key in extra},
+                **{key: extra[key] for key in ("dimensions", "hasPreview") if key in extra},
                 **self._record_extra,
             )

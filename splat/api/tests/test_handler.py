@@ -175,3 +175,22 @@ def test_bad_duration_is_ignored_not_a_server_error(api):
         status, _ = upload(api, "700-dur", ME, name="Clip", durationSeconds=bad)
         assert status == 200
     assert call(api, "GET /scans")[1]["scans"][0]["durationSeconds"] is None
+
+
+def test_preview_links_only_for_scans_with_a_preview_and_only_to_the_owner(api):
+    upload(api, "100-aaa", ME, name="With preview")
+    upload(api, "200-bbb", ME, name="Without")
+    boto3.resource("dynamodb").Table("scans-test").update_item(
+        Key={"scanId": "100-aaa"}, UpdateExpression="SET hasPreview = :t", ExpressionAttributeValues={":t": True}
+    )
+    scans = {scan["id"]: scan for scan in call(api, "GET /scans")[1]["scans"]}
+    assert "/scans/100-aaa/output/thumb.jpg" in scans["100-aaa"]["thumbUrl"]
+    assert scans["200-bbb"]["thumbUrl"] is None
+    assert call(api, "GET /scans", sub=YOU)[1]["scans"] == []
+
+    s3 = boto3.client("s3")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/input/scan.mov", Body=b"x")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/status.json", Body=json.dumps({"state": "ready", "hasPreview": True}).encode())
+    body = call(api, "GET /scans/{id}", ME, "100-aaa")[1]
+    assert "/scans/100-aaa/output/preview.jpg" in body["previewUrl"]
+    assert call(api, "GET /scans/{id}", YOU, "100-aaa")[0] == 404

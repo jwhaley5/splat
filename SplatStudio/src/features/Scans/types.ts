@@ -46,6 +46,8 @@ export type CloudScanSummary = {
     stage: string | null;
     updatedAt: string | null;
     dimensions: RoomDimensions | null;
+    /** A one-hour link to a small picture of the splat, when the scan has one. */
+    thumbUrl?: string | null;
 };
 
 /** The saved copy of the last list fetched from the service. */
@@ -59,6 +61,7 @@ export type CloudScanRow = QueryResultRow & {
     updated_at: string | null;
     dimensions: string | null;
     fetched_at: string;
+    thumb_url: string | null;
 };
 
 export type ScanListing = Scan & {
@@ -67,6 +70,9 @@ export type ScanListing = Scan & {
     cloudOnly: boolean;
     /** The cloud's room size as JSON text, or null. Read it with `parseDimensions`. */
     dimensions_json: string | null;
+    /** A picture of the splat from the last cloud list, and the cloud version it belongs to (for caching). */
+    thumb_url?: string | null;
+    thumb_version?: string | null;
 };
 
 export type ScanDetails = {

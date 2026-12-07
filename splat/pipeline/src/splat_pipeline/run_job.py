@@ -41,6 +41,62 @@ def unpack(archive: Path, dataset: Path) -> None:
         tar.extractall(dataset, filter="data")
 
 
+def upload_preview(s3, bucket: str, prefix: str, output: Path) -> bool:
+    """Uploads the preview pictures. A picture is a nicety, so a failure leaves the scan ready without one."""
+    try:
+        for name in ("preview.jpg", "thumb.jpg"):
+            s3.upload_file(
+                str(output / name), bucket, f"{prefix}/output/{name}", ExtraArgs={"ContentType": "image/jpeg"}
+            )
+        return True
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return False
+
+
+def preview_only(s3, bucket: str, prefix: str, caches: tuple[str, str], work: Path, scan_id: str) -> int:
+    """Adds preview pictures to a finished scan from its saved splat and camera positions, without retraining."""
+    from . import train
+    from .preview import render_preview
+
+    saved = next((key for key in caches if object_exists(s3, bucket, key)), None)
+    if not saved or not object_exists(s3, bucket, f"{prefix}/output/scene.ply"):
+        print(f"{scan_id}: no saved dataset or splat; nothing to render", file=sys.stderr)
+        return 3
+    archive = work / "dataset.tar"
+    s3.download_file(bucket, saved, str(archive))
+    unpack(archive, work / "dataset")
+    splat_file = work / "scene.ply"
+    s3.download_file(bucket, f"{prefix}/output/scene.ply", str(splat_file))
+    splats = train.load_ply(splat_file, "cuda")
+    scene = train.load_scene(work / "dataset", train.MAX_SIDE)
+    views = train.to_device(scene.val or scene.train, "cuda")
+    # Datasets saved before alignment.json existed still have the alignment in the job's summary.
+    frame = work / "dataset" / "sparse" / "alignment.json"
+    if frame.exists():
+        metric = bool(json.loads(frame.read_text()).get("metric_scale"))
+    else:
+        try:
+            saved_summary = json.loads(s3.get_object(Bucket=bucket, Key=f"{prefix}/output/summary.json")["Body"].read())
+            metric = bool(saved_summary.get("metric_scale") or saved_summary.get("aligned_to_arkit"))
+        except ClientError:
+            metric = False
+    if not render_preview(train.render, splats, views, work / "out", train.SH_DEGREE, metric):
+        return 1
+    if not upload_preview(s3, bucket, prefix, work / "out"):
+        return 1
+    # Only the preview flag changes; the scan's state, stages and timings stay as the original job left them.
+    key = f"{prefix}/status.json"
+    body = json.loads(s3.get_object(Bucket=bucket, Key=key)["Body"].read(), parse_constant=lambda _: None)
+    body["hasPreview"] = True
+    s3.put_object(Bucket=bucket, Key=key, Body=json.dumps(json_safe(body), allow_nan=False).encode(), ContentType="application/json")
+    record = ScanRecord.from_environment(scan_id)
+    if record is not None:
+        record.update(hasPreview=True)
+    print(f"{scan_id}: preview added")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Turn a scan video in S3 into a Gaussian splat.")
     parser.add_argument("--bucket", required=True)
@@ -65,6 +121,11 @@ def main() -> int:
     work = args.workdir / match.group(1)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
+    if os.environ.get("PREVIEW_ONLY") == "1":
+        try:
+            return preview_only(s3, args.bucket, prefix, (cache_key, legacy_cache_key), work, match.group(1))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
     started = time.time()
     summary: dict = {"scan_id": match.group(1), "steps_requested": steps}
 
@@ -134,6 +195,7 @@ def main() -> int:
 
         status.update("processing", "upload", "Saving the splat.")
         s3.upload_file(str(work / "out" / "scene.ply"), args.bucket, f"{prefix}/output/scene.ply")
+        summary["has_preview"] = upload_preview(s3, args.bucket, prefix, work / "out") if summary.get("has_preview") else False
         summary["total_seconds"] = round(time.time() - started)
         s3.put_object(
             Bucket=args.bucket,
@@ -151,7 +213,9 @@ def main() -> int:
             metricScale=summary.get("metric_scale"),
             totalSeconds=summary.get("total_seconds"),
         )
-        status.update("ready", "done", "Your splat is ready.", dimensions=summary.get("dimensions"))
+        status.update(
+            "ready", "done", "Your splat is ready.", dimensions=summary.get("dimensions"), hasPreview=summary["has_preview"]
+        )
         return 0
     except frames.PipelineError as error:
         status.update("failed", "failed", str(error))

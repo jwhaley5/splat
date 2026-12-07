@@ -35,7 +35,7 @@ describe('scan database migration', () => {
     const db = adapter(sqlite)
     await migrateDatabase(db)
     await migrateDatabase(db)
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 5 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 6 })
     expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'cloud_scans' }, { name: 'pending_renames' }, { name: 'photos' }, { name: 'scans' }, { name: 'settings' }])
     sqlite.close()
   })
@@ -45,7 +45,7 @@ describe('scan database migration', () => {
     sqlite.exec("CREATE TABLE photos (filename TEXT PRIMARY KEY, indexed_at TEXT NOT NULL); INSERT INTO photos VALUES ('existing.jpg', 'date'); PRAGMA user_version=1")
     await migrateDatabase(adapter(sqlite))
     expect(sqlite.query('SELECT filename FROM photos').get()).toEqual({ filename: 'existing.jpg' })
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 5 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 6 })
     sqlite.close()
   })
 
@@ -402,6 +402,20 @@ describe('scan list display', () => {
 
     await sync() // a fresh run with nothing in between is kept
     expect((await scans.listCloud()).map((row) => row.id)).toEqual(['x'])
+    sqlite.close()
+  })
+
+  test('the saved cloud list keeps each scan\'s thumbnail link and the library passes it on with its version', async () => {
+    const sqlite = new Database(':memory:')
+    const db = adapter(sqlite)
+    await migrateDatabase(db)
+    const columns = sqlite.query("SELECT name FROM pragma_table_info('cloud_scans')").all().map((row: any) => row.name)
+    expect(columns).toContain('thumb_url')
+    sqlite.exec("INSERT INTO cloud_scans (id, name, created_at, state, updated_at, fetched_at, thumb_url) VALUES ('t', 'Room', '2026-12-06T00:00:00Z', 'ready', 'v2', 'x', 'https://example.com/thumb.jpg')")
+    const rows = sqlite.query('SELECT * FROM cloud_scans').all() as never[]
+    expect(mergeLibrary([], rows)[0]).toMatchObject({ thumb_url: 'https://example.com/thumb.jpg', thumb_version: 'v2' })
+    const local = { id: 't', name: 'Local', created_at: '2026-12-06T00:00:00Z', status: 'complete' as const, relative_path: 'Scans/t.mov', duration_seconds: 5, error: null, remote_state: 'ready', remote_stage: null, remote_message: null, available: true }
+    expect(mergeLibrary([local as never], rows)[0]).toMatchObject({ cloudOnly: false, thumb_url: 'https://example.com/thumb.jpg' })
     sqlite.close()
   })
 

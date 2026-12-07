@@ -1,0 +1,95 @@
+import { useEffect, useState } from "react";
+import { Image, View } from "nitro-ui-renderer";
+import { ImageLoader } from "nitro-ui-renderer/hybrids";
+import { BrandMark } from "@/components/Brand";
+
+/** Downloaded thumbnails by scan and cloud version, shared by every card, so scrolling never fetches one twice. */
+const bytes = new Map<string, Promise<ArrayBuffer>>();
+
+const fetchThumbnail = (key: string, url: string): Promise<ArrayBuffer> => {
+    let pending = bytes.get(key);
+    if (!pending) {
+        pending = fetch(url).then((response) => {
+            if (!response.ok) {
+                throw new Error(`Thumbnail request failed: ${response.status}`);
+            }
+            return response.arrayBuffer();
+        });
+        // A failed download (an expired link, no network) is tried again on the next list refresh.
+        pending.catch(() => bytes.delete(key));
+        bytes.set(key, pending);
+    }
+    return pending;
+};
+
+/**
+ * A still picture of the scan's splat, rendered by the cloud job, with the logo shown until it arrives and kept
+ * when there is no picture. A plain image: no GPU work in the list.
+ */
+export const ScanThumbnail = ({
+    id,
+    url,
+    version,
+    dimmed,
+    width,
+    height,
+}: {
+    id: string;
+    url: string | null | undefined;
+    version: string | null | undefined;
+    dimmed: boolean;
+    width: number;
+    height: number;
+}) => {
+    const key = `${id}:${version ?? ""}`;
+    const [loaded, setLoaded] = useState<{
+        key: string;
+        loader: ImageLoader;
+    }>();
+
+    useEffect(() => {
+        if (!url) {
+            return;
+        }
+        let current = true;
+        fetchThumbnail(key, url).then(
+            (data) => {
+                if (current) {
+                    setLoaded({
+                        key,
+                        loader: new ImageLoader(async () => data),
+                    });
+                }
+            },
+            () => undefined,
+        );
+        return () => {
+            current = false;
+        };
+    }, [key, url]);
+
+    const picture = loaded?.key === key ? loaded.loader : undefined;
+    return (
+        <View
+            style={{ opacity: dimmed ? 0.4 : 1 }}
+            layout={{
+                width,
+                height,
+                overflow: "hidden",
+                alignItems: "center",
+                justifyContent: "center",
+            }}
+        >
+            {picture ? (
+                <Image
+                    image={picture}
+                    resizeMode="cover"
+                    isUserInteractionEnabled={false}
+                    layout={{ width, height }}
+                />
+            ) : (
+                <BrandMark size={30} />
+            )}
+        </View>
+    );
+};

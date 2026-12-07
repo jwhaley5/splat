@@ -78,4 +78,11 @@ export const migrations: readonly Migration[] = [
 )`,
     ],
   },
+  {
+    version: 6,
+    name: 'add_cloud_scan_thumbnail',
+    statements: [
+      `ALTER TABLE cloud_scans ADD COLUMN thumb_url TEXT`,
+    ],
+  },
 ]

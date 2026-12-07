@@ -160,7 +160,7 @@ export class ScanStore {
             await tx.executeAsync("DELETE FROM cloud_scans");
             for (const scan of scans) {
                 await tx.executeAsync(
-                    "INSERT INTO cloud_scans (id, name, created_at, duration_seconds, state, stage, updated_at, dimensions, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO cloud_scans (id, name, created_at, duration_seconds, state, stage, updated_at, dimensions, fetched_at, thumb_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [
                         scan.id,
                         scan.name?.trim() ?? "",
@@ -171,6 +171,7 @@ export class ScanStore {
                         scan.updatedAt,
                         scan.dimensions ? JSON.stringify(scan.dimensions) : null,
                         fetchedAt,
+                        scan.thumbUrl ?? null,
                     ],
                 );
             }

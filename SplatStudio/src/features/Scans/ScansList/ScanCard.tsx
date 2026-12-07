@@ -1,5 +1,4 @@
 import { Text, View } from "nitro-ui-renderer";
-import { BrandMark } from "@/components/Brand";
 import { Pressable } from "@/components/Pressable";
 import { StatusChip } from "@/components/StatusChip";
 import { useRootNavigation } from "@/navigation/types";
@@ -13,8 +12,12 @@ import {
     scanBadge,
 } from "../format";
 import type { ScanListing } from "../types";
+import { ScanThumbnail } from "./ScanThumbnail";
 
 const { colors } = theme;
+// Wide enough to recognise the room in the picture; 4:3 like most scan frames.
+const TILE_WIDTH = 96;
+const TILE_HEIGHT = 72;
 
 export const ScanCard = ({ scan }: { scan: ScanListing }) => {
     const navigation = useRootNavigation();
@@ -44,7 +47,14 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
             {...styles.card}
         >
             <View {...styles.tile}>
-                <BrandMark size={30} opacity={openable ? 1 : 0.4} />
+                <ScanThumbnail
+                    id={scan.id}
+                    url={scan.thumb_url}
+                    version={scan.thumb_version}
+                    dimmed={!openable}
+                    width={TILE_WIDTH}
+                    height={TILE_HEIGHT}
+                />
             </View>
             <View layout={{ flex: 1 }}>
                 <Text
@@ -110,9 +120,10 @@ const styles = StyleSheet.create({
             cornerRadius: theme.radii.md,
         },
         layout: {
-            width: 56,
-            height: 56,
+            width: TILE_WIDTH,
+            height: TILE_HEIGHT,
             marginRight: 14,
+            overflow: "hidden",
             alignItems: "center",
             justifyContent: "center",
         },

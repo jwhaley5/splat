@@ -24,7 +24,9 @@ const toRemoteState = (state: string): RemoteState =>
         ? (state as RemoteState)
         : "queued";
 
-export const parseDimensions = (text: string | null): RoomDimensions | undefined => {
+export const parseDimensions = (
+    text: string | null,
+): RoomDimensions | undefined => {
     if (!text) {
         return undefined;
     }
@@ -66,6 +68,8 @@ export const mergeLibrary = (
             remote_stage: adopt ? row.stage : scan.remote_stage,
             cloudOnly: false,
             dimensions_json: row.dimensions,
+            thumb_url: row.thumb_url ?? null,
+            thumb_version: row.updated_at,
         };
     });
     const localIds = new Set(local.map((scan) => scan.id));
@@ -94,4 +98,6 @@ export const cloudOnlyScan = (row: CloudScanRow): ScanListing => ({
     available: false,
     cloudOnly: true,
     dimensions_json: row.dimensions,
+    thumb_url: row.thumb_url ?? null,
+    thumb_version: row.updated_at,
 });

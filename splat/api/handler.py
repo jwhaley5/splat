@@ -180,6 +180,8 @@ def summary(item):
         "stage": item.get("stage"),
         "updatedAt": item.get("updatedAt"),
         "dimensions": item.get("dimensions"),
+        # Signing is local (no request to S3), so a link per listed scan costs nothing.
+        "thumbUrl": presign("get_object", scan_key(item["scanId"], "output/thumb.jpg")) if item.get("hasPreview") else None,
     }
 
 
@@ -215,6 +217,8 @@ def status(owner, scan_id):
         result["draftUrl"] = presign("get_object", scan_key(scan_id, "output/scene-draft.ply"))
     if result.get("state") == "ready":
         result["splatUrl"] = presign("get_object", scan_key(scan_id, "output/scene.ply"))
+        if result.get("hasPreview"):
+            result["previewUrl"] = presign("get_object", scan_key(scan_id, "output/preview.jpg"))
     return respond(200, result)
 
 

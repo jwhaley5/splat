@@ -15,17 +15,17 @@ IN PROGRESS. 1.1 and 1.2 are done (Review only; Scans and Photos not yet moved).
 
 ## 3. Previews from the cloud job
 
-- [ ] 3.1 Render a preview and thumbnail after training from a held-out view near the middle of the camera path, saved beside the splat; never fail the job over it. Verify with unit tests for view choice and for a failing render, then a real job producing both files.
-- [ ] 3.2 Record `hasPreview` in the scan table and status. Verify with a test that a render failure leaves the scan ready with no preview.
-- [ ] 3.3 Return `previewUrl` in the status and `thumbUrl` in the list, to the owner only. Verify with API tests including another user's request.
-- [ ] 3.4 A script that renders previews for finished scans from their saved splat, without reconstruction. Verify it fills in the two claimed scans.
+- [x] 3.1 DONE and deployed 2026-12-06: `preview.py` renders a held-out view at 1080 wide (candidates from the middle half of the recording; the worse-matching half dropped as floater-heavy; the widest of the rest by median visible depth; turned upright for ARKit-aligned scans) with the training renderer (degree-3 colour), writes `preview.jpg` and a 320-wide `thumb.jpg` with OpenCV, and never raises; tests cover the view choice, scaling, JPEG writing and a failing render. Render a preview and thumbnail after training from a held-out view near the middle of the camera path, saved beside the splat; never fail the job over it. Verify with unit tests for view choice and for a failing render, then a real job producing both files.
+- [x] 3.2 DONE and deployed: the job uploads both pictures and sets `hasPreview` in status.json and the scan table only when the upload worked. Record `hasPreview` in the scan table and status. Verify with a test that a render failure leaves the scan ready with no preview.
+- [x] 3.3 DONE and deployed (Lambda via terraform apply), API test passes (links only when `hasPreview`, never to another user). Return `previewUrl` in the status and `thumbUrl` in the list, to the owner only. Verify with API tests including another user's request.
+- [x] 3.4 DONE as a job mode, run for all three of the owner's scans (job image rebuilt in CodeBuild); thumbnails checked by eye in artifacts/previews: `PREVIEW_ONLY=1` downloads the saved dataset and `scene.ply` (`train.load_ply`), renders, uploads and sets only `hasPreview`. A script that renders previews for finished scans from their saved splat, without reconstruction. Verify it fills in the two claimed scans.
 
 ## 4. Show previews and redraw the artwork
 
 - [ ] 4.0 Opening page shows a live splat instead of the flat artwork (owner's choice, 2026-12-06): `SplatShowcase.swift` generates about 27,000 Gaussians in code (spiral galaxy, rainbow ring, three orbs, dust) with colours shifted per launch; the Menu shows it in a `SplatView` with `autoRotate`, which spins at 30 fps only while on screen and nobody is touching it. Landscape and swipe-back blocking are now opt-in view options (`opensInLandscape`, `disablesBackSwipe`), set by the viewer screen only. BUILT (iOS build clean), NOT YET RUN ON A DEVICE. Check the look, frame rate, battery and that covering the Menu stops the spin.
 
 - [ ] 4.1 Review header shows the preview, with the artwork as the fallback. Verify with a scan that has one and one that does not.
-- [ ] 4.2 Scan cards show the thumbnail. Verify in the list with mixed scans, and that images are cached on disk.
+- [ ] 4.2 CODE DONE: migration 0006 saves `thumb_url` with the cloud list; `ScanThumbnail` downloads it once per scan version (shared in memory) and shows it 96x72 with the logo as fallback. Not on disk yet. Scan cards show the thumbnail. Verify in the list with mixed scans, and that images are cached on disk.
 - [ ] 4.3 Redraw the splat-star artwork for the dark look and use it for empty and loading states. Verify on the empty list and the sign-in screen.
 
 ## 5. Specs

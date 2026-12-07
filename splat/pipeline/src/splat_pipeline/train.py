@@ -14,6 +14,7 @@ from gsplat.strategy import DefaultStrategy
 
 from .dataset import Scene, load_scene
 from .dimensions import room_dimensions
+from .preview import render_preview
 from .frames import PipelineError
 from .schedule import reached_cap, should_stop_early
 
@@ -144,6 +145,34 @@ def evaluate(splats, views: list[dict]) -> float | None:
     return sum(scores) / len(scores)
 
 
+def load_ply(path: Path, device: str) -> dict:
+    """Reads a splat written by `write_ply` back into the parameters `render` takes."""
+    data = path.read_bytes()
+    end = data.index(b"end_header\n") + len(b"end_header\n")
+    names = [
+        line.split()[2].decode()
+        for line in data[:end].splitlines()
+        if line.startswith(b"property float")
+    ]
+    count = int(next(line.split()[2] for line in data[:end].splitlines() if line.startswith(b"element vertex")))
+    table = np.frombuffer(data, dtype=np.float32, count=count * len(names), offset=end).reshape(count, len(names))
+    column = {name: index for index, name in enumerate(names)}
+
+    def take(*fields: str) -> torch.Tensor:
+        return torch.from_numpy(np.ascontiguousarray(table[:, [column[f] for f in fields]])).to(device)
+
+    rest = sorted((name for name in names if name.startswith("f_rest_")), key=lambda name: int(name[7:]))
+    shN = take(*rest).reshape(count, 3, len(rest) // 3).transpose(1, 2) if rest else torch.zeros((count, 0, 3), device=device)
+    return {
+        "means": take("x", "y", "z"),
+        "scales": take("scale_0", "scale_1", "scale_2"),
+        "quats": take("rot_0", "rot_1", "rot_2", "rot_3"),
+        "opacities": take("opacity")[:, 0],
+        "sh0": take("f_dc_0", "f_dc_1", "f_dc_2")[:, None, :],
+        "shN": shN.contiguous(),
+    }
+
+
 def write_ply(splats, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     export_splats(
@@ -254,6 +283,8 @@ def train(
 
     psnr = evaluate(splats, val_views)
     write_ply(splats, output / "scene.ply")
+    # Held-out views were never trained on, so the picture is an honest look at the splat.
+    has_preview = render_preview(render, splats, val_views or train_views, output, SH_DEGREE, metric)
     try:
         dimensions = room_dimensions(
             splats["means"].detach().cpu().numpy(),
@@ -265,6 +296,7 @@ def train(
         dimensions = None
     return {
         "dimensions": dimensions,
+        "has_preview": has_preview,
         "train_steps": steps,
         "steps_run": steps_run,
         "stopped_early": stopped_early,
