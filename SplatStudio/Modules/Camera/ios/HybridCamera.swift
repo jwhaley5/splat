@@ -298,6 +298,10 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
       view.preferredFramesPerSecond = 30
       view.antialiasingMode = .none
       view.isUserInteractionEnabled = false
+      // ARKit's tracked feature points as small dots: the landmarks reconstruction will also rely on, so a dark or
+      // plain area shows few. ARKit draws them itself, at almost no cost. The SDK in use does not expose
+      // ARSCNDebugOptions.showFeaturePoints to Swift (it imports as Int), so this is its raw bit (1 << 30).
+      view.debugOptions = SCNDebugOptions(rawValue: 1 << 30)
       insertSubview(view, at: 0)
       arView = view
     }

@@ -82,9 +82,12 @@ export const ScanCamera = () => {
                 {photo && !problem && status !== STARTING && (
                     <StatusPill label={status} />
                 )}
-                {!photo && source === "arkit" && recording && (
-                    <TrackingHint tracking={tracking} />
-                )}
+                {/* Light can be fixed before recording starts, so that hint shows early; the rest only while recording. */}
+                {!photo &&
+                    source === "arkit" &&
+                    (recording || tracking === "tooDark") && (
+                        <TrackingHint tracking={tracking} />
+                    )}
             </View>
             {!photo && !landscape && !busy && problem === "" && (
                 // Bottom-left, clear of the close button and the right rail, and free to wrap on narrow phones.
