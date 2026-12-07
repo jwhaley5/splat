@@ -180,6 +180,8 @@ def summary(item):
         "stage": item.get("stage"),
         "updatedAt": item.get("updatedAt"),
         "dimensions": item.get("dimensions"),
+        # Share of the recording's frames COLMAP could place; low means part of the space is missing from the splat.
+        "registeredRatio": item.get("registeredRatio"),
         # Signing is local (no request to S3), so a link per listed scan costs nothing.
         "thumbUrl": presign("get_object", scan_key(item["scanId"], "output/thumb.jpg")) if item.get("hasPreview") else None,
     }
@@ -201,7 +203,8 @@ def list_scans(owner):
 
 
 def status(owner, scan_id):
-    if not owned_item(owner, scan_id):
+    item = owned_item(owner, scan_id)
+    if not item:
         return not_found()
     video = head(scan_key(scan_id, "input/scan.mov"))
     try:
@@ -217,6 +220,8 @@ def status(owner, scan_id):
         result["draftUrl"] = presign("get_object", scan_key(scan_id, "output/scene-draft.ply"))
     if result.get("state") == "ready":
         result["splatUrl"] = presign("get_object", scan_key(scan_id, "output/scene.ply"))
+        if item.get("registeredRatio") is not None:
+            result["registeredRatio"] = item["registeredRatio"]
         if result.get("hasPreview"):
             result["previewUrl"] = presign("get_object", scan_key(scan_id, "output/preview.jpg"))
     return respond(200, result)

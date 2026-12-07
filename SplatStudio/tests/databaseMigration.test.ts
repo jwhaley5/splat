@@ -8,6 +8,7 @@ import { ScanStore } from '../src/features/Scans/api/ScanStore'
 import { flushPendingRenames, renameScan } from '../src/features/Scans/api/renameScan'
 import { createCloudSync } from '../src/features/Scans/api/cloudSyncCore'
 import { mergeLibrary } from '../src/features/Scans/library'
+import { partialScanWarning } from '../src/features/Scans/format'
 import { displayName, formatDuration, formatElapsed, formatShortDate, scanBadge } from '../src/features/Scans/format'
 import { buildTimeline, totalSeconds } from '../src/features/Scans/timeline'
 
@@ -417,6 +418,13 @@ describe('scan list display', () => {
     const local = { id: 't', name: 'Local', created_at: '2026-12-06T00:00:00Z', status: 'complete' as const, relative_path: 'Scans/t.mov', duration_seconds: 5, error: null, remote_state: 'ready', remote_stage: null, remote_message: null, available: true }
     expect(mergeLibrary([local as never], rows)[0]).toMatchObject({ cloudOnly: false, thumb_url: 'https://example.com/thumb.jpg' })
     sqlite.close()
+  })
+
+  test('a partly placed scan gets a plain warning; a well placed or unknown one does not', () => {
+    expect(partialScanWarning(undefined)).toBeUndefined()
+    expect(partialScanWarning(1)).toBeUndefined()
+    expect(partialScanWarning(0.7)).toBeUndefined()
+    expect(partialScanWarning(0.483)).toContain('Only 48% of this scan could be placed')
   })
 
   test('merging picks the right name and state', () => {

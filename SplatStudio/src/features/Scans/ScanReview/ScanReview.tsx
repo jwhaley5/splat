@@ -26,6 +26,7 @@ import {
     formatDate,
     formatDimensions,
     formatDuration,
+    partialScanWarning,
     remoteLabel,
     splatCacheKey,
 } from "../format";
@@ -220,6 +221,17 @@ const ReviewStage = ({
                             />
                         </View>
                     )}
+                    {remote.state === "ready" &&
+                        partialScanWarning(remote.registeredRatio) && (
+                            <Text
+                                color={colors.dangerText}
+                                fontSize={14}
+                                lineHeight={20}
+                                layout={{ marginBottom: 12 }}
+                            >
+                                {partialScanWarning(remote.registeredRatio)}
+                            </Text>
+                        )}
                     {remote.state === "ready" && dimensionsText !== "" && (
                         <Text
                             color={colors.textMuted}

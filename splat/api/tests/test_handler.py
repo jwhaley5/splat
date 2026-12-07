@@ -194,3 +194,17 @@ def test_preview_links_only_for_scans_with_a_preview_and_only_to_the_owner(api):
     body = call(api, "GET /scans/{id}", ME, "100-aaa")[1]
     assert "/scans/100-aaa/output/preview.jpg" in body["previewUrl"]
     assert call(api, "GET /scans/{id}", YOU, "100-aaa")[0] == 404
+
+
+def test_placement_rate_reaches_the_list_and_a_ready_status(api):
+    from decimal import Decimal
+
+    upload(api, "100-aaa", ME)
+    boto3.resource("dynamodb").Table("scans-test").update_item(
+        Key={"scanId": "100-aaa"}, UpdateExpression="SET registeredRatio = :r", ExpressionAttributeValues={":r": Decimal("0.483")}
+    )
+    assert call(api, "GET /scans")[1]["scans"][0]["registeredRatio"] == 0.483
+    s3 = boto3.client("s3")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/input/scan.mov", Body=b"x")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/status.json", Body=json.dumps({"state": "ready"}).encode())
+    assert call(api, "GET /scans/{id}", ME, "100-aaa")[1]["registeredRatio"] == 0.483

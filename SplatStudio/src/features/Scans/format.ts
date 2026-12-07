@@ -135,3 +135,15 @@ export const formatDimensions = (dimensions: RoomDimensions | undefined) => {
 /** Cache key for a downloaded splat: the scan id, then a version so a rebuilt splat is fetched again. */
 export const splatCacheKey = (id: string, version: string | undefined) =>
     `${id}_${(version ?? "").replace(/\D/g, "") || `v${Date.now()}`}`;
+
+/** Below this share of frames placed, a splat is missing part of the space; the review screen says so. */
+export const PARTIAL_SCAN_RATIO = 0.7;
+
+/** A plain-language warning for a scan the reconstruction could only partly place, or undefined when it is fine. */
+export const partialScanWarning = (
+    ratio: number | undefined,
+): string | undefined =>
+    ratio === undefined || ratio >= PARTIAL_SCAN_RATIO
+        ? undefined
+        : `Only ${Math.round(ratio * 100)}% of this scan could be placed, so part of the space is missing or soft. ` +
+          "This usually means the frames were dark or blurred: next time turn on more lights and move slower.";

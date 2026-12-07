@@ -20,6 +20,8 @@ export type RemoteStatus = {
     updatedAt?: string;
     dimensions?: RoomDimensions | null;
     stages?: StageTiming[];
+    /** Share of the recording's frames the reconstruction could place, 0 to 1. */
+    registeredRatio?: number;
 };
 
 type UploadUrls = { videoUrl: string; posesUrl: string };
