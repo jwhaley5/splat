@@ -19,6 +19,7 @@ export type RemoteView = {
     stages?: StageTiming[];
     dimensions?: RoomDimensions;
     registeredRatio?: number;
+    previewUrl?: string;
 };
 
 const POLL_MS = 5000;
@@ -77,6 +78,7 @@ const toView = (status: RemoteStatus): RemoteView | undefined =>
               uploadedAt: status.uploadedAt,
               stages: status.stages,
               registeredRatio: status.registeredRatio,
+              previewUrl: status.previewUrl,
           }
         : undefined;
 

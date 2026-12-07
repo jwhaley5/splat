@@ -1,4 +1,5 @@
 import {
+    Image,
     Keyboard,
     Text,
     TextInput,
@@ -6,9 +7,12 @@ import {
     View,
 } from "nitro-ui-renderer";
 import { SplatArt } from "@/components/Brand";
+import { Pressable } from "@/components/Pressable";
+import { useRemoteImage } from "../ScansList/ScanThumbnail";
 import { Button } from "@/components/Button";
 import { ScrollPage } from "@/components/ScrollPage";
-import { useEffect, useRef, useState } from "react";
+import { useScreenSize } from "@/components/useIsLandscape";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
@@ -41,12 +45,12 @@ export const ScanReview = ({ id }: { id: string }) => {
     // Only picks the footer's label; ScrollPage moves the footer above the keyboard natively.
     const editing = useKeyboardInset() > 0;
 
-    // The name field is the fixed header so the keyboard never covers it while typing.
+    // The preview runs edge to edge at the top, like the opening page; the name and everything else sit in the box
+    // below it. The native keyboard inset scrolls the name field into view while typing.
     return (
         <ScrollPage
-            header={
-                data && <ScanNameHeader details={data} onRenamed={setRenamed} />
-            }
+            paddingHorizontal={0}
+            paddingTop={0}
             footer={
                 editing ? (
                     <Button
@@ -62,22 +66,28 @@ export const ScanReview = ({ id }: { id: string }) => {
                 )
             }
         >
-            <View {...styles.stage}>
-                {isLoading && (
-                    <Text color={colors.textMuted}>Loading scan…</Text>
-                )}
-                {isError && (
-                    <Text color={colors.textMuted} fontSize={16}>
-                        {String(error instanceof Error ? error.message : error)}
-                    </Text>
-                )}
-                {data && (
-                    <ReviewStage
-                        details={data}
-                        title={renamed ?? data.scan.name}
-                    />
-                )}
-            </View>
+            {data ? (
+                <ReviewStage
+                    details={data}
+                    title={renamed ?? data.scan.name}
+                    nameHeader={
+                        <ScanNameHeader details={data} onRenamed={setRenamed} />
+                    }
+                />
+            ) : (
+                <View {...styles.stage}>
+                    {isLoading && (
+                        <Text color={colors.textMuted}>Loading scan…</Text>
+                    )}
+                    {isError && (
+                        <Text color={colors.textMuted} fontSize={16}>
+                            {String(
+                                error instanceof Error ? error.message : error,
+                            )}
+                        </Text>
+                    )}
+                </View>
+            )}
         </ScrollPage>
     );
 };
@@ -85,9 +95,11 @@ export const ScanReview = ({ id }: { id: string }) => {
 const ReviewStage = ({
     details,
     title,
+    nameHeader,
 }: {
     details: ScanDetails;
     title: string;
+    nameHeader: ReactNode;
 }) => {
     const camera = useCamera();
     const navigation = useRootNavigation();
@@ -98,6 +110,16 @@ const ReviewStage = ({
     const dimensions =
         remote.dimensions ?? parseDimensions(details.dimensions_json);
     const dimensionsText = formatDimensions(dimensions);
+    // The cloud job's picture of the splat, with the artwork until it arrives or when there is none.
+    const preview = useRemoteImage(
+        `${scan.id}:preview:${remote.updatedAt ?? ""}`,
+        remote.previewUrl,
+    );
+    const screen = useScreenSize();
+    const heroHeight =
+        screen.width > screen.height
+            ? Math.round(screen.height * 0.6)
+            : Math.round(screen.width * 0.8);
     const canUpload =
         available &&
         (remote.state === "not_uploaded" || remote.state === "upload_failed");
@@ -168,91 +190,74 @@ const ReviewStage = ({
 
     return (
         <>
-            <SplatArt size={160} opacity={0.9} />
-            <Text
-                color={colors.text}
-                fontSize={20}
-                fontWeight="semibold"
-                layout={{ marginTop: 12 }}
-            >
-                {cloudOnly
-                    ? "Stored in your cloud"
-                    : available
-                      ? "Scan recorded"
-                      : "Recording unavailable"}
-            </Text>
-            <Text
-                color={colors.textMuted}
-                fontSize={14}
-                lineHeight={20}
-                layout={{ marginTop: 8, marginBottom: 20 }}
-            >
-                {cloudOnly
-                    ? "This scan was recorded on another device. You can view and save its splat here."
-                    : available
-                      ? "Your splat is built in the cloud once the scan has uploaded. You can also play back or share the recording."
-                      : (scan.error ??
-                        "The recording file is missing or the scan did not finish.")}
-            </Text>
-            {inCloud && (
-                <>
-                    <Text
-                        color={
-                            remote.state === "failed" ||
-                            remote.state === "upload_failed"
-                                ? colors.dangerText
-                                : colors.accent
-                        }
-                        fontSize={15}
-                        fontWeight="semibold"
-                        layout={{ marginBottom: 12 }}
-                    >
-                        {remoteLabel(remote.state, remote.message)}
-                    </Text>
-                    <StageTimeline view={remote} />
-                    {remote.state === "processing" && remote.draftUrl && (
-                        <View
-                            layout={{ alignSelf: "stretch", marginBottom: 10 }}
-                        >
-                            <Button
-                                title="View draft (still refining)"
-                                variant="secondary"
-                                onPress={() => void openViewer("draft")}
-                            />
-                        </View>
-                    )}
-                    {remote.state === "ready" &&
-                        partialScanWarning(remote.registeredRatio) && (
-                            <Text
-                                color={colors.dangerText}
-                                fontSize={14}
-                                lineHeight={20}
-                                layout={{ marginBottom: 12 }}
-                            >
-                                {partialScanWarning(remote.registeredRatio)}
-                            </Text>
-                        )}
-                    {remote.state === "ready" && dimensionsText !== "" && (
+            {preview ? (
+                <Pressable
+                    onPress={() => void openViewer("splat")}
+                    style={{ background: colors.surfaceRaised }}
+                    layout={{ height: heroHeight, overflow: "hidden" }}
+                >
+                    <Image
+                        image={preview}
+                        resizeMode="cover"
+                        isUserInteractionEnabled={false}
+                        layout={{ width: "100%", height: "100%" }}
+                    />
+                </Pressable>
+            ) : (
+                <View
+                    layout={{
+                        height: Math.min(heroHeight, 240),
+                        alignItems: "center",
+                        justifyContent: "center",
+                    }}
+                >
+                    <SplatArt size={160} opacity={0.9} />
+                </View>
+            )}
+            <View {...styles.stage}>
+                {nameHeader}
+                <Text
+                    color={colors.text}
+                    fontSize={20}
+                    fontWeight="semibold"
+                    layout={{ marginTop: 12 }}
+                >
+                    {cloudOnly
+                        ? "Stored in your cloud"
+                        : available
+                          ? "Scan recorded"
+                          : "Recording unavailable"}
+                </Text>
+                <Text
+                    color={colors.textMuted}
+                    fontSize={14}
+                    lineHeight={20}
+                    layout={{ marginTop: 8, marginBottom: 20 }}
+                >
+                    {cloudOnly
+                        ? "This scan was recorded on another device. You can view and save its splat here."
+                        : available
+                          ? "Your splat is built in the cloud once the scan has uploaded. You can also play back or share the recording."
+                          : (scan.error ??
+                            "The recording file is missing or the scan did not finish.")}
+                </Text>
+                {inCloud && (
+                    <>
                         <Text
-                            color={colors.textMuted}
-                            fontSize={14}
+                            color={
+                                remote.state === "failed" ||
+                                remote.state === "upload_failed"
+                                    ? colors.dangerText
+                                    : colors.accent
+                            }
+                            fontSize={15}
+                            fontWeight="semibold"
                             layout={{ marginBottom: 12 }}
                         >
-                            {`Room size: ${dimensionsText}`}
+                            {remoteLabel(remote.state, remote.message)}
                         </Text>
-                    )}
-                    {canUpload && (
-                        <View
-                            layout={{ alignSelf: "stretch", marginBottom: 10 }}
-                        >
-                            <Button
-                                title="Upload and build splat"
-                                onPress={upload}
-                            />
-                        </View>
-                    )}
-                    {remote.state === "ready" && remote.splatUrl && (
-                        <>
+                        <StageTimeline view={remote} />
+                        {remote.state === "processing" && remote.draftUrl && (
                             <View
                                 layout={{
                                     alignSelf: "stretch",
@@ -260,22 +265,33 @@ const ReviewStage = ({
                                 }}
                             >
                                 <Button
-                                    title="View splat"
-                                    onPress={() => void openViewer("splat")}
-                                />
-                            </View>
-                            <View
-                                layout={{
-                                    alignSelf: "stretch",
-                                    marginBottom: 10,
-                                }}
-                            >
-                                <Button
-                                    title="Open in SuperSplat"
+                                    title="View draft (still refining)"
                                     variant="secondary"
-                                    onPress={() => void openInEditor()}
+                                    onPress={() => void openViewer("draft")}
                                 />
                             </View>
+                        )}
+                        {remote.state === "ready" &&
+                            partialScanWarning(remote.registeredRatio) && (
+                                <Text
+                                    color={colors.dangerText}
+                                    fontSize={14}
+                                    lineHeight={20}
+                                    layout={{ marginBottom: 12 }}
+                                >
+                                    {partialScanWarning(remote.registeredRatio)}
+                                </Text>
+                            )}
+                        {remote.state === "ready" && dimensionsText !== "" && (
+                            <Text
+                                color={colors.textMuted}
+                                fontSize={14}
+                                layout={{ marginBottom: 12 }}
+                            >
+                                {`Room size: ${dimensionsText}`}
+                            </Text>
+                        )}
+                        {canUpload && (
                             <View
                                 layout={{
                                     alignSelf: "stretch",
@@ -283,33 +299,71 @@ const ReviewStage = ({
                                 }}
                             >
                                 <Button
-                                    title="Download .ply"
-                                    variant="secondary"
-                                    onPress={() => void downloadSplat()}
+                                    title="Upload and build splat"
+                                    onPress={upload}
                                 />
                             </View>
-                        </>
-                    )}
-                    {available && (
-                        <View layout={{ alignSelf: "stretch" }}>
-                            <Button
-                                title="Play / share recording"
-                                variant="secondary"
-                                onPress={openRecording}
-                            />
-                        </View>
-                    )}
-                </>
-            )}
-            {error !== "" && (
-                <Text
-                    color={colors.dangerText}
-                    fontSize={13}
-                    layout={{ marginTop: 8 }}
-                >
-                    {error}
-                </Text>
-            )}
+                        )}
+                        {remote.state === "ready" && remote.splatUrl && (
+                            <>
+                                <View
+                                    layout={{
+                                        alignSelf: "stretch",
+                                        marginBottom: 10,
+                                    }}
+                                >
+                                    <Button
+                                        title="View splat"
+                                        onPress={() => void openViewer("splat")}
+                                    />
+                                </View>
+                                <View
+                                    layout={{
+                                        alignSelf: "stretch",
+                                        marginBottom: 10,
+                                    }}
+                                >
+                                    <Button
+                                        title="Open in SuperSplat"
+                                        variant="secondary"
+                                        onPress={() => void openInEditor()}
+                                    />
+                                </View>
+                                <View
+                                    layout={{
+                                        alignSelf: "stretch",
+                                        marginBottom: 10,
+                                    }}
+                                >
+                                    <Button
+                                        title="Download .ply"
+                                        variant="secondary"
+                                        onPress={() => void downloadSplat()}
+                                    />
+                                </View>
+                            </>
+                        )}
+                        {available && (
+                            <View layout={{ alignSelf: "stretch" }}>
+                                <Button
+                                    title="Play / share recording"
+                                    variant="secondary"
+                                    onPress={openRecording}
+                                />
+                            </View>
+                        )}
+                    </>
+                )}
+                {error !== "" && (
+                    <Text
+                        color={colors.dangerText}
+                        fontSize={13}
+                        layout={{ marginTop: 8 }}
+                    >
+                        {error}
+                    </Text>
+                )}
+            </View>
         </>
     );
 };
@@ -436,7 +490,7 @@ const ScanNameHeader = ({
 
 const styles = StyleSheet.create({
     header: {
-        layout: { paddingHorizontal: 20, paddingTop: 8 },
+        layout: { alignSelf: "stretch", marginBottom: 20 },
     },
     stage: {
         style: {
@@ -448,11 +502,13 @@ const styles = StyleSheet.create({
             borderWidth: 1,
             alignItems: "center",
             padding: 24,
+            marginHorizontal: 16,
+            marginTop: 16,
         },
     },
     nameInput: {
         style: {
-            background: colors.surface,
+            background: colors.surfaceRaised,
             borderColor: colors.borderStrong,
             cornerRadius: theme.radii.md,
         },

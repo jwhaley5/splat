@@ -22,6 +22,8 @@ export type RemoteStatus = {
     stages?: StageTiming[];
     /** Share of the recording's frames the reconstruction could place, 0 to 1. */
     registeredRatio?: number;
+    /** A one-hour link to a 1080-wide picture of the splat, when the scan has one. */
+    previewUrl?: string;
 };
 
 type UploadUrls = { videoUrl: string; posesUrl: string };
@@ -51,7 +53,9 @@ const call = async <T>(
     const response = await authedFetch(path, {
         method,
         headers:
-            body === undefined ? undefined : { "content-type": "application/json" },
+            body === undefined
+                ? undefined
+                : { "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {

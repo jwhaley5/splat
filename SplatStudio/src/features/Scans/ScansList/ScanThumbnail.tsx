@@ -31,30 +31,17 @@ const fetchThumbnail = (key: string, url: string): Promise<ArrayBuffer> => {
 };
 
 /**
- * A still picture of the scan's splat, rendered by the cloud job, with the logo shown until it arrives and kept
- * when there is no picture. A plain image: no GPU work in the list.
+ * A picture from a short-lived link, downloaded once per `key` and shared across the app; undefined until it is ready
+ * or when there is none. `key` names the picture and its version, since the link itself changes on every refresh.
  */
-export const ScanThumbnail = ({
-    id,
-    url,
-    version,
-    dimmed,
-    width,
-    height,
-}: {
-    id: string;
-    url: string | null | undefined;
-    version: string | null | undefined;
-    dimmed: boolean;
-    width: number;
-    height: number;
-}) => {
-    const key = `${id}:${version ?? ""}`;
+export const useRemoteImage = (
+    key: string,
+    url: string | null | undefined,
+): ImageLoader | undefined => {
     const [loaded, setLoaded] = useState<{
         key: string;
         loader: ImageLoader;
     }>();
-
     useEffect(() => {
         if (!url) {
             return;
@@ -75,8 +62,29 @@ export const ScanThumbnail = ({
             current = false;
         };
     }, [key, url]);
+    return loaded?.key === key ? loaded.loader : undefined;
+};
 
-    const picture = loaded?.key === key ? loaded.loader : undefined;
+/**
+ * A still picture of the scan's splat, rendered by the cloud job, with the logo shown until it arrives and kept
+ * when there is no picture. A plain image: no GPU work in the list.
+ */
+export const ScanThumbnail = ({
+    id,
+    url,
+    version,
+    dimmed,
+    width,
+    height,
+}: {
+    id: string;
+    url: string | null | undefined;
+    version: string | null | undefined;
+    dimmed: boolean;
+    width: number;
+    height: number;
+}) => {
+    const picture = useRemoteImage(`${id}:${version ?? ""}`, url);
     return (
         <View
             style={{ opacity: dimmed ? 0.4 : 1 }}
