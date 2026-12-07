@@ -1,14 +1,15 @@
 # Tasks
 
-PLANNED. Nothing here is built. Start with 1.1: it is a bug that hides buttons today.
+IN PROGRESS. 1.1 and 1.2 are done (Review only; Scans and Photos not yet moved). Groups 2 to 5 are planned.
 
 ## 1. Review screen scrolls
 
-- [ ] 1.1 Make the Review screen one scroll view with Done pinned below it. Verify on the smallest supported phone (or the simulator at that size) that the last button is reachable and Done stays visible, for a recorded scan and for a cloud-only scan.
+- [x] 1.1 Make the Review screen one scroll view with Done pinned below it. Verify on the smallest supported phone (or the simulator at that size) that the last button is reachable and Done stays visible, for a recorded scan and for a cloud-only scan. DONE: the name field is a fixed header above the scrolling body, so the keyboard never covers it; while the keyboard is up the pinned button reads "Done editing" and closes it. Confirmed on a device by the owner (2026-12-06).
+- [x] 1.2 Shared layout kit so every screen handles overflow and the keyboard the same way: native `KeyboardInset` view in `Modules/AppUI` (adapted from t3code, MIT; the last child rides the keyboard, the first scroll view gains the covered height as inset and closes the keyboard on drag, and Return closes it from single-line fields, working around margelo/nitro-ui#1240) and `src/components/ScrollPage.tsx` (header, scrolling body, pinned footer). Review uses it. Verify on a device after a native rebuild: the footer follows the keyboard's animation and interactive dismissal, Return closes the keyboard in the name field, dragging the body closes it, and nothing jumps when it closes. CONFIRMED on the owner's phone (2026-12-06): keyboard behaviour is good. Move Scans and Photos onto it once Review is confirmed.
 
 ## 2. Dark neutral look
 
-- [ ] 2.1 Replace the navy palette in `theme.ts` with the neutral dark tokens in design.md, drop the gradient backdrop from `ScreenView`, and keep the brand blue as an accent. Verify by looking at every screen on a device and checking text contrast.
+- [ ] 2.1 BUILT 2026-12-06, not yet seen on a device: black background, near-black surfaces, hairline borders, off-white text, gradient backdrop removed, viewer clear colour black. Replace the navy palette in `theme.ts` with the neutral dark tokens in design.md, drop the gradient backdrop from `ScreenView`, and keep the brand blue as an accent. Verify by looking at every screen on a device and checking text contrast.
 - [ ] 2.2 Keep the glowing blue gradient on primary buttons and make secondary buttons outlined neutral. Verify that only one button per screen glows, and that disabled buttons do not.
 - [ ] 2.3 Restyle cards, chips, the timeline, inputs and the viewer overlays to the new tokens. Verify by screenshots of Menu, Scans, Review, Viewer and Sign in before and after.
 
@@ -20,6 +21,8 @@ PLANNED. Nothing here is built. Start with 1.1: it is a bug that hides buttons t
 - [ ] 3.4 A script that renders previews for finished scans from their saved splat, without reconstruction. Verify it fills in the two claimed scans.
 
 ## 4. Show previews and redraw the artwork
+
+- [ ] 4.0 Opening page shows a live splat instead of the flat artwork (owner's choice, 2026-12-06): `SplatShowcase.swift` generates about 27,000 Gaussians in code (spiral galaxy, rainbow ring, three orbs, dust) with colours shifted per launch; the Menu shows it in a `SplatView` with `autoRotate`, which spins at 30 fps only while on screen and nobody is touching it. Landscape and swipe-back blocking are now opt-in view options (`opensInLandscape`, `disablesBackSwipe`), set by the viewer screen only. BUILT (iOS build clean), NOT YET RUN ON A DEVICE. Check the look, frame rate, battery and that covering the Menu stops the spin.
 
 - [ ] 4.1 Review header shows the preview, with the artwork as the fallback. Verify with a scan that has one and one that does not.
 - [ ] 4.2 Scan cards show the thumbnail. Verify in the list with mixed scans, and that images are cached on disk.

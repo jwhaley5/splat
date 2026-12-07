@@ -12,7 +12,7 @@ const tones: Record<ChipTone, { dot: string; text: string; fill: string }> = {
     muted: {
         dot: colors.textSubtle,
         text: colors.textMuted,
-        fill: "#8A96BE1F",
+        fill: "#FFFFFF14",
     },
     danger: { dot: colors.danger, text: colors.dangerText, fill: "#FF6B8A1F" },
 };

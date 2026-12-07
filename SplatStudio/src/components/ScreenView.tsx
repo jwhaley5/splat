@@ -7,7 +7,7 @@ export const ScreenView = ({ children }: { children: ReactNode }) => {
 
     return (
         <View
-            style={{ background: theme.gradients.background }}
+            style={{ background: theme.colors.background }}
             layout={{
                 flex: 1,
                 paddingTop: insets.top,
