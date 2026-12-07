@@ -34,6 +34,8 @@ final class SplatRenderer {
   private(set) var count = 0
   private(set) var radius: Float = 1
   var hasCloud: Bool { count > 0 }
+  /// A sample of the cloud's clearly visible Gaussians, for finding the surface under the fingers while flying.
+  private var surfaceSample: [SIMD3<Float>] = []
 
   private let pipeline: MTLRenderPipelineState
   private var splatBuffer: MTLBuffer?
@@ -106,12 +108,33 @@ final class SplatRenderer {
     count = cloud.splats.count
     radius = cloud.radius
     camera = OrbitCamera(target: cloud.center, radius: cloud.radius, distance: cloud.startDistance, pitch: cloud.startPitch)
+    let step = max(1, cloud.splats.count / 30_000)
+    surfaceSample = stride(from: 0, to: cloud.splats.count, by: step).compactMap { index in
+      let c = cloud.splats[index].centerOpacity
+      return c.w > 0.5 ? SIMD3(c.x, c.y, c.z) : nil
+    }
     published = -1
     inUse = [Int](repeating: 0, count: Self.slotCount)
     generation += 1
     sorting = false
     sortedEye = SIMD3<Float>(repeating: .infinity)
     updateOrder(force: true)
+  }
+
+  /// Distance from `origin` along `direction` to the nearest visible surface, or nil when nothing is in the way.
+  /// A sampled Gaussian counts when it lies within a narrow cone around the ray.
+  func surfaceDistance(from origin: SIMD3<Float>, along direction: SIMD3<Float>) -> Float? {
+    let width = radius * 0.03
+    var nearest = Float.infinity
+    for point in surfaceSample {
+      let offset = point - origin
+      let along = simd_dot(offset, direction)
+      guard along > 0, along < nearest else { continue }
+      let across = simd_length_squared(offset - direction * along)
+      let reach = width + along * 0.02
+      if across < reach * reach { nearest = along }
+    }
+    return nearest.isFinite ? nearest : nil
   }
 
   /// Sorts for the current camera when it has moved enough since the last sort, unless a sort is already running.

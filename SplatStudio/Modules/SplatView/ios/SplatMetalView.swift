@@ -126,6 +126,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
           do {
             try renderer.setCloud(cloud)
             self.emit(["type": "ready", "gaussians": cloud.splats.count])
+            self.startIntro()
             self.setNeedsDisplay()
           } catch {
             self.emit(["type": "failed", "message": error.localizedDescription])
@@ -245,6 +246,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
       setNeedsDisplay()
     } else if attached {
       stopCoasting()
+      stopIntro()
       updateSpin()
       if disablesBackSwipe { setBackSwipe(enabled: true) }
       if opensInLandscape { requestOrientation(.portrait, in: orientationScene) }
@@ -309,9 +311,12 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
   }
 
   private static let orbitPerPoint: Float = 0.006
+  /// How close flying gets to the surface under the fingers, as a share of the scene radius.
+  private static let surfaceStandoff: Float = 0.06
 
   private func apply(_ step: CameraGestureRecognizer.Step) {
     stopCoasting()
+    stopIntro()
     guard let renderer else { return }
     let height = Float(max(bounds.height, 1))
     renderer.camera.orbit(dYaw: -Float(step.orbit.dx) * Self.orbitPerPoint, dPitch: Float(step.orbit.dy) * Self.orbitPerPoint)
@@ -319,7 +324,15 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     renderer.camera.turn(by: Float(step.twist))
     if step.scale != 1 {
       let focus = SIMD2(Float(step.focus.x - bounds.midX), Float(step.focus.y - bounds.midY)) / height
-      renderer.camera.zoom(by: Float(step.scale), focus: focus)
+      // Fly toward what is under the fingers and stop just in front of it, instead of passing through walls.
+      var limit = Float.infinity
+      if step.scale > 1 {
+        let camera = renderer.camera
+        if let surface = renderer.surfaceDistance(from: camera.eye, along: camera.ray(through: focus)) {
+          limit = surface - camera.sceneRadius * Self.surfaceStandoff
+        }
+      }
+      renderer.camera.zoom(by: Float(step.scale), focus: focus, limit: limit)
     }
     cameraChanged()
   }
@@ -371,6 +384,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
 
   @objc private func handleReset() {
     stopCoasting()
+    stopIntro()
     resetCamera()
   }
 
@@ -412,13 +426,50 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
         do {
           try renderer.setCloud(cloud)
           self.emit(["type": "ready", "gaussians": cloud.splats.count])
-          self.updateSpin()
+          self.startIntro()
           self.setNeedsDisplay()
         } catch {
           self.emit(["type": "failed", "message": error.localizedDescription])
         }
       }
     }
+  }
+
+  // MARK: Fly-in
+
+  private var intro: CADisplayLink?
+  private var introStart: CFTimeInterval = 0
+  private static let introSeconds: CFTimeInterval = 1.4
+  private static let introFrom: Float = 2.4
+
+  /// Opens a splat by gliding in from farther out to the starting view, so the space reads as a place you enter.
+  private func startIntro() {
+    stopIntro()
+    guard let renderer, window != nil else { return }
+    renderer.camera.distance = renderer.camera.homeDistance * Self.introFrom
+    introStart = CACurrentMediaTime()
+    let link = CADisplayLink(target: self, selector: #selector(stepIntro(_:)))
+    link.add(to: .main, forMode: .common)
+    intro = link
+    updateSpin()
+    cameraChanged()
+  }
+
+  @objc private func stepIntro(_ link: CADisplayLink) {
+    guard let renderer else { return stopIntro() }
+    let t = Float(min(1, (CACurrentMediaTime() - introStart) / Self.introSeconds))
+    let eased = 1 - pow(1 - t, 3)  // ease out: quick start, gentle arrival
+    let home = renderer.camera.homeDistance
+    renderer.camera.distance = home * (Self.introFrom + (1 - Self.introFrom) * eased)
+    cameraChanged()
+    if t >= 1 { stopIntro() }
+  }
+
+  private func stopIntro() {
+    guard let link = intro else { return }
+    link.invalidate()
+    intro = nil
+    updateSpin()
   }
 
   // MARK: Auto-rotate
@@ -432,7 +483,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
   /// Spins only while on screen, with a scene, and while nobody is touching or coasting, so it costs nothing
   /// once the page is covered or left.
   private func updateSpin() {
-    let wanted = autoRotate && window != nil && !touching && coast == nil && (renderer?.hasCloud ?? false)
+    let wanted = autoRotate && window != nil && !touching && coast == nil && intro == nil && (renderer?.hasCloud ?? false)
     if wanted, spin == nil {
       spinTime = CACurrentMediaTime()
       let link = CADisplayLink(target: self, selector: #selector(stepSpin(_:)))

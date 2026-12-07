@@ -68,6 +68,8 @@ struct SplatCloud {
 
   static func load(from url: URL) throws -> SplatCloud {
     let data = try Data(contentsOf: url, options: .alwaysMapped)
+    // Recognised by content, so a cached file's name does not matter.
+    if SplatSPZ.isSPZ(data) { return try SplatSPZ.load(data) }
     let header = try parseHeader(data)
     let count = header.vertexCount
     guard count <= maxSplats else { throw SplatCloudError.unsupported("it has too many Gaussians (\(count))") }

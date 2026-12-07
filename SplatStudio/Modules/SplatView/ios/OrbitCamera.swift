@@ -54,13 +54,45 @@ struct OrbitCamera {
     pitch = min(max(pitch + dPitch, -1.45), 1.45)
   }
 
-  /// Zooms by `factor` (above 1 moves closer) while keeping the scene point under `focus` where it is on screen.
+  /// Closest the camera orbits its target, as a fraction of the scene radius. Zooming in past it flies forward.
+  static let closestOrbit: Float = 0.12
+  /// Travel per pinch never drops below this share of the scene radius, so flying keeps a steady pace up close.
+  static let flyStep: Float = 0.5
+
+  /// Zooms by `factor` (above 1 moves closer) toward the scene point under `focus`, which stays where it is on screen.
   /// `focus` is the offset from the view's centre in view heights (+x right, +y down).
-  mutating func zoom(by factor: Float, focus: SIMD2<Float> = .zero) {
-    let old = distance
-    distance = min(max(distance / factor, sceneRadius * 0.01), sceneRadius * 8)
-    target += (right * focus.x + down * focus.y) * Self.viewHeightPerDistance * (old - distance)
+  ///
+  /// Zooming in first tightens the orbit, then flies: once the orbit reaches `closestOrbit`, the camera and its target
+  /// move forward together along the ray through the fingers, so a pinch can carry you through a room instead of
+  /// stopping short of the target. Zooming out widens the orbit.
+  mutating func zoom(by factor: Float, focus: SIMD2<Float> = .zero, limit: Float = .infinity) {
+    guard factor > 0, factor.isFinite else { return }
+    let sideways = (right * focus.x + down * focus.y) * Self.viewHeightPerDistance
+    if factor < 1 {
+      let old = distance
+      distance = min(distance / factor, sceneRadius * 8)
+      target += sideways * (old - distance)
+      return
+    }
+    // `limit` caps how far the camera may move toward the fingers, so it stops in front of a surface.
+    let travel = min((1 - 1 / factor) * max(distance, sceneRadius * Self.flyStep), max(0, limit))
+    let floor = sceneRadius * Self.closestOrbit
+    let tighten = min(travel, max(0, distance - floor))
+    distance -= tighten
+    target += sideways * tighten
+    let fly = travel - tighten
+    if fly > 0 {
+      target += simd_normalize(forward + sideways) * fly
+    }
   }
+
+  /// Direction from the camera through the screen point `focus` (offset from the centre in view heights).
+  func ray(through focus: SIMD2<Float>) -> SIMD3<Float> {
+    simd_normalize(forward + (right * focus.x + down * focus.y) * Self.viewHeightPerDistance)
+  }
+
+  /// The starting distance, for the fly-in when a splat opens.
+  var homeDistance: Float { home.distance }
 
   /// Slides the scene so the point under the fingers follows them. `dx` and `dy` are in view heights.
   mutating func pan(dx: Float, dy: Float) {
