@@ -16,7 +16,8 @@ const REMOTE_STATES: RemoteState[] = [
     "failed",
 ];
 
-const FINISHED: RemoteState[] = ["ready", "failed"];
+/** States only the cloud job reports. "queued" and "not_uploaded" are known better by the device that uploaded. */
+const PROCESSED: RemoteState[] = ["processing", "ready", "failed"];
 
 const toRemoteState = (state: string): RemoteState =>
     (REMOTE_STATES as string[]).includes(state)
@@ -34,27 +35,33 @@ export const parseDimensions = (text: string | null): RoomDimensions | undefined
     }
 };
 
+const IN_PROGRESS_UPLOAD: RemoteState[] = ["uploading", "upload_failed"];
+
 /**
- * One list from the scans recorded on this device and the last list from the cloud. A scan in both appears once,
- * with the cloud's name (so a rename on another device shows up) and the cloud's result when it is further along.
+ * One list from the scans recorded on this device and the last list from the cloud. A scan in both appears once.
+ * Its name is, in order: a rename not yet sent to the cloud, the cloud's name, the name on this device. Its state is
+ * the cloud's once the cloud has begun processing it, except while this device is still uploading it.
  * A scan only in the cloud was recorded elsewhere: it has no recording here.
  */
 export const mergeLibrary = (
     local: (Scan & { available: boolean })[],
     cloud: CloudScanRow[],
+    pendingNames: Map<string, string> = new Map(),
 ): ScanListing[] => {
     const byId = new Map(cloud.map((row) => [row.id, row]));
     const merged: ScanListing[] = local.map((scan) => {
         const row = byId.get(scan.id);
+        const name = pendingNames.get(scan.id) ?? (row?.name || scan.name);
         if (!row) {
-            return { ...scan, cloudOnly: false, dimensions_json: null };
+            return { ...scan, name, cloudOnly: false, dimensions_json: null };
         }
         const remote = toRemoteState(row.state);
         const adopt =
-            FINISHED.includes(remote) && !FINISHED.includes(scan.remote_state);
+            PROCESSED.includes(remote) &&
+            !IN_PROGRESS_UPLOAD.includes(scan.remote_state);
         return {
             ...scan,
-            name: row.name || scan.name,
+            name,
             remote_state: adopt ? remote : scan.remote_state,
             remote_stage: adopt ? row.stage : scan.remote_stage,
             cloudOnly: false,
@@ -63,17 +70,19 @@ export const mergeLibrary = (
     });
     const localIds = new Set(local.map((scan) => scan.id));
     for (const row of cloud) {
-        if (localIds.has(row.id)) {
-            continue;
+        if (!localIds.has(row.id)) {
+            merged.push({
+                ...cloudOnlyScan(row),
+                name: pendingNames.get(row.id) ?? (row.name || "Scan"),
+            });
         }
-        merged.push(cloudOnlyScan(row));
     }
     return merged.sort((a, b) => b.created_at.localeCompare(a.created_at));
 };
 
 export const cloudOnlyScan = (row: CloudScanRow): ScanListing => ({
     id: row.id,
-    name: row.name,
+    name: row.name || "Scan",
     created_at: row.created_at,
     status: "complete",
     relative_path: "",

@@ -56,6 +56,8 @@ resource "aws_cognito_user_pool" "users" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
   mfa_configuration        = "OFF"
+  # Scans are owned by a user's id in this pool, so replacing the pool would orphan every scan.
+  deletion_protection = "ACTIVE"
 
   admin_create_user_config {
     allow_admin_create_user_only = false

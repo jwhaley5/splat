@@ -1,13 +1,14 @@
 import { Text, TextInput, View } from "nitro-ui-renderer";
 import { SplatArt } from "@/components/Brand";
 import { Button } from "@/components/Button";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
 import { getScanStore } from "../api/getScanStore";
 import { useRemoteStatus } from "../api/remoteStatus";
+import { fetchRemoteStatus } from "../api/scanApi";
 import { StageTimeline } from "./StageTimeline";
 import { renameScan } from "../api/renameScan";
 import { renameCloudScan } from "../api/scanApi";
@@ -28,6 +29,7 @@ const { colors } = theme;
 export const ScanReview = ({ id }: { id: string }) => {
     const navigation = useRootNavigation();
     const { data, isLoading, isError, error } = useScan(id);
+    const [renamed, setRenamed] = useState<string>();
 
     return (
         <View {...styles.container}>
@@ -40,9 +42,16 @@ export const ScanReview = ({ id }: { id: string }) => {
                         {String(error instanceof Error ? error.message : error)}
                     </Text>
                 )}
-                {data && <ReviewStage details={data} />}
+                {data && (
+                    <ReviewStage
+                        details={data}
+                        title={renamed ?? data.scan.name}
+                    />
+                )}
             </View>
-            {data && <ScanDetailsFooter details={data} />}
+            {data && (
+                <ScanDetailsFooter details={data} onRenamed={setRenamed} />
+            )}
             <View layout={{ marginTop: 16 }}>
                 <Button title="Done" onPress={() => navigation.popToTop()} />
             </View>
@@ -50,7 +59,13 @@ export const ScanReview = ({ id }: { id: string }) => {
     );
 };
 
-const ReviewStage = ({ details }: { details: ScanDetails }) => {
+const ReviewStage = ({
+    details,
+    title,
+}: {
+    details: ScanDetails;
+    title: string;
+}) => {
     const camera = useCamera();
     const navigation = useRootNavigation();
     const [error, setError] = useState("");
@@ -68,35 +83,55 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
         uploadScan(camera, scan).catch(() => undefined);
     };
 
-    const openViewer = (url: string, cacheKey: string) => {
-        navigation.navigate("Viewer", {
-            url,
-            cacheKey,
-            title: scan.name,
-            dimensions,
-        });
+    // Links in the cached status expire after an hour, so ask for fresh ones at the moment they are used.
+    const withFreshLinks = async (
+        use: (status: Awaited<ReturnType<typeof fetchRemoteStatus>>) => void,
+    ) => {
+        setError("");
+        try {
+            use(await fetchRemoteStatus(scan.id));
+        } catch (reason) {
+            setError(String(reason));
+        }
     };
 
-    const openInEditor = (url: string) => {
-        try {
-            // A signed link has no file extension, so the viewer needs the filename to know the format.
+    const openViewer = (kind: "splat" | "draft") =>
+        withFreshLinks((status) => {
+            const url = kind === "splat" ? status.splatUrl : status.draftUrl;
+            if (!url) {
+                throw new Error("The splat is not available yet.");
+            }
+            navigation.navigate("Viewer", {
+                url,
+                cacheKey:
+                    kind === "splat"
+                        ? splatCacheKey(scan.id, status.updatedAt)
+                        : `${scan.id}_draft${status.draftStep ?? splatCacheKey("", status.updatedAt)}`,
+                title,
+                dimensions,
+            });
+        });
+
+    const openInEditor = () =>
+        withFreshLinks((status) => {
+            if (!status.splatUrl) {
+                throw new Error("The splat is not available yet.");
+            }
+            // The link is private to you: it goes to the SuperSplat site because you asked to open the splat there.
             camera.openUrl(
                 `https://superspl.at/editor?load=${encodeURIComponent(
-                    url,
+                    status.splatUrl,
                 )}&filename=scene.ply`,
             );
-        } catch (reason) {
-            setError(String(reason));
-        }
-    };
+        });
 
-    const downloadSplat = (url: string) => {
-        try {
-            camera.openUrl(url);
-        } catch (reason) {
-            setError(String(reason));
-        }
-    };
+    const downloadSplat = () =>
+        withFreshLinks((status) => {
+            if (!status.splatUrl) {
+                throw new Error("The splat is not available yet.");
+            }
+            camera.openUrl(status.splatUrl);
+        });
 
     const openRecording = () => {
         try {
@@ -157,12 +192,7 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                             <Button
                                 title="View draft (still refining)"
                                 variant="secondary"
-                                onPress={() =>
-                                    openViewer(
-                                        remote.draftUrl!,
-                                        `${scan.id}_draft${remote.draftStep ?? 0}`,
-                                    )
-                                }
+                                onPress={() => void openViewer("draft")}
                             />
                         </View>
                     )}
@@ -195,15 +225,7 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                             >
                                 <Button
                                     title="View splat"
-                                    onPress={() =>
-                                        openViewer(
-                                            remote.splatUrl!,
-                                            splatCacheKey(
-                                                scan.id,
-                                                remote.updatedAt,
-                                            ),
-                                        )
-                                    }
+                                    onPress={() => void openViewer("splat")}
                                 />
                             </View>
                             <View
@@ -215,9 +237,7 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                                 <Button
                                     title="Open in SuperSplat"
                                     variant="secondary"
-                                    onPress={() =>
-                                        openInEditor(remote.splatUrl!)
-                                    }
+                                    onPress={() => void openInEditor()}
                                 />
                             </View>
                             <View
@@ -229,9 +249,7 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
                                 <Button
                                     title="Download .ply"
                                     variant="secondary"
-                                    onPress={() =>
-                                        downloadSplat(remote.splatUrl!)
-                                    }
+                                    onPress={() => void downloadSplat()}
                                 />
                             </View>
                         </>
@@ -260,42 +278,74 @@ const ReviewStage = ({ details }: { details: ScanDetails }) => {
     );
 };
 
-const ScanDetailsFooter = ({ details }: { details: ScanDetails }) => {
+const ScanDetailsFooter = ({
+    details,
+    onRenamed,
+}: {
+    details: ScanDetails;
+    onRenamed: (name: string) => void;
+}) => {
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const mounted = useRef(true);
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    const typed = useRef<string | undefined>(undefined);
     const { scan } = details;
 
-    const rename = (name: string) => {
-        if (name.trim() === "") {
-            return;
-        }
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => {
-            getScanStore()
-                .then((store) =>
-                    renameScan(
-                        store,
-                        renameCloudScan,
-                        {
-                            id: scan.id,
-                            cloudOnly: details.cloudOnly,
-                            remote_state: scan.remote_state,
-                        },
-                        name,
-                    ),
-                )
-                .then(({ synced }) => {
+    // Leaving the screen with a rename still waiting sends it instead of dropping it.
+    const saveRef = useRef<(name: string) => void>(() => undefined);
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+            clearTimeout(timer.current);
+            if (typed.current !== undefined) {
+                saveRef.current(typed.current);
+            }
+        };
+    }, []);
+
+    const save = (name: string) => {
+        // One rename at a time, in the order typed, so a slow earlier request cannot land after a later one.
+        queue.current = queue.current.then(async () => {
+            try {
+                const store = await getScanStore();
+                const { synced } = await renameScan(
+                    store,
+                    renameCloudScan,
+                    { id: scan.id, cloudOnly: details.cloudOnly },
+                    name,
+                );
+                if (mounted.current) {
                     setError("");
                     setNotice(
                         synced
                             ? ""
-                            : "Saved on this device. It has not synced to your other devices yet.",
+                            : "Saved on this device. It will sync to your other devices when the service is reachable.",
                     );
-                })
-                .catch((reason) =>
-                    setError(`Could not rename scan: ${String(reason)}`),
-                );
+                    onRenamed(name.trim());
+                }
+            } catch (reason) {
+                if (mounted.current) {
+                    setError(`Could not rename scan: ${String(reason)}`);
+                }
+            }
+        });
+    };
+
+    saveRef.current = save;
+
+    const rename = (name: string) => {
+        clearTimeout(timer.current);
+        typed.current = undefined;
+        if (name.trim() === "") {
+            return;
+        }
+        typed.current = name;
+        timer.current = setTimeout(() => {
+            typed.current = undefined;
+            save(name);
         }, 700);
     };
 

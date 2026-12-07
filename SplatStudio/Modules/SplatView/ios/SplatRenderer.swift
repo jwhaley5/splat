@@ -35,8 +35,11 @@ final class SplatRenderer {
   private let pipeline: MTLRenderPipelineState
   private var splatBuffer: MTLBuffer?
   private var orderBuffers: [MTLBuffer] = []
+  private static let slotCount = 4
   private var published = -1
   private var sorting = false
+  private var generation = 0  // bumped when the cloud changes, so a sort for the old one is discarded
+  private var inUse = [Int](repeating: 0, count: SplatRenderer.slotCount)  // frames still reading each order buffer
   private var sortedEye = SIMD3<Float>(repeating: .infinity)
   private var sortedForward = SIMD3<Float>(0, 0, 1)
   private let sortQueue = DispatchQueue(label: "com.example.splatstudio.splat-sort", qos: .userInitiated)
@@ -70,18 +73,24 @@ final class SplatRenderer {
 
   func setCloud(_ cloud: SplatCloud) throws {
     let length = cloud.splats.count * MemoryLayout<GPUSplat>.stride
+    guard length <= device.maxBufferLength else {
+      throw SplatRendererError.shader("this splat has too many Gaussians (\(cloud.splats.count)) for this device")
+    }
     guard let splats = cloud.splats.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: length, options: .storageModeShared) }) else {
       throw SplatRendererError.shader("not enough memory for \(cloud.splats.count) Gaussians")
     }
     let orderLength = cloud.splats.count * MemoryLayout<UInt32>.stride
-    let orders = (0..<3).compactMap { _ in device.makeBuffer(length: orderLength, options: .storageModeShared) }
-    guard orders.count == 3 else { throw SplatRendererError.shader("not enough memory to sort the Gaussians") }
+    let orders = (0..<Self.slotCount).compactMap { _ in device.makeBuffer(length: orderLength, options: .storageModeShared) }
+    guard orders.count == Self.slotCount else { throw SplatRendererError.shader("not enough memory to sort the Gaussians") }
     splatBuffer = splats
     orderBuffers = orders
     count = cloud.splats.count
     radius = cloud.radius
     camera = OrbitCamera(target: cloud.center, radius: cloud.radius)
     published = -1
+    inUse = [Int](repeating: 0, count: Self.slotCount)
+    generation += 1
+    sorting = false
     sortedEye = SIMD3<Float>(repeating: .infinity)
     updateOrder(force: true)
   }
@@ -94,14 +103,17 @@ final class SplatRenderer {
     if !force && simd_dot(forward, sortedForward) > 0.9995 && simd_length(eye - sortedEye) < camera.distance * 0.01 {
       return
     }
+    // Reuse only a buffer no frame is still reading. If every one is busy, a finishing frame calls this again.
+    guard let slot = (0..<Self.slotCount).first(where: { $0 != published && inUse[$0] == 0 }) else { return }
     sorting = true
-    let slot = (published + 1) % 3
     let target = orderBuffers[slot]
     let total = count
+    let far = farLimit
+    let wanted = generation
     sortQueue.async { [weak self] in
-      Self.sort(splats: splats, count: total, eye: eye, forward: forward, into: target)
+      Self.sort(splats: splats, count: total, eye: eye, forward: forward, farLimit: far, into: target)
       DispatchQueue.main.async {
-        guard let self, self.splatBuffer === splats else { return }
+        guard let self, self.generation == wanted else { return }
         self.published = slot
         self.sortedEye = eye
         self.sortedForward = forward
@@ -112,18 +124,25 @@ final class SplatRenderer {
     }
   }
 
+  /// Farthest depth that still gets its own sort resolution. A floater far beyond the scene would otherwise
+  /// stretch the range and squeeze the whole scene into a few buckets.
+  private var farLimit: Float { camera.distance + camera.sceneRadius * 4 }
+
   /// Sorts on the calling thread. Used by tests that need the first frame to be complete.
   func sortNow() {
     guard count > 0, let splats = splatBuffer else { return }
-    let slot = (published + 1) % 3
-    Self.sort(splats: splats, count: count, eye: camera.eye, forward: camera.forward, into: orderBuffers[slot])
+    let slot = (published + 1) % Self.slotCount
+    Self.sort(splats: splats, count: count, eye: camera.eye, forward: camera.forward, farLimit: farLimit, into: orderBuffers[slot])
     published = slot
     sortedEye = camera.eye
     sortedForward = camera.forward
   }
 
-  func encode(_ encoder: MTLRenderCommandEncoder, size: CGSize) {
-    guard count > 0, published >= 0, let splats = splatBuffer, size.width > 0, size.height > 0 else { return }
+  /// Draws with the latest finished order and returns the order buffer it reads, which stays reserved until the
+  /// caller passes it to `release` when the frame has finished on the GPU.
+  @discardableResult
+  func encode(_ encoder: MTLRenderCommandEncoder, size: CGSize) -> Int? {
+    guard count > 0, published >= 0, let splats = splatBuffer, size.width > 0, size.height > 0 else { return nil }
     let focal = Float(size.height) * 0.5 / tan(OrbitCamera.verticalFieldOfView * 0.5)
     var uniforms = SplatUniforms(
       view: camera.viewMatrix,
@@ -135,10 +154,21 @@ final class SplatRenderer {
     encoder.setVertexBuffer(orderBuffers[published], offset: 0, index: 1)
     encoder.setVertexBytes(&uniforms, length: MemoryLayout<SplatUniforms>.stride, index: 2)
     encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
+    inUse[published] += 1
+    return published
   }
 
+  /// Main thread. Frees an order buffer once the GPU is done with the frame that used it.
+  func release(slot: Int, generation frame: Int) {
+    guard frame == generation, inUse.indices.contains(slot), inUse[slot] > 0 else { return }
+    inUse[slot] -= 1
+    updateOrder()
+  }
+
+  var currentGeneration: Int { generation }
+
   /// Writes splat indices into `target`, farthest from the camera first.
-  private static func sort(splats: MTLBuffer, count: Int, eye: SIMD3<Float>, forward: SIMD3<Float>, into target: MTLBuffer) {
+  private static func sort(splats: MTLBuffer, count: Int, eye: SIMD3<Float>, forward: SIMD3<Float>, farLimit: Float, into target: MTLBuffer) {
     let items = splats.contents().bindMemory(to: GPUSplat.self, capacity: count)
     let order = target.contents().bindMemory(to: UInt32.self, capacity: count)
     let depths = UnsafeMutablePointer<Float>.allocate(capacity: count)
@@ -150,10 +180,12 @@ final class SplatRenderer {
     var farthest: Float = 1e-6
     for index in 0..<count {
       let c = items[index].centerOpacity
-      let depth = (c.x - eye.x) * forward.x + (c.y - eye.y) * forward.y + (c.z - eye.z) * forward.z
+      var depth = (c.x - eye.x) * forward.x + (c.y - eye.y) * forward.y + (c.z - eye.z) * forward.z
+      if !depth.isFinite { depth = 0 }
       depths[index] = depth
       if depth > farthest { farthest = depth }
     }
+    farthest = max(min(farthest, farLimit), 1e-6)
     let buckets = 65536
     var histogram = [Int](repeating: 0, count: buckets)
     let scale = Float(buckets - 1) / farthest
@@ -201,8 +233,8 @@ final class SplatRenderer {
     vertex VertexOut splat_vertex(
       uint vertexId [[vertex_id]],
       uint instanceId [[instance_id]],
-      constant Splat *splats [[buffer(0)]],
-      constant uint *order [[buffer(1)]],
+      device const Splat *splats [[buffer(0)]],
+      device const uint *order [[buffer(1)]],
       constant Uniforms &u [[buffer(2)]]
     ) {
       VertexOut out;

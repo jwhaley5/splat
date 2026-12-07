@@ -1,3 +1,4 @@
+import logging
 import math
 import os
 import time
@@ -15,6 +16,8 @@ from .dataset import Scene, load_scene
 from .dimensions import room_dimensions
 from .frames import PipelineError
 from .schedule import reached_cap, should_stop_early
+
+log = logging.getLogger(__name__)
 
 MAX_SIDE = int(os.environ.get("TRAIN_MAX_SIDE", "960"))
 MAX_GAUSSIANS = int(os.environ.get("MAX_GAUSSIANS", "500000"))  # 0 means no cap
@@ -251,11 +254,15 @@ def train(
 
     psnr = evaluate(splats, val_views)
     write_ply(splats, output / "scene.ply")
-    dimensions = room_dimensions(
-        splats["means"].detach().cpu().numpy(),
-        torch.sigmoid(splats["opacities"]).detach().cpu().numpy(),
-        metric,
-    )
+    try:
+        dimensions = room_dimensions(
+            splats["means"].detach().cpu().numpy(),
+            torch.sigmoid(splats["opacities"]).detach().cpu().numpy(),
+            metric,
+        )
+    except Exception:  # noqa: BLE001 - a size is a nicety; never lose a trained splat over it
+        log.exception("Could not measure the scanned space")
+        dimensions = None
     return {
         "dimensions": dimensions,
         "train_steps": steps,

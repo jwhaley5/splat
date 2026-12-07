@@ -41,7 +41,7 @@
 ## 7. Migration and cleanup
 
 - [x] 7.1 Claim script for ownerless scans with conditional writes. Verify a dry run lists them, a real run assigns them, and a second run changes nothing. DONE in development: dry run listed 3 ownerless scans, 2 were claimed for your account (the old failed `room-test-1` was skipped), and a second run claimed none. 12 script and API tests pass.
-- [ ] 7.2 Remove the shared-key check, route fallback, secret and config. Verify an old-style request is rejected, the new build still works, and `terraform plan` shows no key resources.
+- [x] 7.2 Remove the shared-key check, route fallback, secret and config. Verify an old-style request is rejected, the new build still works, and `terraform plan` shows no key resources. DONE: the shared-key secret, its output and its IAM access are removed and applied in development; the app no longer receives a key. An old-style request is refused (401 from the authorizer).
 - [ ] 7.3 Update the README and the status document with the sign-in setup, the Google client steps and the invite list. Verify by following them from a clean checkout.
 
 - [ ] 7.4 Moving from the development account to the personal account: apply Terraform there, confirm the Google client lists `https://splat-studio-000000000000.auth.us-east-1.amazoncognito.com/oauth2/idpresponse` (it was added when the client was created), set the invite list in the new tfvars, regenerate the app config, and add any new domain to Google. Steps are in `splat/README.md`. Verify a sign-in on the new account.

@@ -32,18 +32,19 @@ export class SignedOutError extends Error {
  * sign-out and throws instead of sending an anonymous request.
  */
 export const createAuthFetch = ({
-    auth,
+    getAuth,
     baseUrl,
     onSignedOut,
     fetchImpl = fetch as unknown as FetchLike,
 }: {
-    auth: AuthPort;
+    /** Called per request, so an auth module created later is picked up. */
+    getAuth: () => AuthPort;
     baseUrl: string;
     onSignedOut: () => void;
     fetchImpl?: FetchLike;
 }) => {
     return async (path: string, init: RequestOptions = {}): Promise<ApiResponse> => {
-        const token = await auth.accessToken();
+        const token = await getAuth().accessToken();
         if (!token) {
             onSignedOut();
             throw new SignedOutError();

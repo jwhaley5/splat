@@ -214,7 +214,7 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     if active, !scanMode {
       ready = false
       show("Starting camera…")
-      startCamera()
+      requestCamera()
     }
   }
 

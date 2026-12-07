@@ -21,9 +21,9 @@ def aws():
         boto3.client("dynamodb").create_table(
             TableName="t",
             BillingMode="PAY_PER_REQUEST",
-            AttributeDefinitions=[{"AttributeName": "ownerSub", "AttributeType": "S"}, {"AttributeName": "scanId", "AttributeType": "S"}],
-            KeySchema=[{"AttributeName": "ownerSub", "KeyType": "HASH"}, {"AttributeName": "scanId", "KeyType": "RANGE"}],
-            GlobalSecondaryIndexes=[{"IndexName": "by-scan", "KeySchema": [{"AttributeName": "scanId", "KeyType": "HASH"}], "Projection": {"ProjectionType": "ALL"}}],
+            AttributeDefinitions=[{"AttributeName": "scanId", "AttributeType": "S"}, {"AttributeName": "ownerSub", "AttributeType": "S"}],
+            KeySchema=[{"AttributeName": "scanId", "KeyType": "HASH"}],
+            GlobalSecondaryIndexes=[{"IndexName": "by-owner", "KeySchema": [{"AttributeName": "ownerSub", "KeyType": "HASH"}, {"AttributeName": "scanId", "KeyType": "RANGE"}], "Projection": {"ProjectionType": "ALL"}}],
         )
         yield s3, boto3.resource("dynamodb").Table("t")
 

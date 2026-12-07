@@ -46,12 +46,25 @@ Sign-in is a Cognito user pool with Google as the identity provider (`infra/auth
 
 The Google OAuth client is created by hand in the Google Cloud console (Google has no API for it). The downloaded JSON holds the secret and lives at `.secrets/google-oauth-client.json` (gitignored); Terraform reads the secret from it, so it never appears in the shell or the repository. The client ID is not secret and is in the tfvars.
 
+**Removing someone.** The invite check only runs when an account is first created, so deleting an address from `invited_emails` does not lock out someone who has already signed in. Disable them and end their sessions:
+
+```sh
+aws cognito-idp admin-disable-user --user-pool-id <pool id> --username <their username>
+aws cognito-idp admin-user-global-sign-out --user-pool-id <pool id> --username <their username>
+```
+
+A token already issued keeps working for up to an hour (the access token lifetime).
+
 **Moving to another AWS account: update Google too.**
 
 1. Apply Terraform in the new account. The sign-in domain is `splat-studio-<account id>.auth.us-east-1.amazoncognito.com`.
 2. In Google Cloud console, Google Auth Platform, Clients, open the Splat Studio client and make sure its Authorized redirect URIs include `https://<that domain>/oauth2/idpresponse`. The client was created with both the development (`000000000000`) and personal (`000000000000`) URIs. If the domain ever changes (a custom domain, a different prefix or region), add the new URI. Google can take minutes to hours to apply a change; a mismatch shows as `redirect_uri_mismatch`.
 3. Set `invited_emails` in the new account's tfvars.
 4. Run `bun run config:write` in `SplatStudio` to regenerate the app's sign-in settings.
+
+## Changing the scan table
+
+The scan table's key is `scanId`, so that registering an id is one atomic write. A change to a table's keys makes Terraform delete and recreate it, which loses every row. Take an on-demand backup first (`aws dynamodb create-backup`), and expect to run `claim_scans.py` again for scans whose names and renames you want to rebuild.
 
 ## Claiming scans from before accounts
 
@@ -71,6 +84,6 @@ Job settings are environment variables on the job: `TARGET_FRAMES` (default 240)
 
 ## Known limits
 
-- One shared API key (in Secrets Manager, copied into the app build). Replace with per-user auth before real use.
+- Access is per user (Cognito). There is no shared key.
 - Uploads happen in the foreground. A background upload session is future work.
 - Output is a PLY. SPZ conversion and an in-app viewer are not built yet.

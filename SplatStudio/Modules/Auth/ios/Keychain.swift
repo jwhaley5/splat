@@ -18,11 +18,15 @@ enum Keychain {
     return String(data: data, encoding: .utf8)
   }
 
+  /// Updates in place when the item exists, so a failed write never deletes the only copy of a rotated token.
   @discardableResult
   static func write(_ value: String, account: String) -> Bool {
-    SecItemDelete(query(account) as CFDictionary)
+    let data = Data(value.utf8)
+    let update = SecItemUpdate(query(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+    if update == errSecSuccess { return true }
+    guard update == errSecItemNotFound else { return false }
     var item = query(account)
-    item[kSecValueData as String] = Data(value.utf8)
+    item[kSecValueData as String] = data
     item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
   }

@@ -18,7 +18,7 @@ const { colors } = theme;
 
 export const ScanCard = ({ scan }: { scan: ScanListing }) => {
     const navigation = useRootNavigation();
-    const remote = useRemoteStatus(scan);
+    const remote = useRemoteStatus(scan, { details: false });
     const openable = scan.available || scan.cloudOnly;
     const badge = scanBadge(scan, openable, remote);
     const detail = [

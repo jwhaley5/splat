@@ -5,18 +5,21 @@ from splat_pipeline.scans import ScanRecord, plain_to_dynamo
 from splat_pipeline.status import Status
 
 
+class ConditionFailed(Exception):
+    response = {"Error": {"Code": "ConditionalCheckFailedException"}}
+
+
 class FakeTable:
-    def __init__(self, owner="sub-me", fail=False):
-        self.owner = owner
+    def __init__(self, has_row=True, fail=False):
+        self.has_row = has_row
         self.fail = fail
         self.updates = []
-
-    def query(self, **kwargs):
-        return {"Items": [{"ownerSub": self.owner, "scanId": "abc"}] if self.owner else []}
 
     def update_item(self, **kwargs):
         if self.fail:
             raise RuntimeError("table down")
+        if not self.has_row:
+            raise ConditionFailed()
         names, values = kwargs["ExpressionAttributeNames"], kwargs["ExpressionAttributeValues"]
         self.updates.append(
             (kwargs["Key"], {names[f"#f{i}"]: values[f":v{i}"] for i in range(len(names))})
@@ -36,12 +39,12 @@ def test_floats_become_decimals_and_nan_is_dropped():
     assert result == {"a": Decimal("1.5"), "b": [Decimal("2.25"), {"c": None}], "d": True, "e": None, "f": 3}
 
 
-def test_a_state_change_updates_the_owners_row():
+def test_a_state_change_updates_the_scans_row():
     table = FakeTable()
     status = Status(FakeS3(), "bucket", "scans/abc", ScanRecord(table, "abc"))
     status.update("processing", "colmap", "Working")
     key, fields = table.updates[-1]
-    assert key == {"ownerSub": "sub-me", "scanId": "abc"}
+    assert key == {"scanId": "abc"}
     assert fields["state"] == "processing" and fields["stage"] == "colmap"
 
 
@@ -65,7 +68,7 @@ def test_ready_carries_dimensions_and_quality_figures():
 
 
 def test_a_scan_with_no_row_still_finishes_and_writes_its_status_file():
-    table = FakeTable(owner=None)
+    table = FakeTable(has_row=False)
     s3 = FakeS3()
     status = Status(s3, "bucket", "scans/abc", ScanRecord(table, "abc"))
     status.update("processing", "frames", "Working")
@@ -83,3 +86,10 @@ def test_a_failing_table_never_fails_the_job():
 
 def test_no_table_configured_means_no_record():
     assert ScanRecord.from_environment("abc") is None
+
+
+def test_nan_and_infinity_never_reach_the_status_file():
+    s3 = FakeS3()
+    status = Status(s3, "bucket", "scans/abc")
+    status.update("ready", "done", "Done", dimensions={"metric": True, "width_m": float("nan"), "depth_m": float("inf"), "height_m": 2.5})
+    assert s3.bodies[-1]["dimensions"] == {"metric": True, "width_m": None, "depth_m": None, "height_m": 2.5}

@@ -41,8 +41,13 @@ export const SplatViewer = () => {
 
     useEffect(() => {
         setState({ type: "downloading", progress: 0 });
-        viewer.onStateChange = (event) =>
-            setState(JSON.parse(event) as ViewerState);
+        viewer.onStateChange = (event) => {
+            try {
+                setState(JSON.parse(event) as ViewerState);
+            } catch {
+                // An unreadable update from the native view changes nothing on screen.
+            }
+        };
         try {
             viewer.load(url, cacheKey);
         } catch (error) {

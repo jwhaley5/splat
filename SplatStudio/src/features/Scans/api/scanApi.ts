@@ -30,6 +30,17 @@ export type UploadDetails = {
     durationSeconds: number | null;
 };
 
+/** The scan service answered, but not with success. */
+export class ApiError extends Error {
+    constructor(readonly status: number) {
+        super(
+            status === 401 || status === 403
+                ? "The scan service did not accept your sign-in. Try signing out and in again."
+                : `The scan service returned ${status}.`,
+        );
+    }
+}
+
 const call = async <T>(
     path: string,
     method: "GET" | "POST" | "PATCH" = "GET",
@@ -42,7 +53,7 @@ const call = async <T>(
         body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
-        throw new Error(`The scan service returned ${response.status}.`);
+        throw new ApiError(response.status);
     }
     return (await response.json()) as T;
 };

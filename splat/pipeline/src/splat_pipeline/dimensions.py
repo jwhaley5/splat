@@ -47,7 +47,8 @@ def room_dimensions(means: np.ndarray, opacities: np.ndarray, metric: bool) -> d
     Width is the longer side of the floor's bounding rectangle, so `footprint_m2` is that rectangle's
     area and overstates an L-shaped room.
     """
-    solid = means[opacities >= MIN_OPACITY]
+    usable = np.isfinite(means).all(axis=1) & np.isfinite(opacities)
+    solid = means[usable & (opacities >= MIN_OPACITY)]
     if len(solid) < MIN_POINTS:
         return None
     if len(solid) > MAX_POINTS:

@@ -63,23 +63,24 @@ export const signIn = async () => {
         return;
     }
     set({ busy: true, error: undefined });
-    // The native module writes the session to the Keychain before it answers. If the answer is slow to
-    // arrive in JavaScript, noticing the stored session keeps the screen from sticking on "Opening sign-in".
+    // The native module writes the session to the Keychain before it answers. If the answer is slow to arrive in
+    // JavaScript, noticing the stored session keeps the screen from sticking on "Opening sign-in".
     const watcher = setInterval(() => {
         const email = native.currentUser();
         if (email && state.busy) {
-            console.log("[Auth] js: session found in the Keychain before signIn resolved");
             set({ status: "signedIn", email, busy: false });
         }
     }, 1000);
     try {
-        console.log("[Auth] js: signIn started");
         const email = await native.signIn();
-        console.log("[Auth] js: signIn resolved");
-        set({ status: "signedIn", email, busy: false });
+        // Skip it if the watcher already finished this attempt, or the user has since signed out.
+        if (state.busy) {
+            set({ status: "signedIn", email, busy: false });
+        }
     } catch (reason) {
-        console.log(`[Auth] js: signIn rejected: ${String(reason)}`);
-        set({ busy: false, error: messageFor(reason) });
+        if (state.busy) {
+            set({ busy: false, error: messageFor(reason) });
+        }
     } finally {
         clearInterval(watcher);
     }
@@ -90,17 +91,23 @@ export const signOut = async () => {
     if (!native || state.busy) {
         return;
     }
-    set({ busy: true });
+    set({ busy: true, error: undefined });
     try {
         await native.signOut();
-    } finally {
         set({ status: "signedOut", email: undefined, busy: false });
+    } catch (reason) {
+        // Still signed in: say so rather than showing a sign-in screen the Keychain would undo on the next launch.
+        set({ busy: false, error: `Could not sign out: ${String(reason)}` });
     }
 };
 
 /** The session ended on the server side (revoked or expired). The Keychain is already cleared. */
-export const markSignedOut = () =>
-    set({ status: "signedOut", email: undefined, busy: false });
+export const markSignedOut = () => {
+    if (state.status === "unsupported") {
+        return;
+    }
+    set({ status: "signedOut", email: undefined });
+};
 
 export const sessionStore = {
     subscribe: (listener: () => void) => {

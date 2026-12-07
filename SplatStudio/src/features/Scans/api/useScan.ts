@@ -2,17 +2,20 @@ import { useAsync } from "@/api/useAsync";
 import { useCamera } from "@/cameras";
 import { cloudOnlyScan } from "../library";
 import type { ScanDetails } from "../types";
+import { accountReady } from "./accountScope";
 import { getScanStore } from "./getScanStore";
 
 export const useScan = (id: string) => {
     const camera = useCamera();
     return useAsync<ScanDetails>(async () => {
+        await accountReady();
         const store = await getScanStore();
         const local = await store.get(id);
         const cloud = await store.getCloud(id);
+        const pending = (await store.pendingRenames()).get(id);
         if (local) {
             return {
-                scan: { ...local, name: cloud?.name || local.name },
+                scan: { ...local, name: pending ?? (cloud?.name || local.name) },
                 available:
                     local.status === "complete" &&
                     camera.recordingExists(local.relative_path),
@@ -24,7 +27,7 @@ export const useScan = (id: string) => {
             throw new Error("This scan could not be found.");
         }
         return {
-            scan: cloudOnlyScan(cloud),
+            scan: { ...cloudOnlyScan(cloud), name: pending ?? cloudOnlyScan(cloud).name },
             available: false,
             cloudOnly: true,
             dimensions_json: cloud.dimensions,

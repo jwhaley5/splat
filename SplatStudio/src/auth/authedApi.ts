@@ -6,9 +6,7 @@ const unsupported = { accessToken: async () => undefined };
 
 /** Requests to the scan service as the signed-in user. */
 export const authedFetch = createAuthFetch({
-    get auth() {
-        return getAuth() ?? unsupported;
-    },
+    getAuth: () => getAuth() ?? unsupported,
     baseUrl: apiConfig.url,
     onSignedOut: markSignedOut,
 });

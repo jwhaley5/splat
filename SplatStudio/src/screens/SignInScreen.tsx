@@ -10,7 +10,6 @@ const { colors } = theme;
 
 export const SignInScreen = () => {
     const { busy, error } = useSession();
-    console.log(`[Auth] js: SignInScreen render busy=${busy}`);
 
     return (
         <ScreenView>

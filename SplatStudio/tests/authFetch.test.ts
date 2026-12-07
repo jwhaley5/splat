@@ -14,7 +14,7 @@ describe('authenticated requests', () => {
   test('sends the access token and keeps the other headers', async () => {
     const { calls, fetchImpl } = recorder()
     const request = createAuthFetch({
-      auth: { accessToken: async () => 'tok-1' },
+      getAuth: () => ({ accessToken: async () => 'tok-1' }),
       baseUrl: 'https://api.example.com',
       onSignedOut: () => {},
       fetchImpl,
@@ -29,7 +29,7 @@ describe('authenticated requests', () => {
     const { calls, fetchImpl } = recorder()
     const tokens = ['old', 'renewed']
     const request = createAuthFetch({
-      auth: { accessToken: async () => tokens.shift() },
+      getAuth: () => ({ accessToken: async () => tokens.shift() }),
       baseUrl: 'https://api.example.com',
       onSignedOut: () => {},
       fetchImpl,
@@ -44,7 +44,7 @@ describe('authenticated requests', () => {
     const { calls, fetchImpl } = recorder()
     let signedOut = 0
     const request = createAuthFetch({
-      auth: { accessToken: async () => undefined },
+      getAuth: () => ({ accessToken: async () => undefined }),
       baseUrl: 'https://api.example.com',
       onSignedOut: () => { signedOut += 1 },
       fetchImpl,
@@ -58,7 +58,7 @@ describe('authenticated requests', () => {
     const { fetchImpl } = recorder()
     let signedOut = 0
     const request = createAuthFetch({
-      auth: { accessToken: async () => { throw new Error('You appear to be offline.') } },
+      getAuth: () => ({ accessToken: async () => { throw new Error('You appear to be offline.') } }),
       baseUrl: 'https://api.example.com',
       onSignedOut: () => { signedOut += 1 },
       fetchImpl,

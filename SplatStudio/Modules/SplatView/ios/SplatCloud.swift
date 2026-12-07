@@ -46,11 +46,16 @@ struct SplatCloud {
     var dataStart: Int
   }
 
+  /// More than this cannot be drawn on a phone and would exhaust memory while loading.
+  static let maxSplats = 4_000_000
+
   static func load(from url: URL) throws -> SplatCloud {
     let data = try Data(contentsOf: url, options: .alwaysMapped)
     let header = try parseHeader(data)
     let count = header.vertexCount
-    guard data.count >= header.dataStart + count * header.stride else {
+    guard count <= maxSplats else { throw SplatCloudError.unsupported("it has too many Gaussians (\(count))") }
+    let (bytes, overflow) = count.multipliedReportingOverflow(by: header.stride)
+    guard !overflow, data.count - header.dataStart >= bytes else {
       throw SplatCloudError.unsupported("the file is truncated")
     }
     let offsets = try required.map { name -> Int in
@@ -139,13 +144,15 @@ struct SplatCloud {
   }
 
   private static func parseHeader(_ data: Data) throws -> Header {
-    guard let marker = "end_header".data(using: .ascii), let found = data.range(of: marker, options: [], in: 0..<min(data.count, 1 << 16)) else {
-      throw SplatCloudError.notAPly
-    }
+    // The marker starts a line, so a comment that happens to contain the words does not end the header early.
+    guard let marker = "\nend_header".data(using: .ascii),
+      let found = data.range(of: marker, options: [], in: 0..<min(data.count, 1 << 16))
+    else { throw SplatCloudError.notAPly }
     var dataStart = found.upperBound
     if dataStart < data.count, data[dataStart] == 0x0D { dataStart += 1 }
     if dataStart < data.count, data[dataStart] == 0x0A { dataStart += 1 }
-    guard let text = String(data: data[0..<found.lowerBound], encoding: .ascii) else { throw SplatCloudError.notAPly }
+    // Latin-1 accepts every byte, so non-ASCII text in a comment cannot make a good file look broken.
+    guard let text = String(data: data[0..<found.lowerBound], encoding: .isoLatin1) else { throw SplatCloudError.notAPly }
     let lines = text.split(whereSeparator: \.isNewline).map { $0.split(separator: " ").map(String.init) }
     guard lines.first == ["ply"] else { throw SplatCloudError.notAPly }
     guard lines.contains(["format", "binary_little_endian", "1.0"]) else {
@@ -157,6 +164,7 @@ struct SplatCloud {
     var seenVertex = false
     var stride = 0
     var offsets: [String: Int] = [:]
+    var nonFloat = Set<String>()
     let sizes = [
       "float": 4, "float32": 4, "double": 8, "float64": 8, "uchar": 1, "uint8": 1, "char": 1, "int8": 1,
       "short": 2, "int16": 2, "ushort": 2, "uint16": 2, "int": 4, "int32": 4, "uint": 4, "uint32": 4,
@@ -172,11 +180,14 @@ struct SplatCloud {
         }
       } else if line.first == "property", inVertex {
         guard line.count == 3, let size = sizes[line[1]] else { throw SplatCloudError.unsupported("a property type") }
-        if line[1] == "float" || line[1] == "float32" { offsets[line[2]] = stride }
+        if line[1] == "float" || line[1] == "float32" { offsets[line[2]] = stride } else { nonFloat.insert(line[2]) }
         stride += size
       }
     }
     guard vertexCount > 0, stride > 0 else { throw SplatCloudError.empty }
+    if let wrong = required.first(where: { nonFloat.contains($0) }) {
+      throw SplatCloudError.unsupported("\(wrong) is not a 32-bit float")
+    }
     return Header(vertexCount: vertexCount, stride: stride, offsets: offsets, dataStart: dataStart)
   }
 }

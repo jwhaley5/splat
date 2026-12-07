@@ -14,7 +14,7 @@ from botocore.exceptions import ClientError
 
 from . import colmap, frames
 from .scans import ScanRecord
-from .status import Status
+from .status import Status, json_safe
 
 KEY = re.compile(r"^scans/([A-Za-z0-9-]{1,64})/input/scan\.mov$")
 
@@ -138,7 +138,7 @@ def main() -> int:
         s3.put_object(
             Bucket=args.bucket,
             Key=f"{prefix}/output/summary.json",
-            Body=json.dumps(summary, indent=2).encode(),
+            Body=json.dumps(json_safe(summary), indent=2, allow_nan=False).encode(),
             ContentType="application/json",
         )
         s3.delete_object(Bucket=args.bucket, Key=f"{prefix}/output/scene-draft.ply")

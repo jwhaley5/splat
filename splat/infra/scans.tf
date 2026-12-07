@@ -1,23 +1,24 @@
+# One row per scan, keyed by the scan's id alone, so "create this id unless it exists" is a single atomic write
+# that two users cannot both win. The by-owner index lists a user's scans.
 resource "aws_dynamodb_table" "scans" {
   name         = "${var.prefix}-scans"
   billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "ownerSub"
-  range_key    = "scanId"
-
-  attribute {
-    name = "ownerSub"
-    type = "S"
-  }
+  hash_key     = "scanId"
 
   attribute {
     name = "scanId"
     type = "S"
   }
 
-  # Lets the job, which only knows a scan's id, find its owner.
+  attribute {
+    name = "ownerSub"
+    type = "S"
+  }
+
   global_secondary_index {
-    name            = "by-scan"
-    hash_key        = "scanId"
+    name            = "by-owner"
+    hash_key        = "ownerSub"
+    range_key       = "scanId"
     projection_type = "ALL"
   }
 

@@ -1,5 +1,17 @@
 import json
+import math
 from datetime import datetime, timezone
+
+
+def json_safe(value):
+    """Replaces NaN and infinity, which JSON cannot carry and the app's parser rejects, with null."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {key: json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    return value
 
 
 def _now() -> str:
@@ -58,7 +70,7 @@ class Status:
         self._s3.put_object(
             Bucket=self._bucket,
             Key=self._key,
-            Body=json.dumps(body).encode(),
+            Body=json.dumps(json_safe(body), allow_nan=False).encode(),
             ContentType="application/json",
         )
         if self._record is not None and self._recorded != (state, stage):

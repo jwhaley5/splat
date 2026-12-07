@@ -63,3 +63,16 @@ def test_footprint_finds_the_tightest_rectangle():
     turned = points @ np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]).T
     long_side, short_side = footprint(turned)
     assert abs(long_side - 6.0) < 0.15 and abs(short_side - 2.0) < 0.15
+
+
+def test_non_finite_positions_are_ignored_not_fatal():
+    points = room_surface()
+    points[:50] = np.nan
+    points[50:60] = np.inf
+    for metric in (True, False):
+        result = room_dimensions(points, np.ones(len(points)), metric=metric)
+        assert result is not None
+        values = [value for value in result.values() if isinstance(value, float)]
+        assert all(np.isfinite(values))
+    metric_result = room_dimensions(points, np.ones(len(points)), metric=True)
+    assert abs(metric_result["width_m"] - 5.0) < 0.15

@@ -87,8 +87,15 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -_()"))
     let cleaned = String(name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" })
       .trimmingCharacters(in: .whitespaces)
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SplatShare", isDirectory: true)
-    try? FileManager.default.removeItem(at: folder)
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SplatShare", isDirectory: true)
+    // A share sheet or AirDrop may still be reading an earlier file, so each share gets its own folder and only
+    // folders over an hour old are removed.
+    if let old = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey]) {
+      for entry in old where Date().timeIntervalSince((try? entry.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast) > 3600 {
+        try? FileManager.default.removeItem(at: entry)
+      }
+    }
+    let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let copy = folder.appendingPathComponent("\(cleaned.isEmpty ? "splat" : String(cleaned.prefix(80))).ply")
     do { try FileManager.default.linkItem(at: source, to: copy) } catch { try FileManager.default.copyItem(at: source, to: copy) }
@@ -151,7 +158,8 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
 
   private func emit(_ event: [String: Any]) {
     guard let data = try? JSONSerialization.data(withJSONObject: event), let json = String(data: data, encoding: .utf8) else { return }
-    onState?(json)
+    // Never call into JavaScript while JavaScript is still inside the call that led here.
+    DispatchQueue.main.async { [weak self] in self?.onState?(json) }
   }
 
   // MARK: Download
@@ -203,9 +211,15 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
       inFlight.signal()
       return
     }
-    renderer.encode(encoder, size: view.drawableSize)
+    let slot = renderer.encode(encoder, size: view.drawableSize)
+    let generation = renderer.currentGeneration
     encoder.endEncoding()
-    buffer.addCompletedHandler { [inFlight] _ in inFlight.signal() }
+    buffer.addCompletedHandler { [inFlight, weak renderer] _ in
+      inFlight.signal()
+      if let slot {
+        DispatchQueue.main.async { renderer?.release(slot: slot, generation: generation) }
+      }
+    }
     buffer.present(drawable)
     buffer.commit()
   }
@@ -218,6 +232,9 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
       loadToken += 1  // leaving the screen abandons a download or parse in flight
       download?.task.cancel()
       download = nil
+      // A URLSession keeps its delegate alive until it is invalidated, so release it or this view never goes away.
+      session?.invalidateAndCancel()
+      session = nil
     }
   }
 

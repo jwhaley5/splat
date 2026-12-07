@@ -13,7 +13,6 @@ const Stack = createStackNavigator<RootStackParamList>();
 
 export const RootNavigator = () => {
     const cameraAvailable = useCameraAvailable();
-    console.log("[Auth] js: RootNavigator render");
 
     return (
         <NavigationContainer>

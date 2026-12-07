@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCamera } from "@/cameras";
 import type { ScanListing } from "../types";
+import { accountReady } from "./accountScope";
 import { syncCloudScans } from "./cloudSync";
 import { getScanStore } from "./getScanStore";
+import { subscribeLibrary } from "./libraryEvents";
 
 /**
  * The library: scans recorded on this device plus the user's scans in the cloud. It shows what is saved
  * straight away, then refreshes from the service and updates in place. A refresh that fails leaves the saved
- * list on screen and reports the problem.
+ * list on screen and reports the problem. It reloads whenever the library changes, for example after a rename
+ * made on another screen.
  */
 export const useScans = () => {
     const camera = useCamera();
@@ -15,33 +18,42 @@ export const useScans = () => {
     const [loadError, setLoadError] = useState<unknown>();
     const [syncing, setSyncing] = useState(true);
     const [syncFailed, setSyncFailed] = useState(false);
+    const latest = useRef(0);
 
     const load = useCallback(async () => {
+        const mine = ++latest.current;
         try {
+            await accountReady();
             const store = await getScanStore();
-            setData(
-                await store.listLibrary((path) =>
-                    camera.recordingExists(path),
-                ),
+            const list = await store.listLibrary((path) =>
+                camera.recordingExists(path),
             );
-            setLoadError(undefined);
+            if (mine === latest.current) {
+                setData(list);
+                setLoadError(undefined);
+            }
         } catch (error) {
-            setLoadError(error);
+            if (mine === latest.current) {
+                setLoadError(error);
+            }
         }
     }, [camera]);
 
     useEffect(() => {
         let active = true;
         void load();
+        const unsubscribe = subscribeLibrary(() => {
+            if (active) {
+                void load();
+            }
+        });
         setSyncing(true);
         syncCloudScans().then(
-            async () => {
-                if (!active) {
-                    return;
+            () => {
+                if (active) {
+                    setSyncFailed(false);
+                    setSyncing(false);
                 }
-                setSyncFailed(false);
-                await load();
-                setSyncing(false);
             },
             () => {
                 if (active) {
@@ -52,6 +64,8 @@ export const useScans = () => {
         );
         return () => {
             active = false;
+            latest.current += 1;
+            unsubscribe();
         };
     }, [load]);
 

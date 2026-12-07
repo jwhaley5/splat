@@ -21,14 +21,13 @@ def plain_to_dynamo(value):
 class ScanRecord:
     """The scan's row in the scan table, which the app lists. Best effort: a table problem never fails a job.
 
-    The job only knows a scan's id, so the first update looks up its owner through the by-scan index.
+    The row is keyed by the scan's id, so the job needs nothing but the id. A scan with no row (it was never
+    registered through the API) is logged and skipped.
     """
 
     def __init__(self, table, scan_id: str):
         self._table = table
         self._scan_id = scan_id
-        self._owner: str | None = None
-        self._missing = False
 
     @classmethod
     def from_environment(cls, scan_id: str):
@@ -39,35 +38,21 @@ class ScanRecord:
 
         return cls(boto3.resource("dynamodb").Table(name), scan_id)
 
-    def _find_owner(self) -> str | None:
-        if self._owner or self._missing:
-            return self._owner
-        found = self._table.query(
-            IndexName="by-scan",
-            KeyConditionExpression="scanId = :s",
-            ExpressionAttributeValues={":s": self._scan_id},
-            Limit=1,
-        ).get("Items", [])
-        if not found:
-            self._missing = True
-            log.warning("No scan table row for %s; the app will not list it.", self._scan_id)
-            return None
-        self._owner = found[0]["ownerSub"]
-        return self._owner
-
     def update(self, **fields) -> None:
+        values = {key: plain_to_dynamo(value) for key, value in fields.items() if value is not None}
+        if not values:
+            return
+        names = {f"#f{index}": key for index, key in enumerate(values)}
         try:
-            owner = self._find_owner()
-            if not owner:
-                return
-            values = {key: plain_to_dynamo(value) for key, value in fields.items() if value is not None}
-            names = {f"#f{index}": key for index, key in enumerate(values)}
             self._table.update_item(
-                Key={"ownerSub": owner, "scanId": self._scan_id},
+                Key={"scanId": self._scan_id},
                 UpdateExpression="SET " + ", ".join(f"#f{index} = :v{index}" for index in range(len(values))),
                 ConditionExpression="attribute_exists(scanId)",
                 ExpressionAttributeNames=names,
                 ExpressionAttributeValues={f":v{index}": value for index, value in enumerate(values.values())},
             )
-        except Exception:  # noqa: BLE001 - the table is a summary; never lose a scan over it
-            log.exception("Could not update the scan table for %s", self._scan_id)
+        except Exception as error:  # noqa: BLE001 - the table is a summary; never lose a scan over it
+            if getattr(error, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                log.warning("No scan table row for %s; the app will not list it.", self._scan_id)
+            else:
+                log.exception("Could not update the scan table for %s", self._scan_id)

@@ -29,17 +29,17 @@ def api():
             TableName="scans-test",
             BillingMode="PAY_PER_REQUEST",
             AttributeDefinitions=[
-                {"AttributeName": "ownerSub", "AttributeType": "S"},
                 {"AttributeName": "scanId", "AttributeType": "S"},
+                {"AttributeName": "ownerSub", "AttributeType": "S"},
             ],
-            KeySchema=[
-                {"AttributeName": "ownerSub", "KeyType": "HASH"},
-                {"AttributeName": "scanId", "KeyType": "RANGE"},
-            ],
+            KeySchema=[{"AttributeName": "scanId", "KeyType": "HASH"}],
             GlobalSecondaryIndexes=[
                 {
-                    "IndexName": "by-scan",
-                    "KeySchema": [{"AttributeName": "scanId", "KeyType": "HASH"}],
+                    "IndexName": "by-owner",
+                    "KeySchema": [
+                        {"AttributeName": "ownerSub", "KeyType": "HASH"},
+                        {"AttributeName": "scanId", "KeyType": "RANGE"},
+                    ],
                     "Projection": {"ProjectionType": "ALL"},
                 }
             ],
@@ -107,11 +107,21 @@ def test_identifier_owned_by_another_user_is_refused(api):
     assert status == 409 and "videoUrl" not in body
 
 
-def test_repeating_an_upload_keeps_the_scan_and_updates_the_name(api):
+def test_repeating_an_upload_keeps_the_scan_and_the_name_saved_since(api):
     upload(api, "100-aaa", ME, name="First")
-    upload(api, "100-aaa", ME, name="Second")
+    call(api, "PATCH /scans/{id}", ME, "100-aaa", {"name": "Renamed on another device"})
+    upload(api, "100-aaa", ME, name="First")  # a retry from a device that still has the first name
     scans = call(api, "GET /scans")[1]["scans"]
-    assert len(scans) == 1 and scans[0]["name"] == "Second"
+    assert len(scans) == 1 and scans[0]["name"] == "Renamed on another device"
+
+
+def test_old_status_files_with_nan_still_return_valid_json(api):
+    upload(api)
+    s3 = boto3.client("s3")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/input/scan.mov", Body=b"x")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/status.json", Body=b'{"state": "ready", "dimensions": {"width_m": NaN}}')
+    status, body = call(api, "GET /scans/{id}", ME, "100-aaa")
+    assert status == 200 and body["dimensions"]["width_m"] is None
 
 
 def test_rename(api):
@@ -142,3 +152,26 @@ def test_bad_body_is_rejected(api):
     event = {"routeKey": "POST /scans/{id}/upload", "pathParameters": {"id": "1-a"}, "body": "{not json",
              "requestContext": {"authorizer": {"jwt": {"claims": {"sub": ME}}}}}
     assert api.handler(event, None)["statusCode"] == 400
+
+
+def test_two_users_racing_for_one_id_cannot_both_win(api):
+    # The id is the table key, so the second write for it is refused whoever asks first.
+    assert upload(api, "500-race", ME, name="Mine")[0] == 200
+    status, body = upload(api, "500-race", YOU, name="Yours")
+    assert status == 409 and "videoUrl" not in body and "posesUrl" not in body
+    row = api.table.get_item(Key={"scanId": "500-race"})["Item"]
+    assert row["ownerSub"] == ME and row["name"] == "Mine"
+    assert call(api, "GET /scans", YOU)[1]["scans"] == []
+
+
+def test_a_row_for_another_user_is_not_changed_by_a_repeat_upload(api):
+    upload(api, "600-own", ME, name="Mine")
+    upload(api, "600-own", YOU, name="Hijack")
+    assert call(api, "GET /scans")[1]["scans"][0]["name"] == "Mine"
+
+
+def test_bad_duration_is_ignored_not_a_server_error(api):
+    for bad in (True, float("inf"), 1e400, -5, "12", 10**12):
+        status, _ = upload(api, "700-dur", ME, name="Clip", durationSeconds=bad)
+        assert status == 200
+    assert call(api, "GET /scans")[1]["scans"][0]["durationSeconds"] is None

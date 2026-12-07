@@ -27,6 +27,12 @@ const FROM_CLOUD: RemoteState[] = ["queued", "processing", "ready", "failed"];
 const views = new Map<string, RemoteView>();
 const listeners = new Set<() => void>();
 
+/** Forgets every scan's live cloud state, for when a different account signs in. */
+export const clearRemoteViews = () => {
+    views.clear();
+    listeners.forEach((listener) => listener());
+};
+
 const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => {
@@ -73,16 +79,21 @@ const toView = (status: RemoteStatus): RemoteView | undefined =>
         : undefined;
 
 /** The live cloud state of a scan. Polls the scan service while it is queued or processing. */
-export const useRemoteStatus = (scan: Scan): RemoteView => {
+export const useRemoteStatus = (
+    scan: Scan,
+    { details = true }: { details?: boolean } = {},
+): RemoteView => {
     const fallback = useMemo(() => seed(scan), [scan]);
     const view = useSyncExternalStore(
         subscribe,
         () => views.get(scan.id) ?? fallback,
     );
     const finished = view.state === "ready" || view.state === "failed";
+    // Only the review screen needs a finished scan's links and timeline. A list of cards should not ask for each.
     const needsUrl =
-        (view.state === "ready" && !view.splatUrl) ||
-        (finished && !view.stages);
+        details &&
+        ((view.state === "ready" && !view.splatUrl) ||
+            (finished && !view.stages));
     const polling = POLLED.includes(view.state);
 
     useEffect(() => {
@@ -90,7 +101,12 @@ export const useRemoteStatus = (scan: Scan): RemoteView => {
             return;
         }
         let active = true;
+        let inFlight = false;
         const poll = async () => {
+            if (inFlight) {
+                return;
+            }
+            inFlight = true;
             try {
                 const next = toView(await fetchRemoteStatus(scan.id));
                 if (active && next) {
@@ -98,6 +114,8 @@ export const useRemoteStatus = (scan: Scan): RemoteView => {
                 }
             } catch {
                 // The next tick tries again.
+            } finally {
+                inFlight = false;
             }
         };
         void poll();

@@ -1,7 +1,8 @@
 import type { Camera } from "app-camera";
 import type { Scan } from "../types";
+import { getScanStore } from "./getScanStore";
 import { setRemote } from "./remoteStatus";
-import { requestUploadUrls } from "./scanApi";
+import { renameCloudScan, requestUploadUrls } from "./scanApi";
 
 /** Uploads a finished scan. The cloud pipeline starts by itself when the video lands. */
 export const uploadScan = async (camera: Camera, scan: Scan) => {
@@ -11,11 +12,24 @@ export const uploadScan = async (camera: Camera, scan: Scan) => {
         message: "Uploading the scan.",
     });
     try {
+        // The name may have changed since this scan was loaded, for instance right after recording.
+        const store = await getScanStore();
+        const latest = await store.get(scan.id);
+        const pending = (await store.pendingRenames()).get(scan.id);
+        const sentName = pending ?? latest?.name ?? scan.name;
         const urls = await requestUploadUrls(scan.id, {
-            name: scan.name,
+            name: sentName,
             createdAt: scan.created_at,
             durationSeconds: scan.duration_seconds,
         });
+        // A rename made while the scan was being registered found nothing to rename. Send it now.
+        const after = await getScanStore();
+        const renamed =
+            (await after.pendingRenames()).get(scan.id) ??
+            (await after.get(scan.id))?.name;
+        if (renamed && renamed !== sentName) {
+            await renameCloudScan(scan.id, renamed).catch(() => undefined);
+        }
         if (camera.posesExist(scan.relative_path)) {
             await camera.uploadScanFile(
                 scan.relative_path,
@@ -33,7 +47,8 @@ export const uploadScan = async (camera: Camera, scan: Scan) => {
         await setRemote(scan.id, {
             state: "upload_failed",
             stage: "upload",
-            message: `Upload failed: ${String(error)}`,
+            // A native error can carry the upload link, which is a private, time-limited credential.
+            message: `Upload failed: ${String(error).replace(/https?:\/\/\S+/g, "[link]")}`,
         });
         throw error;
     }

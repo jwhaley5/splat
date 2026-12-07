@@ -19,7 +19,6 @@ from datetime import timezone
 from decimal import Decimal
 
 import boto3
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 SCAN_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
@@ -32,7 +31,7 @@ def terraform_output(name: str) -> str:
 
 def read_json(s3, bucket: str, key: str):
     try:
-        return json.loads(s3.get_object(Bucket=bucket, Key=key)["Body"].read(), parse_float=Decimal)
+        return json.loads(s3.get_object(Bucket=bucket, Key=key)["Body"].read(), parse_float=Decimal, parse_constant=lambda _: None)
     except ClientError as error:
         if error.response["Error"]["Code"] in ("NoSuchKey", "404"):
             return None
@@ -51,7 +50,7 @@ def uploaded_scans(s3, bucket: str) -> dict[str, object]:
 
 
 def owned(table, scan_id: str) -> bool:
-    return bool(table.query(IndexName="by-scan", KeyConditionExpression=Key("scanId").eq(scan_id), Limit=1)["Items"])
+    return "Item" in table.get_item(Key={"scanId": scan_id}, ConsistentRead=True)
 
 
 def build_item(s3, bucket: str, owner: str, scan_id: str, uploaded) -> dict:

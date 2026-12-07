@@ -98,10 +98,6 @@ data "aws_iam_policy_document" "job" {
     actions   = ["dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.scans.arn]
   }
-  statement {
-    actions   = ["dynamodb:Query"]
-    resources = ["${aws_dynamodb_table.scans.arn}/index/by-scan"]
-  }
 }
 
 resource "aws_iam_role_policy" "job" {

@@ -13,9 +13,8 @@ const { colors } = theme;
 export const MenuScreen = () => {
     const navigation = useRootNavigation();
     const cameraAvailable = useCameraAvailable();
-    const { email, busy } = useSession();
+    const { email, busy, error } = useSession();
 
-    const randomSplats = {};
     return (
         <ScreenView>
             <View
@@ -73,6 +72,15 @@ export const MenuScreen = () => {
                 ) : (
                     <Text color={colors.textMuted}>
                         Camera capture is currently available on iOS.
+                    </Text>
+                )}
+                {error !== undefined && email !== undefined && (
+                    <Text
+                        color={colors.dangerText}
+                        fontSize={13}
+                        layout={{ marginTop: 16 }}
+                    >
+                        {error}
                     </Text>
                 )}
                 {email !== undefined && (

@@ -7,9 +7,15 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
   private static var active: (session: ASWebAuthenticationSession, owner: WebSession)?
 
   static func run(url: URL, callbackScheme: String) async throws -> URL {
-    try await withCheckedThrowingContinuation { continuation in
+    guard !callbackScheme.isEmpty else { throw AuthError.failed("The sign-in settings are invalid.") }
+    return try await withCheckedThrowingContinuation { continuation in
       authLog("web session: requested")
       DispatchQueue.main.async {
+        // One window at a time: a second would replace the first's references and strand its continuation.
+        guard active == nil else {
+          continuation.resume(throwing: AuthError.failed("Sign-in is already open."))
+          return
+        }
         authLog("web session: on the main thread")
         let owner = WebSession()
         let session = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) { callback, error in
@@ -41,7 +47,8 @@ final class WebSession: NSObject, ASWebAuthenticationPresentationContextProvidin
   }
 
   func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-      .flatMap { $0.windows }.first(where: { $0.isKeyWindow }) ?? ASPresentationAnchor()
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+    return scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first ?? ASPresentationAnchor()
   }
 }

@@ -134,4 +134,4 @@ export const formatDimensions = (dimensions: RoomDimensions | undefined) => {
 
 /** Cache key for a downloaded splat: the scan id, then a version so a rebuilt splat is fetched again. */
 export const splatCacheKey = (id: string, version: string | undefined) =>
-    `${id}_${(version ?? "").replace(/\D/g, "") || "final"}`;
+    `${id}_${(version ?? "").replace(/\D/g, "") || `v${Date.now()}`}`;

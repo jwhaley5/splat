@@ -1,19 +1,3 @@
-resource "random_password" "api_key" {
-  length  = 40
-  special = false
-}
-
-resource "aws_secretsmanager_secret" "api_key" {
-  name                    = "${var.prefix}/api-key"
-  description             = "Shared key the Splat Studio app sends to the scan API."
-  recovery_window_in_days = 0
-}
-
-resource "aws_secretsmanager_secret_version" "api_key" {
-  secret_id     = aws_secretsmanager_secret.api_key.id
-  secret_string = random_password.api_key.result
-}
-
 data "archive_file" "api" {
   type        = "zip"
   source_file = "${path.module}/../api/handler.py"
@@ -42,8 +26,12 @@ resource "aws_iam_role_policy_attachment" "api_logs" {
 
 data "aws_iam_policy_document" "api" {
   statement {
-    actions   = ["s3:GetObject", "s3:PutObject"]
+    actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.scans.arn}/scans/*"]
+  }
+  statement {
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.scans.arn}/scans/*/input/*"]
   }
   statement {
     actions   = ["s3:ListBucket"]
@@ -55,14 +43,10 @@ data "aws_iam_policy_document" "api" {
     }
   }
   statement {
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.api_key.arn]
-  }
-  statement {
     actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
     resources = [
       aws_dynamodb_table.scans.arn,
-      "${aws_dynamodb_table.scans.arn}/index/by-scan",
+      "${aws_dynamodb_table.scans.arn}/index/by-owner",
     ]
   }
 }

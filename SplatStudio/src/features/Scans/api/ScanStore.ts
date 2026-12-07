@@ -163,7 +163,7 @@ export class ScanStore {
                     "INSERT INTO cloud_scans (id, name, created_at, duration_seconds, state, stage, updated_at, dimensions, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [
                         scan.id,
-                        scan.name?.trim() || "Scan",
+                        scan.name?.trim() ?? "",
                         scan.createdAt ?? fetchedAt,
                         scan.durationSeconds,
                         scan.state,
@@ -215,7 +215,60 @@ export class ScanStore {
         return mergeLibrary(
             await this.listWithAvailability(fileExists),
             await this.listCloud(),
+            await this.pendingRenames(),
         );
+    }
+
+    /** Names the user typed that the service has not accepted yet, by scan id. */
+    async pendingRenames(): Promise<Map<string, string>> {
+        const result = await this.db.executeAsync<{ id: string; name: string }>(
+            "SELECT id, name FROM pending_renames",
+        );
+        return new Map(result.rows._array.map((row) => [row.id, row.name]));
+    }
+
+    async setPendingRename(id: string, name: string): Promise<void> {
+        await this.db.executeAsync(
+            "INSERT INTO pending_renames (id, name, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at",
+            [id, name.trim(), new Date().toISOString()],
+        );
+    }
+
+    /** Clears a pending rename, but only if the name is still the one that was sent. A newer rename stays pending. */
+    async clearPendingRename(id: string, sentName: string): Promise<void> {
+        await this.db.executeAsync(
+            "DELETE FROM pending_renames WHERE id = ? AND name = ?",
+            [id, sentName.trim()],
+        );
+    }
+
+    async getSetting(key: string): Promise<string | undefined> {
+        const result = await this.db.executeAsync<{ value: string }>(
+            "SELECT value FROM settings WHERE key = ?",
+            [key],
+        );
+        return result.rows._array[0]?.value;
+    }
+
+    async setSetting(key: string, value: string): Promise<void> {
+        await this.db.executeAsync(
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [key, value],
+        );
+    }
+
+    /**
+     * Forgets everything that came from one account's cloud library, for when a different account signs in.
+     * Recordings stay on the device but no longer claim to be uploaded: that upload belongs to the other account.
+     */
+    async forgetCloudAccount(): Promise<void> {
+        await this.db.transaction(async (tx) => {
+            await tx.executeAsync("DELETE FROM cloud_scans");
+            await tx.executeAsync("DELETE FROM pending_renames");
+            await tx.executeAsync(
+                "UPDATE scans SET remote_state = 'not_uploaded', remote_stage = NULL, remote_message = NULL WHERE remote_state <> 'not_uploaded'",
+            );
+        });
     }
 
     async listWithAvailability(

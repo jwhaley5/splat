@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -87,29 +88,38 @@ def clean_name(value):
     return name[:MAX_NAME] if name else None
 
 
-def get_item(owner, scan_id):
-    return table.get_item(Key={"ownerSub": owner, "scanId": scan_id}).get("Item")
+def get_item(scan_id):
+    # A consistent read: ownership decisions must not rest on a copy that has not caught up.
+    return table.get_item(Key={"scanId": scan_id}, ConsistentRead=True).get("Item")
 
 
-def owned_by_someone_else(owner, scan_id):
-    found = table.query(
-        IndexName="by-scan", KeyConditionExpression=Key("scanId").eq(scan_id), Limit=1
-    ).get("Items", [])
-    return bool(found) and found[0]["ownerSub"] != owner
+def owned_item(owner, scan_id):
+    """The scan's row if it belongs to this user, otherwise None, so another user's id looks like no scan."""
+    item = get_item(scan_id)
+    return item if item and item.get("ownerSub") == owner else None
+
+
+def clean_duration(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or not 0 <= value < 10_000_000:
+        return None
+    return Decimal(str(value))
 
 
 def register(owner, scan_id, body):
-    """Records the scan as the user's. Safe to repeat for the same user."""
-    if owned_by_someone_else(owner, scan_id):
-        return False
+    """Records the scan as the user's, or returns False when another user already owns the id.
+
+    The id is the table's key, so creating it is one atomic write: of two users racing for an id, one wins.
+    Safe to repeat for the same user.
+    """
     name = clean_name(body.get("name"))
     created = body.get("createdAt") if isinstance(body.get("createdAt"), str) else None
-    duration = body.get("durationSeconds")
-    duration = Decimal(str(duration)) if isinstance(duration, (int, float)) and duration >= 0 else None
+    duration = clean_duration(body.get("durationSeconds"))
     stamp = now()
     item = {
-        "ownerSub": owner,
         "scanId": scan_id,
+        "ownerSub": owner,
         "name": name or "Scan",
         "createdAt": (created or stamp)[:40],
         "state": "not_uploaded",
@@ -119,22 +129,28 @@ def register(owner, scan_id, body):
         item["durationSeconds"] = duration
     try:
         table.put_item(Item=item, ConditionExpression="attribute_not_exists(scanId)")
+        return True
     except ClientError as error:
         if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
-        updates, names, values = ["#u = :u"], {"#u": "updatedAt"}, {":u": stamp}
-        if name:
-            updates.append("#n = :n")
-            names["#n"], values[":n"] = "name", name
-        if duration is not None:
-            updates.append("#d = :d")
-            names["#d"], values[":d"] = "durationSeconds", duration
+    # A repeat keeps the name already saved: another device may have renamed the scan since.
+    updates, names, values = ["#u = :u"], {"#u": "updatedAt"}, {":u": stamp, ":o": owner}
+    if duration is not None:
+        updates.append("#d = :d")
+        names["#d"], values[":d"] = "durationSeconds", duration
+    names["#o"] = "ownerSub"
+    try:
         table.update_item(
-            Key={"ownerSub": owner, "scanId": scan_id},
+            Key={"scanId": scan_id},
             UpdateExpression="SET " + ", ".join(updates),
+            ConditionExpression="#o = :o",
             ExpressionAttributeNames=names,
             ExpressionAttributeValues=values,
         )
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
     return True
 
 
@@ -170,7 +186,7 @@ def summary(item):
 def list_scans(owner):
     items, start = [], None
     while len(items) < MAX_SCANS:
-        args = {"KeyConditionExpression": Key("ownerSub").eq(owner)}
+        args = {"IndexName": "by-owner", "KeyConditionExpression": Key("ownerSub").eq(owner)}
         if start:
             args["ExclusiveStartKey"] = start
         page = table.query(**args)
@@ -183,12 +199,12 @@ def list_scans(owner):
 
 
 def status(owner, scan_id):
-    if not get_item(owner, scan_id):
+    if not owned_item(owner, scan_id):
         return not_found()
     video = head(scan_key(scan_id, "input/scan.mov"))
     try:
         body = s3.get_object(Bucket=BUCKET, Key=scan_key(scan_id, "status.json"))["Body"]
-        result = json.loads(body.read())
+        result = json.loads(body.read(), parse_constant=lambda _: None)
     except ClientError as error:
         if error.response["Error"]["Code"] != "NoSuchKey":
             raise
@@ -209,11 +225,11 @@ def rename(owner, scan_id, event):
         return respond(400, {"error": "a name is required"})
     try:
         table.update_item(
-            Key={"ownerSub": owner, "scanId": scan_id},
+            Key={"scanId": scan_id},
             UpdateExpression="SET #n = :n, #u = :u",
-            ConditionExpression="attribute_exists(scanId)",
-            ExpressionAttributeNames={"#n": "name", "#u": "updatedAt"},
-            ExpressionAttributeValues={":n": name, ":u": now()},
+            ConditionExpression="#o = :o",
+            ExpressionAttributeNames={"#n": "name", "#u": "updatedAt", "#o": "ownerSub"},
+            ExpressionAttributeValues={":n": name, ":u": now(), ":o": owner},
         )
     except ClientError as error:
         if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
