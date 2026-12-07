@@ -9,6 +9,7 @@ import { flushPendingRenames, renameScan } from '../src/features/Scans/api/renam
 import { createCloudSync } from '../src/features/Scans/api/cloudSyncCore'
 import { mergeLibrary } from '../src/features/Scans/library'
 import { partialScanWarning } from '../src/features/Scans/format'
+import { estimateGpuCost, formatCost } from '../src/features/Scans/timeline'
 import { displayName, formatDuration, formatElapsed, formatShortDate, scanBadge } from '../src/features/Scans/format'
 import { buildTimeline, totalSeconds } from '../src/features/Scans/timeline'
 
@@ -425,6 +426,22 @@ describe('scan list display', () => {
     expect(partialScanWarning(1)).toBeUndefined()
     expect(partialScanWarning(0.7)).toBeUndefined()
     expect(partialScanWarning(0.483)).toContain('Only 48% of this scan could be placed')
+  })
+
+  test('GPU cost is estimated from the running time plus boot and idle overhead, not the wait for capacity', () => {
+    const stages = [
+      { stage: 'download', startedAt: '2026-12-07T04:00:00Z', endedAt: '2026-12-07T04:00:02Z' },
+      { stage: 'colmap', startedAt: '2026-12-07T04:00:02Z', endedAt: '2026-12-07T04:24:00Z' },
+      { stage: 'upload', startedAt: '2026-12-07T04:29:00Z', endedAt: '2026-12-07T04:29:00Z' },
+    ]
+    const ready = estimateGpuCost({ state: 'ready', uploadedAt: '2026-12-07T03:50:00Z', stages } as never, 0)!
+    expect(ready.billedSeconds).toBe(29 * 60 + 240) // 29 minutes running + 4 minutes overhead; the 10-minute wait is free
+    expect(ready.low).toBeCloseTo(0.363, 3)
+    expect(ready.high).toBeCloseTo(0.583, 3)
+    expect(formatCost(ready)).toBe('Estimated GPU cost: about $0.47 ($0.36 to $0.58)')
+    const running = estimateGpuCost({ state: 'processing', stages: [stages[0]] } as never, Date.parse('2026-12-07T04:10:00Z'))!
+    expect(formatCost(running)).toContain('GPU cost so far')
+    expect(estimateGpuCost({ state: 'queued' } as never, 0)).toBeNull()
   })
 
   test('merging picks the right name and state', () => {

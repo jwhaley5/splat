@@ -4,7 +4,13 @@ import { theme } from "@/theme";
 import type { RemoteView } from "../api/remoteStatus";
 import { useNow } from "../api/useNow";
 import { formatElapsed } from "../format";
-import { buildTimeline, totalSeconds, type TimelineRow } from "../timeline";
+import {
+    buildTimeline,
+    estimateGpuCost,
+    formatCost,
+    totalSeconds,
+    type TimelineRow,
+} from "../timeline";
 
 const { colors } = theme;
 
@@ -27,6 +33,7 @@ export const StageTimeline = ({ view }: { view: RemoteView }) => {
     const now = useNow(live);
     const rows = buildTimeline(view, now);
     const total = totalSeconds(view, now);
+    const cost = estimateGpuCost(view, now);
 
     if (rows.length === 0) {
         return null;
@@ -66,6 +73,15 @@ export const StageTimeline = ({ view }: { view: RemoteView }) => {
                     layout={{ marginTop: 8 }}
                 >
                     {`Total ${formatElapsed(total)} since upload`}
+                </Text>
+            )}
+            {cost !== null && (
+                <Text
+                    color={colors.textMuted}
+                    fontSize={13}
+                    layout={{ marginTop: 4 }}
+                >
+                    {formatCost(cost)}
                 </Text>
             )}
         </View>
