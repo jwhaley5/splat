@@ -233,6 +233,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     if let scene = window?.windowScene {
       attached = true
       orientationScene = scene
+      yieldEnclosingScrolls()
       if opensInLandscape { requestOrientation(.landscape, in: scene) }
       if disablesBackSwipe { setBackSwipe(enabled: false) }
       // Leaving the screen abandons a download or build in flight; coming back finishes it.
@@ -263,8 +264,11 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
   private var coastVelocity = CameraGestureRecognizer.Velocity()
   private var coastTime: CFTimeInterval = 0
 
+  private let cameraGesture = CameraGestureRecognizer()
+  private let resetGesture = UITapGestureRecognizer()
+
   private func addGestures() {
-    let camera = CameraGestureRecognizer()
+    let camera = cameraGesture
     camera.delegate = self
     camera.onStep = { [weak self] step in
       self?.touching = true
@@ -276,14 +280,27 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
       self?.startCoasting(velocity)
       self?.updateSpin()
     }
-    let reset = UITapGestureRecognizer(target: self, action: #selector(handleReset))
+    let reset = resetGesture
+    reset.addTarget(self, action: #selector(handleReset))
     reset.numberOfTapsRequired = 2
     reset.delegate = self
     [camera, reset].forEach(addGestureRecognizer)
   }
 
+  /// The camera and double-tap gestures run together; anything else (a scroll view the splat sits in) does not.
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-    true
+    let own: [UIGestureRecognizer] = [cameraGesture, resetGesture]
+    return own.contains(other)
+  }
+
+  /// Inside a scroll view, a drag that starts on the splat moves the camera and one anywhere else scrolls: the
+  /// scroll view's pan waits for the camera gesture, which only ever sees touches that land on this view.
+  private func yieldEnclosingScrolls() {
+    var ancestor = superview
+    while let view = ancestor {
+      if let scroll = view as? UIScrollView { scroll.panGestureRecognizer.require(toFail: cameraGesture) }
+      ancestor = view.superview
+    }
   }
 
   private func cameraChanged() {
@@ -360,6 +377,17 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
   // MARK: Options
 
   var opensInLandscape = false
+  /// `#RRGGBB` behind the splat. Anything unreadable leaves the current colour.
+  var backgroundHex = "#000000" {
+    didSet {
+      let hex = backgroundHex.hasPrefix("#") ? String(backgroundHex.dropFirst()) : backgroundHex
+      guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return }
+      clearColor = MTLClearColor(
+        red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
+        blue: Double(value & 0xFF) / 255, alpha: 1)
+      setNeedsDisplay()
+    }
+  }
   var disablesBackSwipe = false
   var autoRotate = false {
     didSet { updateSpin() }

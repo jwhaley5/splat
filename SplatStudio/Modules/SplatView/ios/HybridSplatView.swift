@@ -24,6 +24,11 @@ final class HybridSplatView: HybridSplatViewSpec {
 
   func showSample() throws { view.showSample() }
 
+  var sceneBackground: String {
+    get { view.backgroundHex }
+    set { view.backgroundHex = newValue }
+  }
+
   var autoRotate: Bool {
     get { view.autoRotate }
     set { view.autoRotate = newValue }

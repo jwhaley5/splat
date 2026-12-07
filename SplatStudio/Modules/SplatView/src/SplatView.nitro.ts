@@ -12,6 +12,8 @@ export declare class SplatView extends View {
   load(url: string, cacheKey: string): void
   /** Shows a colourful scene generated in code (no download), for the opening page. Colours change each call. */
   showSample(): void
+  /** Background behind the splat as `#RRGGBB`. Defaults to black. */
+  sceneBackground: string
   /** Turns the scene slowly while nobody is touching it. Off by default. */
   autoRotate: boolean
   /** Asks for landscape while the view is on screen and portrait when it leaves. Off by default. */
