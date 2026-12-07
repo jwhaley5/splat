@@ -9,11 +9,19 @@ const bytes = new Map<string, Promise<ArrayBuffer>>();
 const fetchThumbnail = (key: string, url: string): Promise<ArrayBuffer> => {
     let pending = bytes.get(key);
     if (!pending) {
-        pending = fetch(url).then((response) => {
+        pending = fetch(url).then(async (response) => {
             if (!response.ok) {
                 throw new Error(`Thumbnail request failed: ${response.status}`);
             }
-            return response.arrayBuffer();
+            const data = await response.arrayBuffer();
+            // TEMPORARY diagnostic for "Error -17102 decompressing image": what actually arrives. A JPEG starts ff d8.
+            const head = Array.from(new Uint8Array(data.slice(0, 4)))
+                .map((byte) => byte.toString(16).padStart(2, "0"))
+                .join(" ");
+            console.log(
+                `[thumb] ${key} status ${response.status} type ${response.headers.get("content-type")} bytes ${data.byteLength} head ${head}`,
+            );
+            return data;
         });
         // A failed download (an expired link, no network) is tried again on the next list refresh.
         pending.catch(() => bytes.delete(key));
