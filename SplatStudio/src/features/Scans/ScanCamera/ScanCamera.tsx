@@ -5,6 +5,7 @@ import { CloseButton } from "@/components/Camera/CloseButton";
 import { SegmentedControl } from "@/components/Camera/SegmentedControl";
 import { StatusPill } from "@/components/Camera/StatusPill";
 import { useCamera } from "@/cameras";
+import { useIsLandscape } from "@/components/useIsLandscape";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
 import { theme } from "@/theme";
@@ -58,14 +59,25 @@ export const ScanCamera = () => {
         status === TAKING_PHOTO ||
         phase === "starting" ||
         phase === "saving";
-    const bottom = insets.bottom + 28;
+    const landscape = useIsLandscape();
+    const startRecording = () =>
+        void start(
+            source === "camera" && lens === "ultraWide" ? "0.5x" : undefined,
+        );
 
+    // The controls live in one rail on the right edge in every orientation, so they stay under the right thumb
+    // when the phone is held sideways, which is how scans come out best.
     return (
         <View {...styles.screen}>
             <CameraHost camera={camera} layout={{ flex: 1 }} />
             <View
                 isUserInteractionEnabled={false}
-                layout={{ ...styles.hint.layout, top: insets.top + 64 }}
+                layout={{
+                    ...styles.hint.layout,
+                    top: insets.top + 12,
+                    left: insets.left + 72,
+                    right: insets.right + 120,
+                }}
             >
                 {photo && !problem && status !== STARTING && (
                     <StatusPill label={status} />
@@ -74,51 +86,45 @@ export const ScanCamera = () => {
                     <TrackingHint tracking={tracking} />
                 )}
             </View>
+            {!photo && !landscape && !busy && problem === "" && (
+                // Bottom-left, clear of the close button and the right rail, and free to wrap on narrow phones.
+                <View
+                    isUserInteractionEnabled={false}
+                    layout={{
+                        position: "absolute",
+                        left: insets.left + 16,
+                        right: insets.right + 120,
+                        bottom: insets.bottom + 16,
+                        alignItems: "flex-start",
+                    }}
+                >
+                    <StatusPill
+                        label="Turn your phone sideways for a better scan"
+                        tone="busy"
+                    />
+                </View>
+            )}
             {!busy && (
-                <>
-                    <View
-                        layout={{
-                            position: "absolute",
-                            top: insets.top + 8,
-                            left: 16,
-                        }}
-                    >
-                        <CloseButton onPress={() => navigation.goBack()} />
-                    </View>
-                    {(!photo || lensAvailable) && (
-                        <View
-                            layout={{
-                                position: "absolute",
-                                top: insets.top + 8,
-                                right: 16,
-                                alignItems: "flex-end",
-                            }}
-                        >
-                            {!photo && (
-                                <SegmentedControl
-                                    options={sources}
-                                    value={source}
-                                    onChange={setSource}
-                                />
-                            )}
-                            {plainCamera && lensAvailable && (
-                                <View layout={{ marginTop: photo ? 0 : 8 }}>
-                                    <SegmentedControl
-                                        options={lenses}
-                                        value={lens}
-                                        onChange={setLens}
-                                    />
-                                </View>
-                            )}
-                        </View>
-                    )}
-                </>
+                <View
+                    layout={{
+                        position: "absolute",
+                        top: insets.top + 8,
+                        left: insets.left + 16,
+                    }}
+                >
+                    <CloseButton onPress={() => navigation.goBack()} />
+                </View>
             )}
             {problem !== "" && (
                 <View
                     isUserInteractionEnabled={false}
                     style={styles.problem.style}
-                    layout={{ ...styles.problem.layout, bottom: bottom + 160 }}
+                    layout={{
+                        ...styles.problem.layout,
+                        left: insets.left + 16,
+                        right: insets.right + 120,
+                        bottom: insets.bottom + 16,
+                    }}
                 >
                     <Text
                         color={colors.dangerText}
@@ -129,16 +135,32 @@ export const ScanCamera = () => {
                     </Text>
                 </View>
             )}
-            <View layout={{ ...styles.controls.layout, bottom }}>
-                {!busy && (
-                    <View layout={{ marginBottom: 18 }}>
+            <View
+                layout={{
+                    ...styles.rail.layout,
+                    top: insets.top + 8,
+                    bottom: insets.bottom + 16,
+                    right: insets.right + 16,
+                }}
+            >
+                <View layout={{ alignItems: "flex-end" }}>
+                    {!busy && !photo && (
                         <SegmentedControl
-                            options={kinds}
-                            value={kind}
-                            onChange={setKind}
+                            options={sources}
+                            value={source}
+                            onChange={setSource}
                         />
-                    </View>
-                )}
+                    )}
+                    {!busy && plainCamera && lensAvailable && (
+                        <View layout={{ marginTop: photo ? 0 : 8 }}>
+                            <SegmentedControl
+                                options={lenses}
+                                value={lens}
+                                onChange={setLens}
+                            />
+                        </View>
+                    )}
+                </View>
                 <CaptureButton
                     mode={photo ? "photo" : "record"}
                     active={recording}
@@ -148,15 +170,18 @@ export const ScanCamera = () => {
                             ? () => camera.capture()
                             : recording
                               ? finish
-                              : () =>
-                                    void start(
-                                        source === "camera" &&
-                                            lens === "ultraWide"
-                                            ? "0.5x"
-                                            : undefined,
-                                    )
+                              : startRecording
                     }
                 />
+                <View layout={{ alignItems: "flex-end", minHeight: 36 }}>
+                    {!busy && (
+                        <SegmentedControl
+                            options={kinds}
+                            value={kind}
+                            onChange={setKind}
+                        />
+                    )}
+                </View>
             </View>
         </View>
     );
@@ -170,8 +195,6 @@ const styles = StyleSheet.create({
     hint: {
         layout: {
             position: "absolute",
-            left: 0,
-            right: 0,
             alignItems: "center",
         },
     },
@@ -183,18 +206,15 @@ const styles = StyleSheet.create({
         },
         layout: {
             position: "absolute",
-            left: 24,
-            right: 24,
             padding: 14,
             borderWidth: 1,
         },
     },
-    controls: {
+    rail: {
         layout: {
             position: "absolute",
-            left: 0,
-            right: 0,
-            alignItems: "center",
+            alignItems: "flex-end",
+            justifyContent: "space-between",
         },
     },
 });

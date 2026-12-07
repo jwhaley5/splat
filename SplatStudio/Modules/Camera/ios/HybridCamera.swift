@@ -186,6 +186,33 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     super.layoutSubviews()
     preview.frame = bounds
     arView?.frame = bounds
+    // The screen rotates with the phone (scans are best held sideways), so the plain camera's preview follows it.
+    if let connection = preview.connection { Self.orient(connection, to: interfaceOrientation) }
+  }
+
+  private var interfaceOrientation: UIInterfaceOrientation {
+    window?.windowScene?.interfaceOrientation ?? .portrait
+  }
+
+  /// Points a capture connection the way the screen faces, so the preview, photos and recordings come out upright.
+  private static func orient(_ connection: AVCaptureConnection, to orientation: UIInterfaceOrientation) {
+    if #available(iOS 17.0, *) {
+      let angle: CGFloat
+      switch orientation {
+      case .landscapeRight: angle = 0
+      case .landscapeLeft: angle = 180
+      case .portraitUpsideDown: angle = 270
+      default: angle = 90
+      }
+      if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+    } else if connection.isVideoOrientationSupported {
+      switch orientation {
+      case .landscapeRight: connection.videoOrientation = .landscapeRight
+      case .landscapeLeft: connection.videoOrientation = .landscapeLeft
+      case .portraitUpsideDown: connection.videoOrientation = .portraitUpsideDown
+      default: connection.videoOrientation = .portrait
+      }
+    }
   }
 
   override func didMoveToWindow() {
@@ -361,6 +388,15 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
         return
       }
       if !self.session.isRunning { self.session.startRunning() }
+      // Diagnostic for the 0.5x preview quality report: which camera and format the session actually runs.
+      if let device = self.session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first?.device {
+        let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+        NSLog("Camera format: %@ %dx%d, fps %.0f-%.0f, binned %@, focus %d, preset %@",
+          device.localizedName, size.width, size.height,
+          device.activeFormat.videoSupportedFrameRateRanges.first?.minFrameRate ?? 0,
+          device.activeFormat.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0,
+          device.activeFormat.isVideoBinned ? "yes" : "no", device.focusMode.rawValue, self.session.sessionPreset.rawValue)
+      }
       DispatchQueue.main.async { [weak self] in
         guard let self, self.active else { return }
         self.ready = true
@@ -378,7 +414,9 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     guard ready, !takingPhoto, active, !scanMode, recordingId == nil else { show("Camera is not ready for a photo."); return }
     takingPhoto = true
     show("Taking photo…")
+    let orientation = interfaceOrientation
     sessionQueue.async { [photoOutput] in
+      if let connection = photoOutput.connection(with: .video) { Self.orient(connection, to: orientation) }
       let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
       photoOutput.capturePhoto(with: settings, delegate: self)
     }
@@ -399,8 +437,11 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
       recorder.begin(id: id, url: url, posesURL: posesURL, transform: recordingTransform())
       return
     }
+    let orientation = interfaceOrientation
     sessionQueue.async { [weak self] in
       guard let self else { return }
+      // Fixed for the whole recording, like the ARKit path's file transform.
+      if let connection = self.movieOutput.connection(with: .video) { Self.orient(connection, to: orientation) }
       self.movieOutput.startRecording(to: url, recordingDelegate: self)
     }
   }

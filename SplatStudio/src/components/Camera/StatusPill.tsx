@@ -24,7 +24,12 @@ export const StatusPill = ({
                 style={{ background: dot, cornerRadius: 5 }}
                 layout={{ width: 10, height: 10, marginRight: 8 }}
             />
-            <Text color={colors.text} fontSize={14} fontWeight="semibold">
+            <Text
+                color={colors.text}
+                fontSize={14}
+                fontWeight="semibold"
+                layout={{ flexShrink: 1 }}
+            >
                 {label}
             </Text>
         </View>
@@ -41,6 +46,7 @@ const styles = StyleSheet.create({
         layout: {
             flexDirection: "row",
             alignItems: "center",
+            maxWidth: "100%",
             paddingHorizontal: 14,
             paddingVertical: 8,
             borderWidth: 1,
