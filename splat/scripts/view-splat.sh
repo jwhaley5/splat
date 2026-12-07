@@ -11,7 +11,8 @@ cd "$(dirname "$0")/../infra"
 BUCKET=$(terraform output -raw bucket)
 KEY="scans/$ID/output/scene.ply"
 URL=$(aws s3 presign "s3://$BUCKET/$KEY" --expires-in 86400)
-ENCODED=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$URL")
+# SuperSplat decodes `load` twice, so encode twice or the signature's %2B arrives as a space (S3 400).
+ENCODED=$(python3 -c 'import sys, urllib.parse; q = lambda s: urllib.parse.quote(s, safe=""); print(q(q(sys.argv[1])))' "$URL")
 LINK="https://superspl.at/editor?load=$ENCODED&filename=scene.ply"
 echo "$LINK"
 for arg in "$@"; do

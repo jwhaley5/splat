@@ -1,6 +1,13 @@
-import { Text, TextInput, View } from "nitro-ui-renderer";
+import {
+    Keyboard,
+    Text,
+    TextInput,
+    useKeyboardInset,
+    View,
+} from "nitro-ui-renderer";
 import { SplatArt } from "@/components/Brand";
 import { Button } from "@/components/Button";
+import { ScrollPage } from "@/components/ScrollPage";
 import { useEffect, useRef, useState } from "react";
 import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
@@ -30,9 +37,30 @@ export const ScanReview = ({ id }: { id: string }) => {
     const navigation = useRootNavigation();
     const { data, isLoading, isError, error } = useScan(id);
     const [renamed, setRenamed] = useState<string>();
+    // Only picks the footer's label; ScrollPage moves the footer above the keyboard natively.
+    const editing = useKeyboardInset() > 0;
 
+    // The name field is the fixed header so the keyboard never covers it while typing.
     return (
-        <View {...styles.container}>
+        <ScrollPage
+            header={
+                data && <ScanNameHeader details={data} onRenamed={setRenamed} />
+            }
+            footer={
+                editing ? (
+                    <Button
+                        title="Done editing"
+                        variant="secondary"
+                        onPress={() => void Keyboard.dismiss()}
+                    />
+                ) : (
+                    <Button
+                        title="Done"
+                        onPress={() => navigation.popToTop()}
+                    />
+                )
+            }
+        >
             <View {...styles.stage}>
                 {isLoading && (
                     <Text color={colors.textMuted}>Loading scan…</Text>
@@ -49,13 +77,7 @@ export const ScanReview = ({ id }: { id: string }) => {
                     />
                 )}
             </View>
-            {data && (
-                <ScanDetailsFooter details={data} onRenamed={setRenamed} />
-            )}
-            <View layout={{ marginTop: 16 }}>
-                <Button title="Done" onPress={() => navigation.popToTop()} />
-            </View>
-        </View>
+        </ScrollPage>
     );
 };
 
@@ -118,9 +140,11 @@ const ReviewStage = ({
                 throw new Error("The splat is not available yet.");
             }
             // The link is private to you: it goes to the SuperSplat site because you asked to open the splat there.
+            // SuperSplat decodes `load` twice (searchParams, then decodeURIComponent), so encode it twice; once
+            // turns the signed link's %2B back into "+", which S3 reads as a space and rejects (400 InvalidToken).
             camera.openUrl(
                 `https://superspl.at/editor?load=${encodeURIComponent(
-                    status.splatUrl,
+                    encodeURIComponent(status.splatUrl),
                 )}&filename=scene.ply`,
             );
         });
@@ -278,7 +302,7 @@ const ReviewStage = ({
     );
 };
 
-const ScanDetailsFooter = ({
+const ScanNameHeader = ({
     details,
     onRenamed,
 }: {
@@ -350,7 +374,15 @@ const ScanDetailsFooter = ({
     };
 
     return (
-        <View layout={{ paddingTop: 16 }}>
+        <View {...styles.header}>
+            <Text
+                color={colors.textSubtle}
+                fontSize={13}
+                fontWeight="semibold"
+                layout={{ marginBottom: 6 }}
+            >
+                Name
+            </Text>
             <TextInput
                 {...styles.nameInput}
                 defaultValue={scan.name}
@@ -391,8 +423,8 @@ const ScanDetailsFooter = ({
 };
 
 const styles = StyleSheet.create({
-    container: {
-        layout: { flex: 1, paddingHorizontal: 20, paddingBottom: 12 },
+    header: {
+        layout: { paddingHorizontal: 20, paddingTop: 8 },
     },
     stage: {
         style: {
@@ -401,11 +433,8 @@ const styles = StyleSheet.create({
             cornerRadius: 28,
         },
         layout: {
-            flex: 1,
             borderWidth: 1,
-            overflow: "hidden",
             alignItems: "center",
-            justifyContent: "center",
             padding: 24,
         },
     },

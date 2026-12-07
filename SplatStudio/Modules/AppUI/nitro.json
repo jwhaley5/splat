@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "appui"
+  ],
+  "apple": {
+    "moduleName": "AppUI"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "appui"
+    ],
+    "cxxLibName": "AppUI"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}
