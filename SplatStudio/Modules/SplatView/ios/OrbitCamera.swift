@@ -6,6 +6,10 @@ internal import simd
 struct OrbitCamera {
   static let up = SIMD3<Float>(0, -1, 0)
   static let verticalFieldOfView: Float = 60 * .pi / 180
+  /// Starting distance from the target, as a fraction of the scene radius. Close enough to read a room scan.
+  static let startDistance: Float = 0.5
+  /// World size of one view height at distance 1, so screen moves can be turned into world moves exactly.
+  static let viewHeightPerDistance: Float = 2 * tan(verticalFieldOfView / 2)
 
   var target: SIMD3<Float>
   var yaw: Float
@@ -15,8 +19,8 @@ struct OrbitCamera {
 
   private let home: (target: SIMD3<Float>, yaw: Float, pitch: Float, distance: Float)
 
-  init(target: SIMD3<Float>, radius: Float) {
-    let start = (target: target, yaw: Float(0.6), pitch: Float(0.25), distance: radius * 0.9)
+  init(target: SIMD3<Float>, radius: Float, distance: Float = OrbitCamera.startDistance, pitch: Float = 0.25) {
+    let start = (target: target, yaw: Float(0.6), pitch: pitch, distance: radius * distance)
     self.target = start.target
     self.yaw = start.yaw
     self.pitch = start.pitch
@@ -50,13 +54,22 @@ struct OrbitCamera {
     pitch = min(max(pitch + dPitch, -1.45), 1.45)
   }
 
-  mutating func zoom(by factor: Float) {
+  /// Zooms by `factor` (above 1 moves closer) while keeping the scene point under `focus` where it is on screen.
+  /// `focus` is the offset from the view's centre in view heights (+x right, +y down).
+  mutating func zoom(by factor: Float, focus: SIMD2<Float> = .zero) {
+    let old = distance
     distance = min(max(distance / factor, sceneRadius * 0.01), sceneRadius * 8)
+    target += (right * focus.x + down * focus.y) * Self.viewHeightPerDistance * (old - distance)
   }
 
-  /// Slides the scene with the finger, by a fraction of the view size.
+  /// Slides the scene so the point under the fingers follows them. `dx` and `dy` are in view heights.
   mutating func pan(dx: Float, dy: Float) {
-    target += (-right * dx + -down * dy) * distance * 1.2
+    target += (-right * dx + -down * dy) * distance * Self.viewHeightPerDistance
+  }
+
+  /// Turns the view around the vertical axis through the target. Positive turns the scene clockwise on screen.
+  mutating func turn(by angle: Float) {
+    yaw += angle
   }
 
   /// World to view: rows are the camera axes, so this maps +X right, +Y down, +Z forward.

@@ -22,6 +22,23 @@ final class HybridSplatView: HybridSplatViewSpec {
     view.load(url: target, cacheKey: cacheKey)
   }
 
+  func showSample() throws { view.showSample() }
+
+  var autoRotate: Bool {
+    get { view.autoRotate }
+    set { view.autoRotate = newValue }
+  }
+
+  var opensInLandscape: Bool {
+    get { view.opensInLandscape }
+    set { view.opensInLandscape = newValue }
+  }
+
+  var disablesBackSwipe: Bool {
+    get { view.disablesBackSwipe }
+    set { view.disablesBackSwipe = newValue }
+  }
+
   func resetView() throws { view.resetCamera() }
 
   func shareSplat(cacheKey: String, name: String) throws {

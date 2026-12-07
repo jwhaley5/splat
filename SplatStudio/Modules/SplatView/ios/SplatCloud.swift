@@ -32,6 +32,10 @@ struct SplatCloud {
   var center: SIMD3<Float>
   /// How far most of the scene reaches from `center`.
   var radius: Float
+  /// Where the camera starts, as a fraction of `radius` and a downward tilt. Scans are viewed from inside the room;
+  /// generated showcase scenes from outside.
+  var startDistance: Float = OrbitCamera.startDistance
+  var startPitch: Float = 0.25
 
   private static let shDC: Float = 0.28209479177387814
   private static let required = [
@@ -98,7 +102,7 @@ struct SplatCloud {
     return SplatCloud(splats: splats, center: center, radius: radius)
   }
 
-  private static func makeSplat(_ v: [Float]) -> GPUSplat? {
+  static func makeSplat(_ v: [Float]) -> GPUSplat? {
     // v: x y z dc0 dc1 dc2 opacity s0 s1 s2 q0 q1 q2 q3
     for value in v where !value.isFinite { return nil }
     let opacity = 1.0 / (1.0 + exp(-v[6]))
@@ -128,7 +132,7 @@ struct SplatCloud {
     )
   }
 
-  private static func robustBounds(_ splats: [GPUSplat]) -> (SIMD3<Float>, Float) {
+  static func robustBounds(_ splats: [GPUSplat]) -> (SIMD3<Float>, Float) {
     let step = max(1, splats.count / 20_000)
     let sample = stride(from: 0, to: splats.count, by: step).map {
       SIMD3<Float>(splats[$0].centerOpacity.x, splats[$0].centerOpacity.y, splats[$0].centerOpacity.z)

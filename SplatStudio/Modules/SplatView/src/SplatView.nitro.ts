@@ -10,6 +10,14 @@ export declare class SplatView extends View {
   onStateChange?: (event: string) => void
   /** Downloads a splat PLY from an HTTPS link, keeps it in the cache under cacheKey, and shows it. A key is `<scanId>_<version>`; saving a new version removes the scan's older ones. */
   load(url: string, cacheKey: string): void
+  /** Shows a colourful scene generated in code (no download), for the opening page. Colours change each call. */
+  showSample(): void
+  /** Turns the scene slowly while nobody is touching it. Off by default. */
+  autoRotate: boolean
+  /** Asks for landscape while the view is on screen and portrait when it leaves. Off by default. */
+  opensInLandscape: boolean
+  /** Turns off the navigation stack's swipe-back while the view is on screen, so drags only move the camera. Off by default. */
+  disablesBackSwipe: boolean
   /** Returns the camera to its starting view. */
   resetView(): void
   /** Opens the system share sheet with the stored splat as `<name>.ply` (Save to Files, AirDrop). Throws when the splat is not stored yet. */

@@ -31,6 +31,7 @@ final class SplatRenderer {
   var onOrderChanged: (() -> Void)?
   private(set) var count = 0
   private(set) var radius: Float = 1
+  var hasCloud: Bool { count > 0 }
 
   private let pipeline: MTLRenderPipelineState
   private var splatBuffer: MTLBuffer?
@@ -86,7 +87,7 @@ final class SplatRenderer {
     orderBuffers = orders
     count = cloud.splats.count
     radius = cloud.radius
-    camera = OrbitCamera(target: cloud.center, radius: cloud.radius)
+    camera = OrbitCamera(target: cloud.center, radius: cloud.radius, distance: cloud.startDistance, pitch: cloud.startPitch)
     published = -1
     inUse = [Int](repeating: 0, count: Self.slotCount)
     generation += 1

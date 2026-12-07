@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
-import { SplatArt, Wordmark } from "@/components/Brand";
+import { SplatView, SplatViewHost } from "app-splatview";
+import { Wordmark } from "@/components/Brand";
 import { Button } from "@/components/Button";
 import { ScreenView } from "@/components/ScreenView";
 import { signOut } from "@/auth/session";
@@ -14,22 +16,28 @@ export const MenuScreen = () => {
     const navigation = useRootNavigation();
     const cameraAvailable = useCameraAvailable();
     const { email, busy, error } = useSession();
+    // A live, slowly turning splat generated on the device: nothing to download, new colours each launch.
+    const [showcase] = useState(() => {
+        const view = new SplatView();
+        view.autoRotate = true;
+        return view;
+    });
+    useEffect(() => {
+        showcase.showSample();
+    }, [showcase]);
 
     return (
         <ScreenView>
+            <SplatViewHost
+                splatView={showcase}
+                layout={{ flex: 1, minHeight: 240 }}
+            />
             <View
                 layout={{
-                    flex: 1,
                     paddingHorizontal: 24,
-                    justifyContent: "center",
+                    paddingBottom: 16,
                 }}
             >
-                <View layout={{ alignItems: "center", marginBottom: 4 }}>
-                    <View layout={{ position: "absolute", top: 10, right: 20 }}>
-                        <SplatArt size={100} />
-                    </View>
-                    <SplatArt size={220} />
-                </View>
                 <Wordmark size={36} showMark={false} />
                 <Text
                     color={colors.text}

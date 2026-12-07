@@ -16,12 +16,15 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
   private var session: URLSession?
   private var download: (task: URLSessionDownloadTask, destination: URL, key: String, token: Int)?
   private var attached = false
+  /// The last load or sample request, repeated when the view comes back after leaving before it finished.
+  private var lastRequest: (() -> Void)?
+  private var resumeOnAttach = false
   private var startupError: String?
 
   init() {
     super.init(frame: .zero, device: MTLCreateSystemDefaultDevice())
     colorPixelFormat = .bgra8Unorm
-    clearColor = MTLClearColor(red: 7.0 / 255, green: 13.0 / 255, blue: 38.0 / 255, alpha: 1)
+    clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)  // the app's black background
     isPaused = true
     enableSetNeedsDisplay = true
     framebufferOnly = true
@@ -49,6 +52,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
   // MARK: Loading
 
   func load(url: URL, cacheKey: String) {
+    lastRequest = { [weak self] in self?.load(url: url, cacheKey: cacheKey) }
     loadToken += 1
     let token = loadToken
     download?.task.cancel()
@@ -226,9 +230,24 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    if window != nil {
+    if let scene = window?.windowScene {
       attached = true
+      orientationScene = scene
+      if opensInLandscape { requestOrientation(.landscape, in: scene) }
+      if disablesBackSwipe { setBackSwipe(enabled: false) }
+      // Leaving the screen abandons a download or build in flight; coming back finishes it.
+      if resumeOnAttach {
+        resumeOnAttach = false
+        lastRequest?()
+      }
+      updateSpin()
+      setNeedsDisplay()
     } else if attached {
+      stopCoasting()
+      updateSpin()
+      if disablesBackSwipe { setBackSwipe(enabled: true) }
+      if opensInLandscape { requestOrientation(.portrait, in: orientationScene) }
+      resumeOnAttach = lastRequest != nil && !(renderer?.hasCloud ?? false)
       loadToken += 1  // leaving the screen abandons a download or parse in flight
       download?.task.cancel()
       download = nil
@@ -240,18 +259,27 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
 
   // MARK: Gestures
 
+  private var coast: CADisplayLink?
+  private var coastVelocity = CameraGestureRecognizer.Velocity()
+  private var coastTime: CFTimeInterval = 0
+
   private func addGestures() {
-    let orbit = UIPanGestureRecognizer(target: self, action: #selector(handleOrbit(_:)))
-    orbit.minimumNumberOfTouches = 1
-    orbit.maximumNumberOfTouches = 1
-    let slide = UIPanGestureRecognizer(target: self, action: #selector(handleSlide(_:)))
-    slide.minimumNumberOfTouches = 2
-    slide.maximumNumberOfTouches = 2
-    let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+    let camera = CameraGestureRecognizer()
+    camera.delegate = self
+    camera.onStep = { [weak self] step in
+      self?.touching = true
+      self?.updateSpin()
+      self?.apply(step)
+    }
+    camera.onEnd = { [weak self] velocity in
+      self?.touching = false
+      self?.startCoasting(velocity)
+      self?.updateSpin()
+    }
     let reset = UITapGestureRecognizer(target: self, action: #selector(handleReset))
     reset.numberOfTapsRequired = 2
-    for recognizer in [slide, pinch] { recognizer.delegate = self }
-    [orbit, slide, pinch, reset].forEach(addGestureRecognizer)
+    reset.delegate = self
+    [camera, reset].forEach(addGestureRecognizer)
   }
 
   func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -263,26 +291,168 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     setNeedsDisplay()
   }
 
-  @objc private func handleOrbit(_ gesture: UIPanGestureRecognizer) {
-    let move = gesture.translation(in: self)
-    gesture.setTranslation(.zero, in: self)
-    renderer?.camera.orbit(dYaw: -Float(move.x) * 0.006, dPitch: Float(move.y) * 0.006)
+  private static let orbitPerPoint: Float = 0.006
+
+  private func apply(_ step: CameraGestureRecognizer.Step) {
+    stopCoasting()
+    guard let renderer else { return }
+    let height = Float(max(bounds.height, 1))
+    renderer.camera.orbit(dYaw: -Float(step.orbit.dx) * Self.orbitPerPoint, dPitch: Float(step.orbit.dy) * Self.orbitPerPoint)
+    renderer.camera.pan(dx: Float(step.pan.dx) / height, dy: Float(step.pan.dy) / height)
+    renderer.camera.turn(by: Float(step.twist))
+    if step.scale != 1 {
+      let focus = SIMD2(Float(step.focus.x - bounds.midX), Float(step.focus.y - bounds.midY)) / height
+      renderer.camera.zoom(by: Float(step.scale), focus: focus)
+    }
     cameraChanged()
   }
 
-  @objc private func handleSlide(_ gesture: UIPanGestureRecognizer) {
-    let move = gesture.translation(in: self)
-    gesture.setTranslation(.zero, in: self)
-    let height = max(bounds.height, 1)
-    renderer?.camera.pan(dx: Float(move.x / height), dy: Float(move.y / height))
+  /// Lets the view glide on after a flick and slow to a stop, like a scroll view.
+  private func startCoasting(_ velocity: CameraGestureRecognizer.Velocity) {
+    stopCoasting()
+    let moving = hypot(velocity.orbit.dx, velocity.orbit.dy) > 60 || hypot(velocity.pan.dx, velocity.pan.dy) > 60
+      || abs(velocity.twist) > 0.3 || abs(velocity.logScale) > 0.3
+    guard moving, renderer != nil else { return }
+    coastVelocity = velocity
+    coastTime = CACurrentMediaTime()
+    let link = CADisplayLink(target: self, selector: #selector(stepCoast(_:)))
+    link.add(to: .main, forMode: .common)
+    coast = link
+  }
+
+  @objc private func stepCoast(_ link: CADisplayLink) {
+    let now = CACurrentMediaTime()
+    let dt = CGFloat(min(now - coastTime, 1.0 / 30))
+    coastTime = now
+    var step = CameraGestureRecognizer.Step()
+    step.orbit = CGVector(dx: coastVelocity.orbit.dx * dt, dy: coastVelocity.orbit.dy * dt)
+    step.pan = CGVector(dx: coastVelocity.pan.dx * dt, dy: coastVelocity.pan.dy * dt)
+    step.twist = coastVelocity.twist * dt
+    step.scale = exp(coastVelocity.logScale * dt)
+    step.focus = CGPoint(x: bounds.midX, y: bounds.midY)
+    // Lose about 95% of the speed per second.
+    let keep = exp(-3 * dt)
+    coastVelocity.orbit = CGVector(dx: coastVelocity.orbit.dx * keep, dy: coastVelocity.orbit.dy * keep)
+    coastVelocity.pan = CGVector(dx: coastVelocity.pan.dx * keep, dy: coastVelocity.pan.dy * keep)
+    coastVelocity.twist *= keep
+    coastVelocity.logScale *= keep
+    let link = coast
+    coast = nil  // apply() stops coasting; keep the link running across this step
+    apply(step)
+    coast = link
+    let slow = hypot(coastVelocity.orbit.dx, coastVelocity.orbit.dy) < 5 && hypot(coastVelocity.pan.dx, coastVelocity.pan.dy) < 5
+      && abs(coastVelocity.twist) < 0.02 && abs(coastVelocity.logScale) < 0.02
+    if slow { stopCoasting() }
+  }
+
+  private func stopCoasting() {
+    guard let link = coast else { return }
+    link.invalidate()
+    coast = nil
+    updateSpin()
+  }
+
+  @objc private func handleReset() {
+    stopCoasting()
+    resetCamera()
+  }
+
+  // MARK: Options
+
+  var opensInLandscape = false
+  var disablesBackSwipe = false
+  var autoRotate = false {
+    didSet { updateSpin() }
+  }
+
+  /// Shows the generated showcase scene. It is built off the main thread, like a parsed file.
+  func showSample() {
+    lastRequest = { [weak self] in self?.showSample() }
+    loadToken += 1
+    let token = loadToken
+    download?.task.cancel()
+    download = nil
+    if let startupError {
+      emit(["type": "failed", "message": startupError])
+      return
+    }
+    emit(["type": "loading"])
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let cloud = SplatShowcase.make()
+      DispatchQueue.main.async {
+        guard let self, token == self.loadToken, let renderer = self.renderer else { return }
+        do {
+          try renderer.setCloud(cloud)
+          self.emit(["type": "ready", "gaussians": cloud.splats.count])
+          self.updateSpin()
+          self.setNeedsDisplay()
+        } catch {
+          self.emit(["type": "failed", "message": error.localizedDescription])
+        }
+      }
+    }
+  }
+
+  // MARK: Auto-rotate
+
+  private var spin: CADisplayLink?
+  private var spinTime: CFTimeInterval = 0
+  private var touching = false
+  /// Radians per second: a full turn in about 40 seconds.
+  private static let spinSpeed: Float = 0.16
+
+  /// Spins only while on screen, with a scene, and while nobody is touching or coasting, so it costs nothing
+  /// once the page is covered or left.
+  private func updateSpin() {
+    let wanted = autoRotate && window != nil && !touching && coast == nil && (renderer?.hasCloud ?? false)
+    if wanted, spin == nil {
+      spinTime = CACurrentMediaTime()
+      let link = CADisplayLink(target: self, selector: #selector(stepSpin(_:)))
+      link.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
+      link.add(to: .main, forMode: .common)
+      spin = link
+    } else if !wanted, let link = spin {
+      link.invalidate()
+      spin = nil
+    }
+  }
+
+  @objc private func stepSpin(_ link: CADisplayLink) {
+    let now = CACurrentMediaTime()
+    let dt = Float(min(now - spinTime, 0.1))
+    spinTime = now
+    renderer?.camera.turn(by: Self.spinSpeed * dt)
     cameraChanged()
   }
 
-  @objc private func handlePinch(_ gesture: UIPinchGestureRecognizer) {
-    renderer?.camera.zoom(by: Float(gesture.scale))
-    gesture.scale = 1
-    cameraChanged()
+  // MARK: Back swipe
+
+  private weak var navigation: UINavigationController?
+
+  /// Every drag on the splat moves the camera, so the stack's swipe-back (from the edge, and from anywhere on iOS 26
+  /// and later) is off while the viewer is on screen; the close button leaves it.
+  private func setBackSwipe(enabled: Bool) {
+    if !enabled {
+      navigation = sequence(first: self as UIResponder, next: { $0.next })
+        .lazy.compactMap { ($0 as? UIViewController)?.navigationController }.first
+    }
+    guard let navigation else { return }
+    navigation.interactivePopGestureRecognizer?.isEnabled = enabled
+    if #available(iOS 26.0, *) {
+      navigation.interactiveContentPopGestureRecognizer?.isEnabled = enabled
+    }
   }
 
-  @objc private func handleReset() { resetCamera() }
+  // MARK: Orientation
+
+  private weak var orientationScene: UIWindowScene?
+
+  /// The viewer opens in landscape, which suits a room; turning the phone upright still works. Leaving the viewer
+  /// returns the app to portrait.
+  private func requestOrientation(_ orientations: UIInterfaceOrientationMask, in scene: UIWindowScene?) {
+    guard #available(iOS 16.0, *), let scene else { return }
+    scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientations)) { error in
+      NSLog("Splat viewer orientation request failed: %@", error.localizedDescription)
+    }
+  }
 }
