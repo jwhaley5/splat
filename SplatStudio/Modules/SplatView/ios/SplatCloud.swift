@@ -24,8 +24,7 @@ enum SplatCloudError: LocalizedError {
 }
 
 /// A trained Gaussian splat read from a binary PLY (the 3D Gaussian Splatting layout: positions, `f_dc_*` colour,
-/// logit opacity, log scales and a w-first quaternion). Higher spherical-harmonic bands are ignored, so colour does
-/// not change with the viewing angle.
+/// logit opacity, log scales and a w-first quaternion, plus `f_rest_*` view-dependent colour when present).
 struct SplatCloud {
   var splats: [GPUSplat]
   /// Where most of the scene is, found robustly so floaters don't drag it away.
@@ -36,6 +35,20 @@ struct SplatCloud {
   /// generated showcase scenes from outside.
   var startDistance: Float = OrbitCamera.startDistance
   var startPitch: Float = 0.25
+  /// View-dependent colour: spherical-harmonic coefficients beyond the base colour, per Gaussian and in the same
+  /// order as `splats`, laid out coefficient by coefficient as r, g, b. Empty when the file has none.
+  var sh: [Float16] = []
+  /// Coefficients per channel in `sh`: 3, 8 or 15 for degrees 1, 2 and 3; 0 for base colour only.
+  var shCoefficients = 0
+
+  var shDegree: Int {
+    switch shCoefficients {
+    case 3: return 1
+    case 8: return 2
+    case 15: return 3
+    default: return 0
+    }
+  }
 
   private static let shDC: Float = 0.28209479177387814
   private static let required = [
@@ -66,6 +79,14 @@ struct SplatCloud {
       guard let offset = header.offsets[name] else { throw SplatCloudError.unsupported("missing \(name)") }
       return offset
     }
+    // View-dependent colour is optional: f_rest_0... hold all red coefficients, then green, then blue.
+    var restCount = 0
+    while header.offsets["f_rest_\(restCount)"] != nil { restCount += 1 }
+    let coefficients = [9, 24, 45].contains(restCount) ? restCount / 3 : 0
+    let restOffsets = (0..<(coefficients * 3)).compactMap { header.offsets["f_rest_\($0)"] }
+    let shStride = coefficients * 3
+    let shOutput = UnsafeMutablePointer<Float16>.allocate(capacity: max(1, count * shStride))
+    defer { shOutput.deallocate() }
 
     let output = UnsafeMutablePointer<GPUSplat>.allocate(capacity: count)
     defer { output.deallocate() }
@@ -87,6 +108,14 @@ struct SplatCloud {
           if let splat = makeSplat(values) {
             output[index] = splat
             valid[index] = true
+            // Reorder from the file's channel-major layout to coefficient-major r, g, b for the shader.
+            let target = shOutput.advanced(by: index * shStride)
+            for k in 0..<coefficients {
+              for channel in 0..<3 {
+                let value = row.loadUnaligned(fromByteOffset: restOffsets[channel * coefficients + k], as: Float.self)
+                target[k * 3 + channel] = Float16(value.isFinite ? value : 0)
+              }
+            }
           } else {
             valid[index] = false
           }
@@ -96,10 +125,20 @@ struct SplatCloud {
 
     var splats: [GPUSplat] = []
     splats.reserveCapacity(count)
-    for index in 0..<count where valid[index] { splats.append(output[index]) }
+    var sh: [Float16] = []
+    sh.reserveCapacity(count * shStride)
+    for index in 0..<count where valid[index] {
+      splats.append(output[index])
+      if shStride > 0 {
+        sh.append(contentsOf: UnsafeBufferPointer(start: shOutput.advanced(by: index * shStride), count: shStride))
+      }
+    }
     guard !splats.isEmpty else { throw SplatCloudError.empty }
     let (center, radius) = robustBounds(splats)
-    return SplatCloud(splats: splats, center: center, radius: radius)
+    var cloud = SplatCloud(splats: splats, center: center, radius: radius)
+    cloud.sh = sh
+    cloud.shCoefficients = coefficients
+    return cloud
   }
 
   static func makeSplat(_ v: [Float]) -> GPUSplat? {
@@ -123,7 +162,8 @@ struct SplatCloud {
     let yy = r0.y * r0.y + r1.y * r1.y + r2.y * r2.y
     let yz = r0.y * r0.z + r1.y * r1.z + r2.y * r2.z
     let zz = r0.z * r0.z + r1.z * r1.z + r2.z * r2.z
-    func channel(_ dc: Float) -> Float { min(max(0.5 + shDC * dc, 0), 1) }
+    // Unclamped: the shader adds the view-dependent colour first and clamps the sum, as 3DGS does.
+    func channel(_ dc: Float) -> Float { 0.5 + shDC * dc }
     return GPUSplat(
       centerOpacity: SIMD4(v[0], v[1], v[2], opacity),
       color: SIMD4(channel(v[3]), channel(v[4]), channel(v[5]), 1),

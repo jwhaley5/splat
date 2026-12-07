@@ -9,7 +9,7 @@ Everything below is implemented and **UNTESTED on a device or in the cloud, and 
 - [ ] 1.2 UNTESTED. Download path: progress, cache reuse on a second open, cache replacement for a rebuilt splat, the expired-link failure and Try again, and cancelling by leaving the screen. Verify each by hand.
 - [ ] 1.3 UNTESTED. Memory and speed on a real 500k-Gaussian splat on the phone (about 130 MB file). Verify no termination and a steady frame rate.
 - [ ] 1.4 UNREVIEWED code review: `SplatCloud.swift` (PLY parsing, covariance), `SplatRenderer.swift` (shader, sort, buffers), `SplatMetalView.swift` (gestures, download, lifecycle), `HybridSplatView.swift`, `SplatViewer.tsx`, the review screen changes.
-- [ ] 1.5 Decide on a smaller splat for the phone and on spherical-harmonic colour.
+- [ ] 1.5 Decide on a smaller splat for the phone and on spherical-harmonic colour. SH DONE in code 2026-12-06: the viewer reads `f_rest_*` (degree 1 to 3, gsplat's channel-major order, checked against gsplat 1.5.3 `export_splats`), stores it as half floats and evaluates it per Gaussian from the camera direction with the 3DGS constants. Checked headlessly on the Mac on `reconstructions/room-1/splat-local/room1.ply` (279k Gaussians, degree 3): the shader compiles and renders without artifacts, brighter and more neutral than base colour only (renders in `artifacts/sh-check/`). CONFIRMED on the owner's phone (2026-12-06): "looks so much better than I ever thought possible". Frame rate on a full 500k scan not measured. Smaller phone file still open.
 
 ## 2. Room size
 

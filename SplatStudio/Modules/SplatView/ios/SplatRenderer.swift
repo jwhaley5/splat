@@ -5,7 +5,8 @@ internal import simd
 struct SplatUniforms {
   var view: simd_float4x4
   var projection: SIMD4<Float>  // focal x, focal y, width, height (pixels)
-  var clip: SIMD4<Float>  // near plane, unused
+  var clip: SIMD4<Float>  // near plane, spherical-harmonic degree, coefficients per channel, unused
+  var eye: SIMD4<Float>  // camera position in the splat's world, for view-dependent colour
 }
 
 enum SplatRendererError: LocalizedError {
@@ -22,7 +23,8 @@ enum SplatRendererError: LocalizedError {
 
 /// Draws a Gaussian splat as depth-sorted, alpha-blended screen-space ellipses.
 ///
-/// The covariance is projected per Gaussian in the vertex shader (EWA splatting). Back-to-front order comes from a
+/// The covariance is projected per Gaussian in the vertex shader (EWA splatting), and the colour is evaluated from the
+/// trained spherical harmonics for the direction the camera sees each Gaussian from, as the training renderer does. Back-to-front order comes from a
 /// CPU counting sort that runs off the main thread whenever the camera has moved enough to matter; the last finished
 /// order is drawn in the meantime.
 final class SplatRenderer {
@@ -35,6 +37,10 @@ final class SplatRenderer {
 
   private let pipeline: MTLRenderPipelineState
   private var splatBuffer: MTLBuffer?
+  /// Half-precision view-dependent colour, or a tiny placeholder when the splat has none.
+  private var shBuffer: MTLBuffer?
+  private var shDegree = 0
+  private var shCoefficients = 0
   private var orderBuffers: [MTLBuffer] = []
   private static let slotCount = 4
   private var published = -1
@@ -83,7 +89,19 @@ final class SplatRenderer {
     let orderLength = cloud.splats.count * MemoryLayout<UInt32>.stride
     let orders = (0..<Self.slotCount).compactMap { _ in device.makeBuffer(length: orderLength, options: .storageModeShared) }
     guard orders.count == Self.slotCount else { throw SplatRendererError.shader("not enough memory to sort the Gaussians") }
+    let shLength = cloud.sh.count * MemoryLayout<Float16>.stride
+    let sh: MTLBuffer?
+    if shLength > 0, shLength <= device.maxBufferLength {
+      sh = cloud.sh.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: shLength, options: .storageModeShared) }
+    } else {
+      sh = device.makeBuffer(length: 16, options: .storageModeShared)
+    }
+    guard let sh else { throw SplatRendererError.shader("not enough memory for the view-dependent colour") }
+    let hasSH = shLength > 0 && sh.length >= shLength
     splatBuffer = splats
+    shBuffer = sh
+    shDegree = hasSH ? cloud.shDegree : 0
+    shCoefficients = hasSH ? cloud.shCoefficients : 0
     orderBuffers = orders
     count = cloud.splats.count
     radius = cloud.radius
@@ -143,17 +161,19 @@ final class SplatRenderer {
   /// caller passes it to `release` when the frame has finished on the GPU.
   @discardableResult
   func encode(_ encoder: MTLRenderCommandEncoder, size: CGSize) -> Int? {
-    guard count > 0, published >= 0, let splats = splatBuffer, size.width > 0, size.height > 0 else { return nil }
+    guard count > 0, published >= 0, let splats = splatBuffer, let sh = shBuffer, size.width > 0, size.height > 0 else { return nil }
     let focal = Float(size.height) * 0.5 / tan(OrbitCamera.verticalFieldOfView * 0.5)
     var uniforms = SplatUniforms(
       view: camera.viewMatrix,
       projection: SIMD4(focal, focal, Float(size.width), Float(size.height)),
-      clip: SIMD4(camera.nearPlane, 0, 0, 0)
+      clip: SIMD4(camera.nearPlane, Float(shDegree), Float(shCoefficients), 0),
+      eye: SIMD4(camera.eye, 0)
     )
     encoder.setRenderPipelineState(pipeline)
     encoder.setVertexBuffer(splats, offset: 0, index: 0)
     encoder.setVertexBuffer(orderBuffers[published], offset: 0, index: 1)
     encoder.setVertexBytes(&uniforms, length: MemoryLayout<SplatUniforms>.stride, index: 2)
+    encoder.setVertexBuffer(sh, offset: 0, index: 3)
     encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
     inUse[published] += 1
     return published
@@ -223,7 +243,36 @@ final class SplatRenderer {
       float4x4 view;
       float4 projection;
       float4 clip;
+      float4 eye;
     };
+
+    // Real spherical-harmonic basis up to degree 3, with the constants and sign conventions of 3D Gaussian
+    // Splatting and gsplat, which trained the splats. `rest` holds coefficients 1... as r, g, b.
+    float3 sh_colour(float3 base, float3 dir, device const half *rest, int degree) {
+      float3 c = base;
+      if (degree < 1) { return c; }
+      float x = dir.x, y = dir.y, z = dir.z;
+      #define K(i) float3(rest[(i) * 3], rest[(i) * 3 + 1], rest[(i) * 3 + 2])
+      const float C1 = 0.4886025119029199;
+      c += -C1 * y * K(0) + C1 * z * K(1) - C1 * x * K(2);
+      if (degree < 2) { return c; }
+      float xx = x * x, yy = y * y, zz = z * z, xy = x * y, yz = y * z, xz = x * z;
+      c += 1.0925484305920792 * xy * K(3)
+        + -1.0925484305920792 * yz * K(4)
+        + 0.31539156525252005 * (2.0 * zz - xx - yy) * K(5)
+        + -1.0925484305920792 * xz * K(6)
+        + 0.5462742152960396 * (xx - yy) * K(7);
+      if (degree < 3) { return c; }
+      c += -0.5900435899266435 * y * (3.0 * xx - yy) * K(8)
+        + 2.890611442640554 * xy * z * K(9)
+        + -0.4570457994644658 * y * (4.0 * zz - xx - yy) * K(10)
+        + 0.3731763325901154 * z * (2.0 * zz - 3.0 * xx - 3.0 * yy) * K(11)
+        + -0.4570457994644658 * x * (4.0 * zz - xx - yy) * K(12)
+        + 1.445305721320277 * z * (xx - yy) * K(13)
+        + -0.5900435899266435 * x * (xx - 3.0 * yy) * K(14);
+      #undef K
+      return c;
+    }
 
     struct VertexOut {
       float4 position [[position]];
@@ -236,14 +285,16 @@ final class SplatRenderer {
       uint instanceId [[instance_id]],
       device const Splat *splats [[buffer(0)]],
       device const uint *order [[buffer(1)]],
-      constant Uniforms &u [[buffer(2)]]
+      constant Uniforms &u [[buffer(2)]],
+      device const half *sh [[buffer(3)]]
     ) {
       VertexOut out;
       out.position = float4(0.0, 0.0, 2.0, 1.0);
       out.color = float4(0.0);
       out.local = float2(0.0);
 
-      Splat s = splats[order[instanceId]];
+      uint index = order[instanceId];
+      Splat s = splats[index];
       float4 v = u.view * float4(s.centerOpacity.xyz, 1.0);
       if (v.z < u.clip.x) { return out; }
 
@@ -286,7 +337,11 @@ final class SplatRenderer {
       if (center.x < -300.0 || center.x > width + 300.0 || center.y < -300.0 || center.y > height + 300.0) { return out; }
 
       out.position = float4(pixel.x / width * 2.0 - 1.0, 1.0 - pixel.y / height * 2.0, 0.5, 1.0);
-      out.color = float4(s.color.rgb, s.centerOpacity.w);
+      int degree = int(u.clip.y);
+      int coefficients = int(u.clip.z);
+      float3 dir = normalize(s.centerOpacity.xyz - u.eye.xyz);
+      float3 rgb = sh_colour(s.color.rgb, dir, sh + index * uint(coefficients * 3), degree);
+      out.color = float4(clamp(rgb, 0.0, 1.0), s.centerOpacity.w);
       out.local = corner * 3.0;
       return out;
     }
