@@ -2,6 +2,7 @@ import json
 import math
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -51,9 +52,9 @@ def scan_key(scan_id, name):
     return f"scans/{scan_id}/{name}"
 
 
-def presign(method, key):
+def presign(method, key, **params):
     return s3.generate_presigned_url(
-        method, Params={"Bucket": BUCKET, "Key": key}, ExpiresIn=URL_SECONDS
+        method, Params={"Bucket": BUCKET, "Key": key, **params}, ExpiresIn=URL_SECONDS
     )
 
 
@@ -245,17 +246,11 @@ def list_scans(owner):
     return respond(200, {"scans": [summary(item) for item in items[:MAX_SCANS]]})
 
 
-def status(owner, scan_id):
-    item = owned_item(owner, scan_id)
-    if not item:
-        return not_found()
+def build_status(item, scan_id):
+    """status.json with the links the phone needs, as GET /scans/{id} returns it."""
     video = head(scan_key(scan_id, "input/scan.mov"))
-    try:
-        body = s3.get_object(Bucket=BUCKET, Key=scan_key(scan_id, "status.json"))["Body"]
-        result = json.loads(body.read(), parse_constant=lambda _: None)
-    except ClientError as error:
-        if error.response["Error"]["Code"] != "NoSuchKey":
-            raise
+    result = read_json(scan_key(scan_id, "status.json"))
+    if result is None:
         result = {"state": "queued" if video else "not_uploaded"}
     if video:
         result["uploadedAt"] = video["LastModified"].isoformat()
@@ -267,7 +262,79 @@ def status(owner, scan_id):
             result["registeredRatio"] = item["registeredRatio"]
         if result.get("hasPreview"):
             result["previewUrl"] = presign("get_object", scan_key(scan_id, "output/preview.jpg"))
-    return respond(200, result)
+    return result
+
+
+def read_json(key):
+    """A JSON file the job wrote, or None when it does not exist. Old files may hold NaN, which becomes null."""
+    try:
+        body = s3.get_object(Bucket=BUCKET, Key=key)["Body"]
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "NoSuchKey":
+            raise
+        return None
+    return json.loads(body.read(), parse_constant=lambda _: None)
+
+
+def status(owner, scan_id):
+    item = owned_item(owner, scan_id)
+    if not item:
+        return not_found()
+    return respond(200, build_status(item, scan_id))
+
+
+# What a scan offers for download, in the order the page lists them. Work files and draft splats are left out.
+DOWNLOADS = [
+    ("video", "input/scan.mov"),
+    ("poses", "input/poses.jsonl"),
+    ("lens", "input/lens.json"),
+    ("splat", "output/scene.ply"),
+    ("preview", "output/preview.jpg"),
+]
+
+
+def file_label(name, scan_id):
+    """The scan's name reduced to characters every file system accepts, for saved file names."""
+    label = re.sub(r"[^A-Za-z0-9._-]+", "-", name or "").strip("-.")[:80]
+    return label or scan_id
+
+
+def downloads(item, scan_id):
+    label = file_label(item.get("name"), scan_id)
+    with ThreadPoolExecutor(max_workers=len(DOWNLOADS)) as pool:
+        heads = list(pool.map(lambda entry: head(scan_key(scan_id, entry[1])), DOWNLOADS))
+    files = []
+    for (kind, path), meta in zip(DOWNLOADS, heads):
+        if not meta:
+            continue
+        name = path.rsplit("/", 1)[1]
+        key = scan_key(scan_id, path)
+        files.append(
+            {
+                "kind": kind,
+                "name": name,
+                "bytes": meta["ContentLength"],
+                "updatedAt": meta["LastModified"].isoformat(),
+                # Saves under a readable name instead of playing a large video in the tab.
+                "url": presign("get_object", key, ResponseContentDisposition=f'attachment; filename="{label}-{name}"'),
+            }
+        )
+    return files
+
+
+def details(owner, scan_id):
+    item = owned_item(owner, scan_id)
+    if not item:
+        return not_found()
+    return respond(
+        200,
+        {
+            "scan": summary(item),
+            "status": build_status(item, scan_id),
+            "summary": read_json(scan_key(scan_id, "output/summary.json")),
+            "files": downloads(item, scan_id),
+        },
+    )
 
 
 def rename(owner, scan_id, event):
@@ -304,6 +371,8 @@ def handler(event, _context):
         return upload_urls(owner, scan_id, event)
     if route == "GET /scans/{id}":
         return status(owner, scan_id)
+    if route == "GET /scans/{id}/details":
+        return details(owner, scan_id)
     if route == "PATCH /scans/{id}":
         return rename(owner, scan_id, event)
     return not_found()

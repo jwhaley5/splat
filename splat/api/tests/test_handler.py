@@ -236,3 +236,37 @@ def test_no_lens_file_for_another_users_scan(api):
     upload(api, "100-aaa", ME)
     assert upload(api, "100-aaa", YOU, name="x", lens={"horizontalFovDegrees": 70})[0] == 409
     assert lens_file() is None
+
+
+def test_details_of_a_ready_arkit_scan(api):
+    upload(api, name="Living room / east")
+    s3 = boto3.client("s3")
+    for path in ("input/scan.mov", "input/poses.jsonl", "output/scene.ply", "output/preview.jpg", "work/dataset.tar", "output/scene-draft.ply"):
+        s3.put_object(Bucket="scans-test", Key=f"scans/100-aaa/{path}", Body=b"xx")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/status.json", Body=json.dumps({"state": "ready", "stages": []}).encode())
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/output/summary.json", Body=b'{"registered_frames": 238, "val_psnr": NaN}')
+    status, body = call(api, "GET /scans/{id}/details", ME, "100-aaa")
+    assert status == 200
+    assert body["scan"]["name"] == "Living room / east"
+    assert body["status"]["state"] == "ready" and body["status"]["stages"] == []
+    assert body["summary"] == {"registered_frames": 238, "val_psnr": None}
+    assert [f["kind"] for f in body["files"]] == ["video", "poses", "splat", "preview"]
+    video = body["files"][0]
+    assert video["name"] == "scan.mov" and video["bytes"] == 2
+    assert "response-content-disposition=attachment" in video["url"]
+    assert "Living-room-east-scan.mov" in video["url"]
+
+
+def test_details_of_a_running_scan_have_no_summary(api):
+    upload(api)
+    s3 = boto3.client("s3")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/input/scan.mov", Body=b"x")
+    s3.put_object(Bucket="scans-test", Key="scans/100-aaa/status.json", Body=json.dumps({"state": "processing", "stage": "colmap"}).encode())
+    body = call(api, "GET /scans/{id}/details", ME, "100-aaa")[1]
+    assert body["status"]["stage"] == "colmap" and body["summary"] is None
+    assert [f["kind"] for f in body["files"]] == ["video"]
+
+
+def test_details_of_another_users_scan_are_not_found(api):
+    upload(api)
+    assert call(api, "GET /scans/{id}/details", YOU, "100-aaa")[0] == 404
