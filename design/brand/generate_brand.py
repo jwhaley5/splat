@@ -152,6 +152,17 @@ def main():
         draw_mark(160 * factor, with_background=False).save(brand / f"mark{suffix}.png", optimize=True)
         draw_star(320 * factor).save(brand / f"splat{suffix}.png", optimize=True)
     print(f"wrote {brand.relative_to(ROOT)}/mark*.png and splat*.png")
+    # The launch screen (Info.plist UILaunchScreen): the mark on the page colour, so the app opens in Ember.
+    assets = APP / "ios/SplatStudio/Assets.xcassets"
+    for suffix, factor in (("", 1), ("@2x", 2), ("@3x", 3)):
+        draw_mark(120 * factor, with_background=False).save(assets / f"LaunchMark.imageset/LaunchMark{suffix}.png", optimize=True)
+    r, g, b = (rgb(COLORS["base-100"]) * 1000).round() / 1000
+    colorset = {
+        "colors": [{"color": {"color-space": "srgb", "components": {"alpha": "1.000", "blue": f"{b:.3f}", "green": f"{g:.3f}", "red": f"{r:.3f}"}}, "idiom": "universal"}],
+        "info": {"author": "xcode", "version": 1},
+    }
+    (assets / "LaunchBackground.colorset/Contents.json").write_text(json.dumps(colorset, indent=2) + "\n")
+    print(f"wrote {assets.relative_to(ROOT)}/LaunchMark.imageset and LaunchBackground.colorset")
     # The web client's favicon, from the same mark.
     favicon = ROOT / "web/public/favicon.png"
     favicon.parent.mkdir(exist_ok=True)

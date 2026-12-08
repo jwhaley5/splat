@@ -8,7 +8,7 @@
 
 ## 2. Brand art
 
-- [x] 2.1 DONE: `generate_brand.py` draws the icon (opaque 1024), mark @1-3x, splat @1-3x and favicon from the tokens; checked at 180/120/60 px and on page and card colours; Xcode compiled the asset catalog. Originals were blue/mint on navy.
+- [x] 2.1 DONE: `generate_brand.py` draws the icon (opaque 1024), mark @1-3x, splat @1-3x, favicon, and (added 2026-12-07 after the owner spotted the old launch screen) the launch screen's `LaunchMark` and `LaunchBackground` from the tokens; checked at 180/120/60 px and on page and card colours; Xcode compiled the asset catalog. Originals were blue/mint on navy.
 - [ ] 2.2 Owner looks at the new icon on the home screen and the art in the app.
 
 ## 3. Design system page
