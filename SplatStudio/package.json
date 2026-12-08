@@ -24,6 +24,7 @@
     "start": "nitro-ui start",
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
+    "pretypecheck": "sh scripts/ensure-config.sh",
     "typecheck": "tsc --noEmit",
     "config:write": "sh scripts/write-config.sh"
   },
