@@ -4,6 +4,7 @@ import { Button } from "@/components/Button";
 import { ScreenView } from "@/components/ScreenView";
 import { signIn } from "@/auth/session";
 import { useSession } from "@/auth/useSession";
+import { usingPlaceholderConfig } from "@/configCheck";
 import { theme } from "@/theme";
 
 const { colors } = theme;
@@ -43,9 +44,21 @@ export const SignInScreen = () => {
                 </Text>
                 <Button
                     title={busy ? "Opening sign-in…" : "Continue with Google"}
-                    disabled={busy}
+                    disabled={busy || usingPlaceholderConfig}
                     onPress={() => void signIn()}
                 />
+                {usingPlaceholderConfig && (
+                    <Text
+                        color={colors.dangerText}
+                        fontSize={14}
+                        lineHeight={20}
+                        layout={{ marginTop: 16 }}
+                    >
+                        This build has placeholder settings, so it cannot reach
+                        the service. On the Mac, run `bun run config:write` in
+                        SplatStudio, then build again.
+                    </Text>
+                )}
                 {error !== undefined && (
                     <Text
                         color={colors.dangerText}
