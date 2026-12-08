@@ -16,6 +16,12 @@ export declare class Camera extends View {
   setWideLens(enabled: boolean): void
   /** Whether this device has a back ultra-wide camera. */
   wideLensAvailable(): boolean
+  /** Whether ARKit scans can also map the room with Apple's RoomPlan: needs iOS 17 and a LiDAR scanner. */
+  floorPlanAvailable(): boolean
+  /** Whether the floor plan is on, as last chosen (remembered between launches). Off by default. */
+  floorPlanEnabled(): boolean
+  /** Turns the floor plan on or off for ARKit scans. While on, RoomPlan runs from the moment the preview opens and saves `<id>.room.json` beside the recording when it ends. Throws while recording. */
+  setFloorPlan(enabled: boolean): void
   capture(): void
   startRecording(id: string): void
   stopRecording(): void

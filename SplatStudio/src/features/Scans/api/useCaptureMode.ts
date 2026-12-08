@@ -12,6 +12,9 @@ let remembered: CaptureMode = { kind: "scan", source: "arkit", lens: "wide" };
 export const useCaptureMode = (camera: Camera) => {
     const [mode, setMode] = useState(remembered);
     const [lensAvailable] = useState(() => camera.wideLensAvailable());
+    const [floorPlanAvailable] = useState(() => camera.floorPlanAvailable());
+    // Remembered natively between launches, so read it from the camera rather than this module.
+    const [floorPlan, setFloorPlanState] = useState(() => camera.floorPlanEnabled());
 
     const change = (next: CaptureMode) => {
         remembered = next;
@@ -28,11 +31,23 @@ export const useCaptureMode = (camera: Camera) => {
         change({ ...mode, lens });
     };
 
+    const setFloorPlan = (enabled: boolean) => {
+        try {
+            camera.setFloorPlan(enabled);
+        } catch {
+            return; // refused while recording; the control is hidden then anyway
+        }
+        setFloorPlanState(enabled);
+    };
+
     return {
         kind: mode.kind,
         source: mode.source,
         lens: mode.lens,
         lensAvailable,
+        floorPlanAvailable,
+        floorPlan,
+        setFloorPlan,
         setKind: (kind: CaptureKind) => change({ ...mode, kind }),
         setSource: (source: CaptureSource) => change({ ...mode, source }),
         setLens,

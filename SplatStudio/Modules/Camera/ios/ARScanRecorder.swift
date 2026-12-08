@@ -35,6 +35,8 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     var lastTimestamp: TimeInterval = -1
     var duration: TimeInterval = 0
     var frames = 0
+    /// Whether RoomPlan was mapping the room for this recording, for the log line at the end.
+    var floorPlan = false
     /// The video file is being set up on `writerQueue`; frames before it is ready are skipped.
     var preparing = false
 
@@ -60,6 +62,11 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   /// The camera image's size and pixel format, learned from preview frames so a file can be prepared at once.
   private var cameraFormat: (width: Int, height: Int, format: OSType)?
   private var recording: Recording?
+  /// RoomPlan running on this session, when the floor plan is on. Main queue only.
+  private var roomSpike: RoomPlanSpikeHandle?
+  /// Whether the floor plan is on, and whether the session is running (so turning it on starts RoomPlan at once). Main.
+  private var floorPlan = UserDefaults.standard.bool(forKey: "floorPlanEnabled")
+  private var running = false
   private var sawFrame = false
   private var lastTracking = ""
   // Capture quality, on `queue`. See `quality(for:)`.
@@ -84,10 +91,24 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
       heldHint = "normal"
     }
     session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
+    // RoomPlan starts with the preview, so any re-anchoring it causes happens before a recording begins.
+    DispatchQueue.main.async { [self] in running = true }
+    startRoomSpike()
+  }
+
+  /// Turns the floor plan on or off between recordings: RoomPlan starts or stops at once, so it is settled before Record.
+  func setFloorPlan(_ enabled: Bool) {
+    DispatchQueue.main.async { [self] in
+      floorPlan = enabled
+      RoomPlanSpike.log("floor plan turned \(enabled ? "on" : "off")")
+      if enabled, running { startRoomSpike() } else if !enabled { stopRoomSpike() }
+    }
   }
 
   /// Stops the session. A recording in progress is finalized and reported as interrupted.
   func pause() {
+    DispatchQueue.main.async { [self] in running = false }
+    stopRoomSpike()
     session.pause()
     queue.async { [self] in
       if let recording { finish(recording, .interrupted("Recording interrupted.")) }
@@ -95,6 +116,10 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   }
 
   func begin(id: String, url: URL, posesURL: URL, transform: CGAffineTransform) {
+    attachRoomSpike(
+      roomURL: url.deletingPathExtension().appendingPathExtension("room.json"),
+      logURL: url.deletingPathExtension().appendingPathExtension("roomplan.log")
+    )
     queue.async { [self] in
       guard recording == nil else { return }
       let started = Recording(id: id, url: url, posesURL: posesURL, transform: transform)
@@ -104,8 +129,40 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   }
 
   func end() {
+    stopRoomSpike()
     queue.async { [self] in
       if let recording { finish(recording, .finished) }
+    }
+  }
+
+  // MARK: RoomPlan spike (main queue)
+
+  private func startRoomSpike() {
+    DispatchQueue.main.async { [self] in
+      guard floorPlan, roomSpike == nil else { return }
+      roomSpike = RoomPlanSpike.start(on: session) { [weak self] in
+        guard let self else { return false }
+        return self.session.delegate === self
+      }
+    }
+  }
+
+  private func attachRoomSpike(roomURL: URL, logURL: URL) {
+    DispatchQueue.main.async { [self] in
+      if let roomSpike {
+        roomSpike.attach(roomURL: roomURL, logURL: logURL)
+        queue.async { [self] in recording?.floorPlan = true }
+      } else if floorPlan {
+        // Restarting RoomPlan mid-session could re-anchor the world during the recording, which is what this avoids.
+        RoomPlanSpike.log("not running for this recording (it stopped with the previous one); reopen the camera for a room")
+      }
+    }
+  }
+
+  private func stopRoomSpike() {
+    DispatchQueue.main.async { [self] in
+      roomSpike?.stop()
+      roomSpike = nil
     }
   }
 
@@ -335,6 +392,9 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
 
     input.markAsFinished()
     let duration = recording.duration
+    if recording.floorPlan {
+      RoomPlanSpike.log(String(format: "recording finished: %d frames over %.1f s (%.1f fps written)", recording.frames, duration, duration > 0 ? Double(recording.frames) / duration : 0))
+    }
     writer.finishWriting {
       if writer.status == .failed {
         emit(["type": "failed", "id": recording.id, "message": writer.error?.localizedDescription ?? "Recording could not be saved."])

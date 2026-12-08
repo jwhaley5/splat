@@ -37,13 +37,36 @@ const lenses: { value: ScanLens; label: string }[] = [
     { value: "ultraWide", label: "0.5x" },
 ];
 
+const UNSETTLED_TRACKING = new Set(["initializing", "relocalizing", "notAvailable"]);
+
+const floorPlanOptions: { value: "off" | "on"; label: string }[] = [
+    { value: "off", label: "Splat only" },
+    { value: "on", label: "+ Floor plan" },
+];
+
+// What the choice does, in one or two lines under it.
+const FLOOR_PLAN_NOTE = {
+    on: "RoomPlan also maps the walls, doors, windows and furniture with LiDAR, in the same space as the splat. Uses more battery.",
+    off: "Records the video and camera path for the splat only. Turn on to also map a floor plan with LiDAR.",
+};
+
 export const ScanCamera = () => {
     const camera = useCamera();
     const navigation = useRootNavigation();
     const insets = useSafeAreaInsets();
     const status = useCameraStatus(camera);
-    const { kind, source, lens, lensAvailable, setKind, setSource, setLens } =
-        useCaptureMode(camera);
+    const {
+        kind,
+        source,
+        lens,
+        lensAvailable,
+        floorPlanAvailable,
+        floorPlan,
+        setFloorPlan,
+        setKind,
+        setSource,
+        setLens,
+    } = useCaptureMode(camera);
     const { phase, tracking, failure, start, finish } = useScanRecorder(camera);
 
     const photo = kind === "photo";
@@ -54,11 +77,17 @@ export const ScanCamera = () => {
     const problem = photo
         ? cameraProblem
         : failure || (phase === "idle" ? cameraProblem : "");
+    // An ARKit scan waits for tracking to settle: frames recorded while ARKit initialises have no usable pose, and the
+    // world can re-anchor in the first seconds (a 1.9 m jump in the first scan with RoomPlan, 2026-12-07). The
+    // "Hold steady…" hint already says why. Quality hints (blurry, too dark) only advise.
+    const trackingSettling =
+        !plainCamera && !recording && UNSETTLED_TRACKING.has(tracking);
     const unavailable =
         status === STARTING ||
         status === TAKING_PHOTO ||
         phase === "starting" ||
-        phase === "saving";
+        phase === "saving" ||
+        trackingSettling;
     const landscape = useIsLandscape();
     const startRecording = () =>
         void start(
@@ -82,10 +111,11 @@ export const ScanCamera = () => {
                 {photo && !problem && status !== STARTING && (
                     <StatusPill label={status} />
                 )}
-                {/* Light can be fixed before recording starts, so that hint shows early; the rest only while recording. */}
+                {/* Light can be fixed before recording starts, so that hint shows early, and so does "Hold steady…" while
+                    Record waits for tracking; the rest only while recording. */}
                 {!photo &&
                     source === "arkit" &&
-                    (recording || tracking === "tooDark") && (
+                    (recording || tracking === "tooDark" || trackingSettling) && (
                         <TrackingHint tracking={tracking} />
                     )}
             </View>
@@ -163,6 +193,24 @@ export const ScanCamera = () => {
                             />
                         </View>
                     )}
+                    {!busy && !photo && source === "arkit" && floorPlanAvailable && (
+                        <View layout={{ marginTop: 8, alignItems: "flex-end" }}>
+                            <SegmentedControl
+                                options={floorPlanOptions}
+                                value={floorPlan ? "on" : "off"}
+                                onChange={(value) => setFloorPlan(value === "on")}
+                            />
+                            <View
+                                isUserInteractionEnabled={false}
+                                style={styles.note.style}
+                                layout={styles.note.layout}
+                            >
+                                <Text color={colors.textMuted} fontSize={12} lineHeight={16}>
+                                    {floorPlan ? FLOOR_PLAN_NOTE.on : FLOOR_PLAN_NOTE.off}
+                                </Text>
+                            </View>
+                        </View>
+                    )}
                 </View>
                 <CaptureButton
                     mode={photo ? "photo" : "record"}
@@ -210,6 +258,21 @@ const styles = StyleSheet.create({
         layout: {
             position: "absolute",
             padding: 14,
+            borderWidth: 1,
+        },
+    },
+    // The floor plan explanation: the same dark panel as other messages over the camera, narrow enough for the rail.
+    note: {
+        style: {
+            background: colors.overlay,
+            borderColor: colors.overlayBorder,
+            cornerRadius: theme.radii.sm,
+        },
+        layout: {
+            marginTop: 6,
+            maxWidth: 220,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
             borderWidth: 1,
         },
     },
