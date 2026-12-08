@@ -14,6 +14,11 @@ The owner wants parts of Splat Studio written up as technical demos of how thing
 - Each post is built from the code the pipeline runs and the numbers real scans produced: its maths in a tested TypeScript module, its plots in inline SVG, its equations in MathML. Nothing is loaded from other sites; no new dependencies.
 - Figures on a scan's page link to the post that explains them (the ARKit alignment links to the first post).
 
+## Owner's rules for posts (2026-12-07)
+
+- Visuals: rendered figures from real data and a rendered cover per post (built); app screenshots later. Real numbers and camera paths may be used (drawn as SVG); photos, frames or renders of a scan only from scans the owner approves one by one. A floor plan of the owner's home is not published without their approval.
+- Written as the builder's own engineering write-ups, not lessons.
+
 ## Backlog (post topics, in the owner's suggested order)
 
 1. **What a Gaussian splat is**: drag, stretch and turn a few 2D Gaussians and watch them blend front to back into an image (`train.py` render; about 515k Gaussians in a scan).
@@ -25,7 +30,8 @@ The owner wants parts of Splat Studio written up as technical demos of how thing
 7. **Measuring the room**: the smallest rectangle at any turn about up, and height along up (`dimensions.py`; 4.48 x 4.19 x 2.77 m).
 8. **What 23.4 dB means**: PSNR, SSIM and why held-out frames are the honest test (`train.py` evaluate, `dataset.py` split_holdout).
 9. **Colour that changes with angle**: spherical harmonics, degree 0 to 3 (`rgb_to_sh`).
-10. **Signing in without a secret**: the PKCE flow and refresh rotation in the web client (`web/src/auth/session.ts`).
+10. **From a walk to a floor plan**: RoomPlan on the shared ARSession and the plan in the splat's frame (`floor-plan`; needs the owner's approval to show their layout).
+11. **Signing in without a secret**: the PKCE flow and refresh rotation in the web client (`web/src/auth/session.ts`).
 
 Done: **Putting a scan into real metres** (Umeyama's fit, `align.py`), 2026-12-07.
 

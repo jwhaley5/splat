@@ -10,12 +10,25 @@ PLANNED (2026-12-07). Answer the open questions in design.md first.
 
 - [x] 1.3 DONE 2026-12-07 (built; not yet seen on the phone): floor plan as an on/off choice on the scan screen, for ARKit scans on LiDAR phones only ("Splat only" / "+ Floor plan"), with a one-line explanation of each; remembered between launches (UserDefaults), off by default; RoomPlan starts or stops at once when changed before recording; refused while recording. Camera interface: `floorPlanAvailable()`, `floorPlanEnabled()`, `setFloorPlan()`. The compile-time switch is gone. App tests 36 pass, tsc, Xcode build.
 
+## 1b. Code review findings (2026-12-07, review of the floor-plan commits; fix first next session)
+
+- [ ] R1 HIGH: the upload starts as soon as the recording finishes, but RoomPlan writes `<id>.room.json` about 3 s later (async RoomBuilder; 23:04:08 vs 23:04:11 on the real scan), so `roomExists` is false and the room is never sent. Fix: the recorder reports when the room is saved (or failed) and the upload waits for it, with a timeout.
+- [ ] R2: a second recording in the same preview gets no room while the control still says "+ Floor plan". Restart RoomPlan between recordings (before Record is enabled again) or show that the floor plan needs the camera reopened.
+- [ ] R3: Record can stay disabled after the scan screen remounts: JS starts at "initializing" and native only sends tracking on change. Send the current state when the callback is set.
+- [ ] R4: an interrupted or discarded recording still gets `room.json` and `roomplan.log` written; delete them with the recording.
+- [ ] R5: turning the floor plan off and on quickly starts a second RoomCaptureSession on the same ARSession while the first is still building. Wait for the first to finish.
+- [ ] R6: `pause()` pauses the ARSession before RoomPlan is stopped (main-queue hop). Stop RoomPlan first.
+- [ ] R7: the spike log buffer is only cleared when a recording was attached; earlier previews' lines end up in the next scan's log. Clear it per RoomPlan run.
+- [ ] R8: `floorplan.py` puts labels from the uploaded room into the SVG without XML escaping (broken drawing, or script when the SVG is opened directly); `write()` should catch everything as its docstring says.
+- [ ] R9: room path and the `floorPlanEnabled` key are built twice (recorder vs `CaptureFiles.roomURL` / `CameraPreview`); use one each. A doc comment in `HybridCamera.swift` slid onto `floorPlanEnabled`.
+- [ ] Later (infra idea, not yet the owner's call): an On-Demand fallback in the GPU queue for Spot shortages (a job waited 18 min on `UnfulfillableCapacity` on 2026-12-07).
+
 ## 2. Pipeline
 
-- [x] 2.1 DONE 2026-12-07 for RoomPlan (planes.jsonl later): `floorplan.py` turns `input/room.json` into the final frame, squares it to the walls, and writes `floorplan.json` and `floorplan.svg` (walls with lengths, doors, windows, openings, furniture, floor area, wall height); `run_job.make_floor_plan` uploads them and adds `floor_plan` to summary.json and `hasFloorPlan` to the status, never failing the job. 9 unit tests on a synthetic room (lengths, squaring, area, not mirrored, broken input). On the real bedroom: 20.1 m², walls 2.73 m, squared by 40.7 degrees. API: `roomUrl` in the upload links and `room` / `floorplan` downloads (applied; 25 API tests). App uploads the room before the video when offered. Web: floor plan panel on the scan page. NOT YET: job image rebuild (a job was waiting).
+- [x] 2.1 DONE 2026-12-07 for RoomPlan (planes.jsonl later): `floorplan.py` turns `input/room.json` into the final frame, squares it to the walls, and writes `floorplan.json` and `floorplan.svg` (walls with lengths, doors, windows, openings, furniture, floor area, wall height); `run_job.make_floor_plan` uploads them and adds `floor_plan` to summary.json and `hasFloorPlan` to the status, never failing the job. 9 unit tests on a synthetic room (lengths, squaring, area, not mirrored, broken input). On the real bedroom: 20.1 m², walls 2.73 m, squared by 40.7 degrees. API: `roomUrl` in the upload links and `room` / `floorplan` downloads (applied; 25 API tests). App uploads the room before the video when offered. Web: floor plan panel on the scan page. Job image rebuilt 2026-12-07 23:18 (before the floor-plan scan's job started); `input/room.json` uploaded by hand for `1000000000000-945c2282`, so that job should write the first cloud floor plan.
 - [ ] 2.2 Splat-derived outline for scans without either.
 
 ## 3. Show it
 
-- [ ] 3.1 Web detail page: plan with dimensions, overlaid on the splat's top view. Phone Review.
-- [ ] 3.2 Writing post: "From a walk to a floor plan".
+- [ ] 3.1 PARTLY DONE: the web scan page shows `floorplan.svg` (2026-12-07). Still: overlay on the splat's top view; phone Review.
+- [ ] 3.2 Writing post: "From a walk to a floor plan" (only once the owner approves publishing their home's layout).
