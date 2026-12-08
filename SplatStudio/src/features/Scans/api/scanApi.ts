@@ -32,6 +32,8 @@ export type UploadDetails = {
     name: string;
     createdAt: string;
     durationSeconds: number | null;
+    /** The lens report saved beside a Camera-source recording. The service stores it for the cloud job. */
+    lens?: unknown;
 };
 
 /** The scan service answered, but not with success. */

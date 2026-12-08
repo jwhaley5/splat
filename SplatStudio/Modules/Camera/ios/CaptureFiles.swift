@@ -19,4 +19,9 @@ enum CaptureFiles {
     let recording = try recordingURL(relativePath)
     return recording.deletingPathExtension().appendingPathExtension("poses.jsonl")
   }
+
+  /// What the plain camera reported about its lens, saved beside a Camera-source recording: `Scans/<id>.lens.json`.
+  static func lensURL(forRecording relativePath: String) throws -> URL {
+    try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("lens.json")
+  }
 }

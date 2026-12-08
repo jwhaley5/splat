@@ -82,6 +82,17 @@ It only creates rows where none exist, so running it twice, or after another use
 
 Job settings are environment variables on the job: `TARGET_FRAMES` (default 240), `TOTAL_STEPS` (Brush steps, default 15000), `MIN_REGISTERED_RATIO` (default 0.4). The job fails with a plain-language message when too few frames line up.
 
+`FOCAL_PRIOR` (default `1`) starts COLMAP from the lens's real focal length instead of its guess of 1.2 x the image's long side, which only suits the 1x lens. The focal length comes from `input/lens.json`, which the app sends for Camera-source scans, or from the ARKit intrinsics in `input/poses.jsonl`. COLMAP still refines it. `0` turns it off. `summary.json` records `focal_prior_px`, `focal_final_px` and `fov_final_deg`.
+
+To check whether the prior helps, run both ways on the same frames of real scans. Each experiment is one GPU job and leaves the scan untouched:
+
+```sh
+AWS_PROFILE=development uv run --project splat/pipeline python splat/scripts/focal_experiment.py submit <scan id>... [--steps 5000] [--fov 106]
+AWS_PROFILE=development uv run --project splat/pipeline python splat/scripts/focal_experiment.py report
+```
+
+`--fov` supplies the lens for scans recorded before the app reported it. `--steps 0` compares COLMAP only, which is cheaper. The report compares the share of frames that lined up, the ARKit path error in metres (ARKit scans only) and the held-out PSNR of a short training run.
+
 ## Known limits
 
 - Access is per user (Cognito). There is no shared key.

@@ -4,6 +4,16 @@ import { getScanStore } from "./getScanStore";
 import { setRemote } from "./remoteStatus";
 import { renameCloudScan, requestUploadUrls } from "./scanApi";
 
+/** The lens report saved beside the recording, if any. A missing or unreadable one only loses the focal-length hint. */
+const readLens = (camera: Camera, relativePath: string): unknown => {
+    try {
+        const text = camera.lensInfo(relativePath);
+        return text === undefined ? undefined : JSON.parse(text);
+    } catch {
+        return undefined;
+    }
+};
+
 /** Uploads a finished scan. The cloud pipeline starts by itself when the video lands. */
 export const uploadScan = async (camera: Camera, scan: Scan) => {
     await setRemote(scan.id, {
@@ -21,6 +31,7 @@ export const uploadScan = async (camera: Camera, scan: Scan) => {
             name: sentName,
             createdAt: scan.created_at,
             durationSeconds: scan.duration_seconds,
+            lens: readLens(camera, scan.relative_path),
         });
         // A rename made while the scan was being registered found nothing to rename. Send it now.
         const after = await getScanStore();

@@ -22,6 +22,8 @@ export declare class Camera extends View {
   recordingExists(relativePath: string): boolean
   /** Whether the ARKit pose file saved beside the recording exists. */
   posesExist(relativePath: string): boolean
+  /** The lens report (JSON) saved beside a Camera-source recording: field of view, lens and format size. Undefined for ARKit scans, whose pose file carries the intrinsics. */
+  lensInfo(relativePath: string): string | undefined
   /** PUTs a saved scan's video, or its pose file, to a presigned HTTPS URL. Resolves once the server accepts it. */
   uploadScanFile(relativePath: string, poses: boolean, url: string): Promise<void>
   /** Opens an HTTPS URL in the system browser. */

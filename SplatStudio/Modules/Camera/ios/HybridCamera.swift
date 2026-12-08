@@ -52,6 +52,10 @@ final class HybridCamera: HybridCameraSpec {
   func posesExist(relativePath: String) throws -> Bool {
     FileManager.default.fileExists(atPath: try CaptureFiles.posesURL(forRecording: relativePath).path)
   }
+  func lensInfo(relativePath: String) throws -> String? {
+    guard let data = try? Data(contentsOf: try CaptureFiles.lensURL(forRecording: relativePath)) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
 
   func uploadScanFile(relativePath: String, poses: Bool, url: String) throws -> any Promise<Void> {
     let file = poses ? try CaptureFiles.posesURL(forRecording: relativePath) : try CaptureFiles.recordingURL(relativePath)
@@ -442,12 +446,38 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
       return
     }
     let orientation = interfaceOrientation
+    let lensURL = try CaptureFiles.lensURL(forRecording: "Scans/\(id).mov")
     sessionQueue.async { [weak self] in
       guard let self else { return }
       // Fixed for the whole recording, like the ARKit path's file transform.
       if let connection = self.movieOutput.connection(with: .video) { Self.orient(connection, to: orientation) }
+      if let device = self.session.inputs.compactMap({ $0 as? AVCaptureDeviceInput }).first?.device {
+        Self.writeLens(of: device, to: lensURL)
+      }
       self.movieOutput.startRecording(to: url, recordingDelegate: self)
     }
+  }
+
+  /// Saves the lens's field of view beside the recording so the cloud job can start COLMAP from the real focal
+  /// length instead of a guess that suits only the 1x lens. A scan without the file still processes.
+  private static func writeLens(of device: AVCaptureDevice, to url: URL) {
+    let format = device.activeFormat
+    // The video is what the cloud sees, so report the field of view after any distortion correction.
+    let corrected = device.isGeometricDistortionCorrectionSupported && device.isGeometricDistortionCorrectionEnabled
+    let fov = corrected ? format.geometricDistortionCorrectedVideoFieldOfView : format.videoFieldOfView
+    guard fov > 0 else { return }
+    let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+    let lens: [String: Any] = [
+      "format": "splatstudio-lens-v1",
+      "lens": device.deviceType == .builtInUltraWideCamera ? "ultraWide" : "wide",
+      "horizontalFovDegrees": (Double(fov) * 100).rounded() / 100,
+      "uncorrectedFovDegrees": (Double(format.videoFieldOfView) * 100).rounded() / 100,
+      "distortionCorrected": corrected,
+      "width": Int(size.width),
+      "height": Int(size.height),
+    ]
+    guard let data = try? JSONSerialization.data(withJSONObject: lens) else { return }
+    try? data.write(to: url, options: .atomic)
   }
 
   func stopRecording() throws {

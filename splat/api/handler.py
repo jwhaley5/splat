@@ -107,6 +107,40 @@ def clean_duration(value):
     return Decimal(str(value))
 
 
+LENSES = {"wide", "ultraWide"}
+
+
+def clean_number(value, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return value if low <= value <= high else None
+
+
+def clean_lens(value):
+    """The lens the app recorded with, or None when it sent nothing usable.
+
+    Only the field of view is needed; the rest helps tell scans apart when comparing results.
+    """
+    if not isinstance(value, dict):
+        return None
+    fov = clean_number(value.get("horizontalFovDegrees"), 20, 150)
+    if fov is None:
+        return None
+    lens = {"format": "splatstudio-lens-v1", "horizontalFovDegrees": fov}
+    if value.get("lens") in LENSES:
+        lens["lens"] = value["lens"]
+    if isinstance(value.get("distortionCorrected"), bool):
+        lens["distortionCorrected"] = value["distortionCorrected"]
+    uncorrected = clean_number(value.get("uncorrectedFovDegrees"), 20, 150)
+    if uncorrected is not None:
+        lens["uncorrectedFovDegrees"] = uncorrected
+    for side in ("width", "height"):
+        size = clean_number(value.get(side), 1, 20_000)
+        if isinstance(size, int):
+            lens[side] = size
+    return lens
+
+
 def register(owner, scan_id, body):
     """Records the scan as the user's, or returns False when another user already owns the id.
 
@@ -160,6 +194,15 @@ def upload_urls(owner, scan_id, event):
         return respond(400, {"error": "invalid body"})
     if not register(owner, scan_id, body):
         return respond(409, {"error": "scan id is already in use"})
+    lens = clean_lens(body.get("lens"))
+    if lens is not None:
+        # Written before the links go out, so it is in place before the video lands and starts the job.
+        s3.put_object(
+            Bucket=BUCKET,
+            Key=scan_key(scan_id, "input/lens.json"),
+            Body=json.dumps(lens).encode(),
+            ContentType="application/json",
+        )
     return respond(
         200,
         {

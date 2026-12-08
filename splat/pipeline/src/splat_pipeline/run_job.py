@@ -12,7 +12,7 @@ from pathlib import Path
 import boto3
 from botocore.exceptions import ClientError
 
-from . import colmap, frames
+from . import colmap, frames, lens
 from .scans import ScanRecord
 from .status import Status, json_safe
 
@@ -27,6 +27,14 @@ def object_exists(s3, bucket: str, key: str) -> bool:
         if error.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
             return False
         raise
+
+
+def download_optional(s3, bucket: str, key: str, path: Path) -> Path | None:
+    """Downloads an input the job can do without, or returns None when the scan has none."""
+    if not object_exists(s3, bucket, key):
+        return None
+    s3.download_file(bucket, key, str(path))
+    return path
 
 
 def pack(dataset: Path, archive: Path) -> None:
@@ -118,6 +126,8 @@ def main() -> int:
     steps = int(os.environ.get("TOTAL_STEPS", "15000"))
     min_ratio = float(os.environ.get("MIN_REGISTERED_RATIO", "0.4"))
     reuse = os.environ.get("REUSE_DATASET") == "1"
+    # On unless turned off, so a job can be rerun the old way to compare (see splat_pipeline.experiment).
+    use_focal_prior = os.environ.get("FOCAL_PRIOR", "1") != "0"
     work = args.workdir / match.group(1)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -158,15 +168,14 @@ def main() -> int:
             frame_times = extracted.pop("frame_times")
             summary.update(extracted)
 
-            poses = None
-            poses_key = f"{prefix}/input/poses.jsonl"
-            if object_exists(s3, args.bucket, poses_key):
-                poses = work / "poses.jsonl"
-                s3.download_file(args.bucket, poses_key, str(poses))
+            poses = download_optional(s3, args.bucket, f"{prefix}/input/poses.jsonl", work / "poses.jsonl")
+            lens_file = download_optional(s3, args.bucket, f"{prefix}/input/lens.json", work / "lens.json")
+            prior = lens.choose_prior(work / "images", lens_file, poses) if use_focal_prior else None
+            summary["focal_prior_enabled"] = use_focal_prior
 
             status.update("processing", "colmap", "Working out where the camera moved.")
             summary.update(
-                colmap.reconstruct(work / "images", work, min_ratio, frame_times, poses)
+                colmap.reconstruct(work / "images", work, min_ratio, frame_times, poses, prior)
             )
             dataset.mkdir()
             shutil.move(str(work / "images"), dataset / "images")

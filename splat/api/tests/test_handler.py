@@ -208,3 +208,31 @@ def test_placement_rate_reaches_the_list_and_a_ready_status(api):
     s3.put_object(Bucket="scans-test", Key="scans/100-aaa/input/scan.mov", Body=b"x")
     s3.put_object(Bucket="scans-test", Key="scans/100-aaa/status.json", Body=json.dumps({"state": "ready"}).encode())
     assert call(api, "GET /scans/{id}", ME, "100-aaa")[1]["registeredRatio"] == 0.483
+
+
+def lens_file(scan_id="100-aaa"):
+    try:
+        body = boto3.client("s3").get_object(Bucket="scans-test", Key=f"scans/{scan_id}/input/lens.json")["Body"]
+    except boto3.client("s3").exceptions.NoSuchKey:
+        return None
+    return json.loads(body.read())
+
+
+def test_the_lens_report_is_saved_beside_the_video(api):
+    lens = {"horizontalFovDegrees": 106.2, "uncorrectedFovDegrees": 108.5, "distortionCorrected": True,
+            "lens": "ultraWide", "width": 1920, "height": 1080, "extra": "dropped"}
+    assert upload(api, name="Kitchen", lens=lens)[0] == 200
+    assert lens_file() == {"format": "splatstudio-lens-v1", "horizontalFovDegrees": 106.2, "uncorrectedFovDegrees": 108.5,
+                           "distortionCorrected": True, "lens": "ultraWide", "width": 1920, "height": 1080}
+
+
+def test_an_unusable_lens_report_is_ignored_not_an_error(api):
+    for index, lens in enumerate(("106", {"horizontalFovDegrees": True}, {"horizontalFovDegrees": 400}, {"lens": "ultraWide"})):
+        assert upload(api, f"10{index}-aaa", name="Kitchen", lens=lens)[0] == 200
+        assert lens_file(f"10{index}-aaa") is None
+
+
+def test_no_lens_file_for_another_users_scan(api):
+    upload(api, "100-aaa", ME)
+    assert upload(api, "100-aaa", YOU, name="x", lens={"horizontalFovDegrees": 70})[0] == 409
+    assert lens_file() is None
