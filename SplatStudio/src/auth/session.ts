@@ -5,6 +5,8 @@ import { authConfig } from "@/config.local";
 export type SessionState = {
     status: "signedOut" | "signedIn" | "unsupported";
     email?: string;
+    /** The Google profile photo address, when the account has one. */
+    picture?: string;
     busy: boolean;
     error?: string;
 };
@@ -43,7 +45,7 @@ export const initSession = () => {
         return;
     }
     const email = native.currentUser();
-    set(email ? { status: "signedIn", email } : { status: "signedOut" });
+    set(email ? { status: "signedIn", email, picture: native.currentPicture() } : { status: "signedOut" });
 };
 
 export const messageFor = (reason: unknown): string | undefined => {
@@ -68,14 +70,14 @@ export const signIn = async () => {
     const watcher = setInterval(() => {
         const email = native.currentUser();
         if (email && state.busy) {
-            set({ status: "signedIn", email, busy: false });
+            set({ status: "signedIn", email, picture: native.currentPicture(), busy: false });
         }
     }, 1000);
     try {
         const email = await native.signIn();
         // Skip it if the watcher already finished this attempt, or the user has since signed out.
         if (state.busy) {
-            set({ status: "signedIn", email, busy: false });
+            set({ status: "signedIn", email, picture: native.currentPicture(), busy: false });
         }
     } catch (reason) {
         if (state.busy) {
@@ -94,7 +96,7 @@ export const signOut = async () => {
     set({ busy: true, error: undefined });
     try {
         await native.signOut();
-        set({ status: "signedOut", email: undefined, busy: false });
+        set({ status: "signedOut", email: undefined, picture: undefined, busy: false });
     } catch (reason) {
         // Still signed in: say so rather than showing a sign-in screen the Keychain would undo on the next launch.
         set({ busy: false, error: `Could not sign out: ${String(reason)}` });
@@ -106,7 +108,7 @@ export const markSignedOut = () => {
     if (state.status === "unsupported") {
         return;
     }
-    set({ status: "signedOut", email: undefined });
+    set({ status: "signedOut", email: undefined, picture: undefined });
 };
 
 export const sessionStore = {
