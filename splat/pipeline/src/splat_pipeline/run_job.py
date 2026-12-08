@@ -62,6 +62,25 @@ def upload_preview(s3, bucket: str, prefix: str, output: Path) -> bool:
         return False
 
 
+def make_floor_plan(s3, bucket: str, prefix: str, work: Path) -> dict | None:
+    """The floor plan from RoomPlan's room, when the scan was recorded with it on. A bonus: never fails the job."""
+    try:
+        room = download_optional(s3, bucket, f"{prefix}/input/room.json", work / "room.json")
+        if room is None:
+            return None
+        from .floorplan import write
+
+        plan = write(room, work / "floorplan")
+        if plan is None:
+            return None
+        for name, content_type in (("floorplan.svg", "image/svg+xml"), ("floorplan.json", "application/json")):
+            s3.upload_file(str(work / "floorplan" / name), bucket, f"{prefix}/output/{name}", ExtraArgs={"ContentType": content_type})
+    except Exception as error:  # noqa: BLE001 - the splat is what matters; the plan can be made again
+        print(f"floor plan not uploaded: {type(error).__name__}: {error}")
+        return None
+    return plan
+
+
 def preview_only(s3, bucket: str, prefix: str, caches: tuple[str, str], work: Path, scan_id: str) -> int:
     """Adds preview pictures to a finished scan from its saved splat and camera positions, without retraining."""
     from . import train
@@ -205,6 +224,7 @@ def main() -> int:
         status.update("processing", "upload", "Saving the splat.")
         s3.upload_file(str(work / "out" / "scene.ply"), args.bucket, f"{prefix}/output/scene.ply")
         summary["has_preview"] = upload_preview(s3, args.bucket, prefix, work / "out") if summary.get("has_preview") else False
+        summary["floor_plan"] = make_floor_plan(s3, args.bucket, prefix, work)
         summary["total_seconds"] = round(time.time() - started)
         s3.put_object(
             Bucket=args.bucket,
@@ -223,7 +243,12 @@ def main() -> int:
             totalSeconds=summary.get("total_seconds"),
         )
         status.update(
-            "ready", "done", "Your splat is ready.", dimensions=summary.get("dimensions"), hasPreview=summary["has_preview"]
+            "ready",
+            "done",
+            "Your splat is ready.",
+            dimensions=summary.get("dimensions"),
+            hasPreview=summary["has_preview"],
+            hasFloorPlan=summary["floor_plan"] is not None,
         )
         return 0
     except frames.PipelineError as error:

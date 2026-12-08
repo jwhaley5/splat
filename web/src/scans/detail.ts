@@ -34,6 +34,8 @@ export const FILE_LABELS: Record<FileKind, { title: string; note: string }> = {
     video: { title: "Original recording", note: "The video as the phone uploaded it." },
     poses: { title: "ARKit camera path", note: "One line per frame: ARKit's camera position, direction and lens. ARKit scans only." },
     lens: { title: "Lens report", note: "The camera's field of view as the phone reported it. Camera scans only." },
+    room: { title: "RoomPlan room", note: "Walls, doors, windows and furniture as Apple's RoomPlan measured them with LiDAR, in ARKit's coordinates. Floor plan scans only." },
+    floorplan: { title: "Floor plan", note: "The room from above with wall lengths, doors and furniture, in the splat's coordinates, as an SVG drawing." },
     splat: { title: "Splat", note: "The Gaussian splat as a PLY file, for any splat viewer or editor." },
     preview: { title: "Preview picture", note: "A rendered view of the splat." },
 };

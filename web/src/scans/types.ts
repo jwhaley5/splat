@@ -85,7 +85,7 @@ export type PipelineSummary = Partial<{
     total_seconds: number;
 }>;
 
-export type FileKind = "video" | "poses" | "lens" | "splat" | "preview";
+export type FileKind = "video" | "poses" | "lens" | "room" | "floorplan" | "splat" | "preview";
 
 export type ScanFile = { kind: FileKind; name: string; bytes: number; updatedAt: string; url: string };
 

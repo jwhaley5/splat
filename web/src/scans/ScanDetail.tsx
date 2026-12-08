@@ -54,6 +54,7 @@ const DetailBody = ({ details }: { details: ScanDetails }) => {
     const timeline = buildTimeline(status, now);
     const total = totalSeconds(status, now);
     const preview = status.previewUrl ?? scan.thumbUrl;
+    const floorPlan = files.find((file) => file.kind === "floorplan");
     // Quality is what a scan is opened for, so it leads as tiles; the rest packs into columns below.
     const [quality, ...sections] = buildSections(details);
 
@@ -148,6 +149,15 @@ const DetailBody = ({ details }: { details: ScanDetails }) => {
                 </Panel>
             </div>
 
+            {floorPlan && (
+                <Panel title="Floor plan">
+                    {/* The pipeline's drawing from RoomPlan: walls with lengths, doors, windows and furniture, squared to the walls. */}
+                    <img src={floorPlan.url} alt="Floor plan of the scanned room from above, with wall lengths, doors and furniture" className="rounded-box bg-base-100 mx-auto w-full max-w-3xl" />
+                    <p className="text-base-content/60 text-xs">
+                        Measured by Apple's RoomPlan with LiDAR while scanning, in the same space as the splat.
+                    </p>
+                </Panel>
+            )}
             {summary?.curve && summary.curve.length > 1 && (
                 <Panel title="Training curve">
                     <TrainingChart curve={summary.curve} />

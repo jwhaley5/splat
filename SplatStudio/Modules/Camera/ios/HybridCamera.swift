@@ -60,8 +60,19 @@ final class HybridCamera: HybridCameraSpec {
     return String(data: data, encoding: .utf8)
   }
 
+  func roomExists(relativePath: String) throws -> Bool {
+    FileManager.default.fileExists(atPath: try CaptureFiles.roomURL(forRecording: relativePath).path)
+  }
+
+  func uploadRoom(relativePath: String, url: String) throws -> any Promise<Void> {
+    try upload(try CaptureFiles.roomURL(forRecording: relativePath), to: url)
+  }
+
   func uploadScanFile(relativePath: String, poses: Bool, url: String) throws -> any Promise<Void> {
-    let file = poses ? try CaptureFiles.posesURL(forRecording: relativePath) : try CaptureFiles.recordingURL(relativePath)
+    try upload(poses ? try CaptureFiles.posesURL(forRecording: relativePath) : try CaptureFiles.recordingURL(relativePath), to: url)
+  }
+
+  private func upload(_ file: URL, to url: String) throws -> any Promise<Void> {
     guard FileManager.default.fileExists(atPath: file.path) else { throw RuntimeError("The file to upload no longer exists") }
     guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid upload address") }
     return .async {

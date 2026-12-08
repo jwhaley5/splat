@@ -20,6 +20,11 @@ enum CaptureFiles {
     return recording.deletingPathExtension().appendingPathExtension("poses.jsonl")
   }
 
+  /// RoomPlan's room saved beside an ARKit scan recorded with the floor plan on: `Scans/<id>.room.json`.
+  static func roomURL(forRecording relativePath: String) throws -> URL {
+    try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("room.json")
+  }
+
   /// What the plain camera reported about its lens, saved beside a Camera-source recording: `Scans/<id>.lens.json`.
   static func lensURL(forRecording relativePath: String) throws -> URL {
     try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("lens.json")

@@ -270,3 +270,17 @@ def test_details_of_a_running_scan_have_no_summary(api):
 def test_details_of_another_users_scan_are_not_found(api):
     upload(api)
     assert call(api, "GET /scans/{id}/details", YOU, "100-aaa")[0] == 404
+
+
+def test_upload_offers_a_link_for_the_room(api):
+    status, body = upload(api)
+    assert status == 200 and "/scans/100-aaa/input/room.json" in body["roomUrl"]
+
+
+def test_details_list_the_room_and_floor_plan_when_present(api):
+    upload(api)
+    s3 = boto3.client("s3")
+    for path in ("input/scan.mov", "input/room.json", "output/floorplan.svg"):
+        s3.put_object(Bucket="scans-test", Key=f"scans/100-aaa/{path}", Body=b"x")
+    kinds = [f["kind"] for f in call(api, "GET /scans/{id}/details", ME, "100-aaa")[1]["files"]]
+    assert kinds == ["video", "room", "floorplan"]

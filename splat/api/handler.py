@@ -209,6 +209,9 @@ def upload_urls(owner, scan_id, event):
         {
             "videoUrl": presign("put_object", scan_key(scan_id, "input/scan.mov")),
             "posesUrl": presign("put_object", scan_key(scan_id, "input/poses.jsonl")),
+            # RoomPlan's room (walls, doors, furniture) for ARKit scans with the floor plan on. Uploaded before the video,
+            # which starts the job, like the poses.
+            "roomUrl": presign("put_object", scan_key(scan_id, "input/room.json")),
             "expiresIn": URL_SECONDS,
         },
     )
@@ -288,6 +291,8 @@ DOWNLOADS = [
     ("video", "input/scan.mov"),
     ("poses", "input/poses.jsonl"),
     ("lens", "input/lens.json"),
+    ("room", "input/room.json"),
+    ("floorplan", "output/floorplan.svg"),
     ("splat", "output/scene.ply"),
     ("preview", "output/preview.jpg"),
 ]

@@ -12,7 +12,7 @@ PLANNED (2026-12-07). Answer the open questions in design.md first.
 
 ## 2. Pipeline
 
-- [ ] 2.1 Read `room.json` / `planes.jsonl` into the final frame; `floorplan.py` writes `floorplan.json` and `.svg`. Unit tests on recorded data.
+- [x] 2.1 DONE 2026-12-07 for RoomPlan (planes.jsonl later): `floorplan.py` turns `input/room.json` into the final frame, squares it to the walls, and writes `floorplan.json` and `floorplan.svg` (walls with lengths, doors, windows, openings, furniture, floor area, wall height); `run_job.make_floor_plan` uploads them and adds `floor_plan` to summary.json and `hasFloorPlan` to the status, never failing the job. 9 unit tests on a synthetic room (lengths, squaring, area, not mirrored, broken input). On the real bedroom: 20.1 m², walls 2.73 m, squared by 40.7 degrees. API: `roomUrl` in the upload links and `room` / `floorplan` downloads (applied; 25 API tests). App uploads the room before the video when offered. Web: floor plan panel on the scan page. NOT YET: job image rebuild (a job was waiting).
 - [ ] 2.2 Splat-derived outline for scans without either.
 
 ## 3. Show it

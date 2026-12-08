@@ -26,7 +26,8 @@ export type RemoteStatus = {
     previewUrl?: string;
 };
 
-type UploadUrls = { videoUrl: string; posesUrl: string };
+// roomUrl is absent from an API deployed before floor plans; the app then simply does not send the room.
+type UploadUrls = { videoUrl: string; posesUrl: string; roomUrl?: string };
 
 export type UploadDetails = {
     name: string;

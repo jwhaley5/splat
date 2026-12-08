@@ -30,6 +30,10 @@ export declare class Camera extends View {
   posesExist(relativePath: string): boolean
   /** The lens report (JSON) saved beside a Camera-source recording: field of view, lens and format size. Undefined for ARKit scans, whose pose file carries the intrinsics. */
   lensInfo(relativePath: string): string | undefined
+  /** Whether RoomPlan's room (`<id>.room.json`) was saved beside the recording, i.e. it was made with the floor plan on. */
+  roomExists(relativePath: string): boolean
+  /** PUTs the room saved beside a recording to a presigned HTTPS URL. Resolves once the server accepts it. */
+  uploadRoom(relativePath: string, url: string): Promise<void>
   /** PUTs a saved scan's video, or its pose file, to a presigned HTTPS URL. Resolves once the server accepts it. */
   uploadScanFile(relativePath: string, poses: boolean, url: string): Promise<void>
   /** Opens an HTTPS URL in the system browser. */
