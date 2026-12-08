@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Text, useSafeAreaInsets, View } from "nitro-ui-renderer";
+import { Image, Text, useSafeAreaInsets, View } from "nitro-ui-renderer";
 import { SplatView, SplatViewHost } from "app-splatview";
 import { Wordmark } from "@/components/Brand";
 import { Button } from "@/components/Button";
@@ -8,6 +8,7 @@ import { useScreenSize } from "@/components/useIsLandscape";
 import { signOut } from "@/auth/session";
 import { useSession } from "@/auth/useSession";
 import { useCameraAvailable } from "@/cameras";
+import { useRemoteImage } from "@/features/Scans/ScansList/ScanThumbnail";
 import { useRootNavigation } from "@/navigation/types";
 import { theme } from "@/theme";
 
@@ -16,7 +17,7 @@ const { colors } = theme;
 export const MenuScreen = () => {
     const navigation = useRootNavigation();
     const cameraAvailable = useCameraAvailable();
-    const { email, busy, error } = useSession();
+    const { email, picture, busy, error } = useSession();
     const screen = useScreenSize();
     const insets = useSafeAreaInsets();
     // The splat runs edge to edge and up under the status bar. Sideways it nearly fills the screen with the
@@ -31,7 +32,7 @@ export const MenuScreen = () => {
         const view = new SplatView();
         view.autoRotate = true;
         // A little lighter than the page for now, so the splat's edges are visible while tuning the layout.
-        view.sceneBackground = "#1A1A1F";
+        view.sceneBackground = colors.surface;
         return view;
     });
     useEffect(() => {
@@ -122,6 +123,7 @@ export const MenuScreen = () => {
                                 justifyContent: "space-between",
                             }}
                         >
+                            <ProfilePhoto url={picture} />
                             <Text
                                 color={colors.textSubtle}
                                 fontSize={13}
@@ -140,6 +142,29 @@ export const MenuScreen = () => {
                     )}
                 </View>
             </ScrollPage>
+        </View>
+    );
+};
+
+const PHOTO_SIZE = 32;
+
+/** The Google account's photo beside "Signed in as", downloaded once; nothing shows until it arrives or without one. */
+const ProfilePhoto = ({ url }: { url: string | undefined }) => {
+    const photo = useRemoteImage(`profile:${url ?? ""}`, url);
+    if (!photo) {
+        return null;
+    }
+    return (
+        <View
+            style={{ cornerRadius: PHOTO_SIZE / 2, background: colors.surfaceRaised }}
+            layout={{ width: PHOTO_SIZE, height: PHOTO_SIZE, overflow: "hidden", marginRight: 10 }}
+        >
+            <Image
+                image={photo}
+                resizeMode="cover"
+                isUserInteractionEnabled={false}
+                layout={{ width: PHOTO_SIZE, height: PHOTO_SIZE }}
+            />
         </View>
     );
 };

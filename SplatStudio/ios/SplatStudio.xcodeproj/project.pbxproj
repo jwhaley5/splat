@@ -177,6 +177,7 @@
 				DEVELOPMENT_TEAM = 42J5FWDX93;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SplatStudio/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Splat Studio";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -210,6 +211,7 @@
 				DEVELOPMENT_TEAM = 42J5FWDX93;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SplatStudio/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Splat Studio";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";

@@ -14,6 +14,11 @@ final class HybridAuth: HybridAuthSpec {
     return Keychain.read(TokenSession.emailAccount)
   }
 
+  func currentPicture() throws -> String? {
+    guard Keychain.read(TokenSession.refreshAccount) != nil else { return nil }
+    return Keychain.read(TokenSession.pictureAccount)
+  }
+
   func signIn() throws -> Promise<String> {
     let config = try requireConfig()
     authLog("signIn called")

@@ -42,6 +42,9 @@ final class HybridCamera: HybridCameraSpec {
   func setScanMode(enabled: Bool) throws { view.setScanMode(enabled) }
   func setWideLens(enabled: Bool) throws { try view.setWideLens(enabled) }
   func wideLensAvailable() throws -> Bool { CameraPreview.ultraWideCamera != nil }
+  func floorPlanAvailable() throws -> Bool { RoomPlanSpike.available }
+  func floorPlanEnabled() throws -> Bool { view.floorPlanEnabled }
+  func setFloorPlan(enabled: Bool) throws { try view.setFloorPlan(enabled) }
   func capture() throws { view.capture() }
   func startRecording(id: String) throws { try view.startRecording(id: id) }
   func stopRecording() throws { try view.stopRecording() }
@@ -57,8 +60,19 @@ final class HybridCamera: HybridCameraSpec {
     return String(data: data, encoding: .utf8)
   }
 
+  func roomExists(relativePath: String) throws -> Bool {
+    FileManager.default.fileExists(atPath: try CaptureFiles.roomURL(forRecording: relativePath).path)
+  }
+
+  func uploadRoom(relativePath: String, url: String) throws -> any Promise<Void> {
+    try upload(try CaptureFiles.roomURL(forRecording: relativePath), to: url)
+  }
+
   func uploadScanFile(relativePath: String, poses: Bool, url: String) throws -> any Promise<Void> {
-    let file = poses ? try CaptureFiles.posesURL(forRecording: relativePath) : try CaptureFiles.recordingURL(relativePath)
+    try upload(poses ? try CaptureFiles.posesURL(forRecording: relativePath) : try CaptureFiles.recordingURL(relativePath), to: url)
+  }
+
+  private func upload(_ file: URL, to url: String) throws -> any Promise<Void> {
     guard FileManager.default.fileExists(atPath: file.path) else { throw RuntimeError("The file to upload no longer exists") }
     guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid upload address") }
     return .async {
@@ -237,6 +251,17 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
   }
 
   /// Chooses the lens the plain camera uses. ARKit can't be pointed at the ultra-wide camera, so scan mode ignores it.
+  /// The floor plan (RoomPlan) choice, remembered between launches. Off by default: it costs battery and heat.
+  var floorPlanEnabled: Bool { UserDefaults.standard.bool(forKey: Self.floorPlanKey) && RoomPlanSpike.available }
+  private static let floorPlanKey = "floorPlanEnabled"
+
+  func setFloorPlan(_ enabled: Bool) throws {
+    guard recordingId == nil else { throw RuntimeError("Wait for the recording to finish before changing the floor plan") }
+    if enabled, !RoomPlanSpike.available { throw RuntimeError("Floor plans need iOS 17 and a LiDAR scanner") }
+    UserDefaults.standard.set(enabled, forKey: Self.floorPlanKey)
+    recorder.setFloorPlan(enabled)
+  }
+
   func setWideLens(_ enabled: Bool) throws {
     guard enabled != useUltraWide else { return }
     if enabled, Self.ultraWideCamera == nil { throw RuntimeError("This device has no ultra-wide camera") }

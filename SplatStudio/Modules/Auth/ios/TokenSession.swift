@@ -6,6 +6,7 @@ internal import Foundation
 actor TokenSession {
   static let refreshAccount = "refreshToken"
   static let emailAccount = "email"
+  static let pictureAccount = "picture"
 
   private var cachedToken: String?
   private var cachedExpiry = Date.distantPast
@@ -108,9 +109,20 @@ actor TokenSession {
     } else if let id = json["id_token"] as? String, let claim = AuthFlow.claims(ofJWT: id)?["email"] as? String, !claim.isEmpty {
       Keychain.write(claim, account: Self.emailAccount)
     }
+    if let id = json["id_token"] as? String { keepPicture(AuthFlow.claims(ofJWT: id)?["picture"]) }
     cachedToken = access
     cachedExpiry = Date().addingTimeInterval((json["expires_in"] as? Double) ?? 3600)
     return access
+  }
+
+  /// The Google photo address, shown on the menu. Not needed for the session, so a failed write is ignored.
+  /// Only https is kept, since the app downloads it; a token without one removes a photo kept from before.
+  private func keepPicture(_ claim: Any?) {
+    if let url = claim as? String, url.hasPrefix("https://") {
+      Keychain.write(url, account: Self.pictureAccount)
+    } else {
+      Keychain.delete(Self.pictureAccount)
+    }
   }
 
   private func clear() {
@@ -119,6 +131,7 @@ actor TokenSession {
     refreshing = nil
     Keychain.delete(Self.refreshAccount)
     Keychain.delete(Self.emailAccount)
+    Keychain.delete(Self.pictureAccount)
     cachedToken = nil
     cachedExpiry = .distantPast
   }

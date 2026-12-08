@@ -48,6 +48,10 @@ export const uploadScan = async (camera: Camera, scan: Scan) => {
                 urls.posesUrl,
             );
         }
+        // Before the video, which starts the job, so the job finds the room as it does the poses.
+        if (urls.roomUrl && camera.roomExists(scan.relative_path)) {
+            await camera.uploadRoom(scan.relative_path, urls.roomUrl);
+        }
         await camera.uploadScanFile(scan.relative_path, false, urls.videoUrl);
         await setRemote(scan.id, {
             state: "queued",

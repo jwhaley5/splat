@@ -84,6 +84,15 @@ resource "aws_lambda_function" "api" {
 resource "aws_apigatewayv2_api" "api" {
   name          = "${var.prefix}-api"
   protocol_type = "HTTP"
+
+  # Lets the web client call the API from its own origin. API Gateway answers the preflight itself,
+  # so OPTIONS never reaches the JWT authorizer.
+  cors_configuration {
+    allow_origins = var.web_origins
+    allow_methods = ["GET", "POST", "PATCH"]
+    allow_headers = ["authorization", "content-type"]
+    max_age       = 3600
+  }
 }
 
 resource "aws_apigatewayv2_integration" "api" {
@@ -94,7 +103,7 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 resource "aws_apigatewayv2_route" "api" {
-  for_each           = toset(["POST /scans/{id}/upload", "GET /scans/{id}", "GET /scans", "PATCH /scans/{id}"])
+  for_each           = toset(["POST /scans/{id}/upload", "GET /scans/{id}", "GET /scans/{id}/details", "GET /scans", "PATCH /scans/{id}"])
   api_id             = aws_apigatewayv2_api.api.id
   route_key          = each.value
   target             = "integrations/${aws_apigatewayv2_integration.api.id}"

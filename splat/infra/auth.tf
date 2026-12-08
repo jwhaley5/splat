@@ -88,7 +88,9 @@ resource "aws_cognito_identity_provider" "google" {
     email          = "email"
     email_verified = "email_verified"
     name           = "name"
-    username       = "sub"
+    # Google's profile photo address; the web client shows it in its header. Refreshed at each sign-in.
+    picture  = "picture"
+    username = "sub"
   }
 
   # Cognito fills in Google's endpoints itself; without this every plan tries to remove them.

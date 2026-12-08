@@ -52,6 +52,12 @@ variable "app_callback_urls" {
   default     = ["splatstudio://auth/callback"]
 }
 
+variable "web_origins" {
+  description = "Origins the web client is served from, allowed to call the API from a browser."
+  type        = list(string)
+  default     = ["http://localhost:5173"]
+}
+
 variable "app_logout_urls" {
   description = "Where sign-out returns to in the app."
   type        = list(string)

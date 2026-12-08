@@ -16,6 +16,12 @@ export declare class Camera extends View {
   setWideLens(enabled: boolean): void
   /** Whether this device has a back ultra-wide camera. */
   wideLensAvailable(): boolean
+  /** Whether ARKit scans can also map the room with Apple's RoomPlan: needs iOS 17 and a LiDAR scanner. */
+  floorPlanAvailable(): boolean
+  /** Whether the floor plan is on, as last chosen (remembered between launches). Off by default. */
+  floorPlanEnabled(): boolean
+  /** Turns the floor plan on or off for ARKit scans. While on, RoomPlan runs from the moment the preview opens and saves `<id>.room.json` beside the recording when it ends. Throws while recording. */
+  setFloorPlan(enabled: boolean): void
   capture(): void
   startRecording(id: string): void
   stopRecording(): void
@@ -24,6 +30,10 @@ export declare class Camera extends View {
   posesExist(relativePath: string): boolean
   /** The lens report (JSON) saved beside a Camera-source recording: field of view, lens and format size. Undefined for ARKit scans, whose pose file carries the intrinsics. */
   lensInfo(relativePath: string): string | undefined
+  /** Whether RoomPlan's room (`<id>.room.json`) was saved beside the recording, i.e. it was made with the floor plan on. */
+  roomExists(relativePath: string): boolean
+  /** PUTs the room saved beside a recording to a presigned HTTPS URL. Resolves once the server accepts it. */
+  uploadRoom(relativePath: string, url: string): Promise<void>
   /** PUTs a saved scan's video, or its pose file, to a presigned HTTPS URL. Resolves once the server accepts it. */
   uploadScanFile(relativePath: string, poses: boolean, url: string): Promise<void>
   /** Opens an HTTPS URL in the system browser. */

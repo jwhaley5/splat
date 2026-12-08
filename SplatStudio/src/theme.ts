@@ -1,67 +1,59 @@
-// Black everywhere, like a chat app's dark mode: neutral greys carry the layout, and colour is kept for what
-// should pop (the glowing blue primary action, the mint accent, status and errors).
-export const palette = {
-    black: "#000000",
-    gray950: "#0E0E10",
-    gray900: "#161618",
-    gray800: "#212124",
-    gray700: "#2E2E32",
-    blue600: "#2F4BE0",
-    blue500: "#3A5BFF",
-    blue400: "#6A84FF",
-    mint500: "#2FCBB2",
-    mint400: "#5FE8D0",
-    mint100: "#D9FFF6",
-    white: "#F5F5F7",
-    gray300: "#B4B4BC",
-    gray400: "#8B8B93",
-    coral400: "#FF6B8A",
-    coral200: "#FFB3C2",
-} as const;
+import { tokens } from "./theme.tokens";
+
+// The shared Splat Studio scheme (Ember: warm charcoal, amber for the one main action, teal accent), generated
+// from design/tokens.json so the phone and the web client match. Screens use these semantic names; change a
+// value in the tokens, not here.
+const t = tokens.colors;
+const d = tokens.derived;
 
 const colors = {
-    background: palette.black,
-    surface: palette.gray900,
-    surfaceRaised: palette.gray800,
-    border: "#FFFFFF14",
-    borderStrong: "#FFFFFF26",
+    background: t["base-100"],
+    surface: t["base-200"],
+    surfaceRaised: t["base-300"],
+    border: d.border,
+    borderStrong: d.borderStrong,
 
-    primary: palette.blue500,
-    primaryPressed: palette.blue600,
-    onPrimary: "#FFFFFF",
-    accent: palette.mint400,
-    onAccent: palette.black,
-    glow: palette.mint100,
+    primary: t.primary,
+    primaryPressed: d.primaryPressed,
+    onPrimary: t["primary-content"],
+    accent: t.accent,
+    onAccent: t["accent-content"],
+    glow: d.primaryLight,
 
-    text: palette.white,
-    textMuted: palette.gray300,
-    textSubtle: palette.gray400,
+    text: t["base-content"],
+    textMuted: d.textMuted,
+    textSubtle: d.textSubtle,
 
-    danger: palette.coral400,
-    dangerText: palette.coral200,
-    onDanger: palette.black,
-    overlay: "#0E0E10CC",
-    overlayBorder: "#FFFFFF24",
-    viewfinder: "#F5F5F7E6",
+    success: t.success,
+    info: t.info,
+    warning: t.warning,
+    danger: t.error,
+    dangerText: d.errorLight,
+    onDanger: t["error-content"],
+    overlay: d.overlay,
+    overlayBorder: d.overlayBorder,
+    viewfinder: d.viewfinder,
 } as const;
 
 export const theme = {
     colors,
+    /** Translucent fills behind status chips, matching the web client's badges. */
+    fills: { success: d.successFill, info: d.infoFill, danger: d.errorFill, neutral: d.neutralFill },
     gradients: {
         brand: {
             type: "linear-gradient" as const,
-            colors: [palette.blue500, palette.mint400],
+            colors: [t.primary, t.accent],
             start: { x: 0, y: 0 },
             end: { x: 1, y: 1 },
         },
         primary: {
             type: "linear-gradient" as const,
-            colors: [palette.blue400, palette.blue500],
+            colors: [d.primaryLight, t.primary],
         },
     },
-    radii: { sm: 10, md: 16, lg: 24, pill: 999 },
+    radii: { sm: tokens.radii.field - 2, md: tokens.radii.box, lg: tokens.radii.boxLarge, pill: tokens.radii.selector },
     shadows: {
-        glow: [{ offsetX: 0, offsetY: 6, blurRadius: 20, color: "#3A5BFF66" }],
+        glow: [{ offsetX: 0, offsetY: 6, blurRadius: 20, color: d.primaryGlow }],
         card: [{ offsetX: 0, offsetY: 4, blurRadius: 14, color: "#00000040" }],
     },
 };
