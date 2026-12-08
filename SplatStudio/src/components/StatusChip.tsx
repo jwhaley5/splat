@@ -6,15 +6,12 @@ const { colors } = theme;
 
 export type ChipTone = "ready" | "busy" | "muted" | "danger";
 
+// The same colours as the web client's badges: ready is success, busy is info, failed is error.
 const tones: Record<ChipTone, { dot: string; text: string; fill: string }> = {
-    ready: { dot: colors.accent, text: colors.accent, fill: "#5FE8D01F" },
-    busy: { dot: "#6A84FF", text: "#B8C5FF", fill: "#6A84FF26" },
-    muted: {
-        dot: colors.textSubtle,
-        text: colors.textMuted,
-        fill: "#FFFFFF14",
-    },
-    danger: { dot: colors.danger, text: colors.dangerText, fill: "#FF6B8A1F" },
+    ready: { dot: colors.success, text: colors.success, fill: theme.fills.success },
+    busy: { dot: colors.info, text: colors.info, fill: theme.fills.info },
+    muted: { dot: colors.textSubtle, text: colors.textMuted, fill: theme.fills.neutral },
+    danger: { dot: colors.danger, text: colors.dangerText, fill: theme.fills.danger },
 };
 
 export const StatusChip = ({

@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
         },
     },
     close: {
-        style: { background: "#FFFFFF14", cornerRadius: 16 },
+        style: { background: colors.border, cornerRadius: 16 },
         layout: {
             width: 32,
             height: 32,
