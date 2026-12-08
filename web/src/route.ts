@@ -1,13 +1,21 @@
 import { useSyncExternalStore } from "react";
 
-export type Route = { page: "library" } | { page: "scan"; id: string } | { page: "design" };
+export type Route = { page: "library" } | { page: "scan"; id: string } | { page: "design" } | { page: "writing" } | { page: "post"; slug: string };
 
 // Scan ids are what the API accepts (handler.py SCAN_ID).
 const SCAN_PATH = /^\/scans\/([A-Za-z0-9-]{1,64})\/?$/;
+const POST_PATH = /^\/writing\/([a-z0-9-]{1,80})\/?$/;
 
 export const parseRoute = (pathname: string): Route => {
     if (pathname === "/design") {
         return { page: "design" };
+    }
+    if (/^\/writing\/?$/.test(pathname)) {
+        return { page: "writing" };
+    }
+    const post = POST_PATH.exec(pathname);
+    if (post) {
+        return { page: "post", slug: post[1] };
     }
     const match = SCAN_PATH.exec(pathname);
     return match ? { page: "scan", id: match[1] } : { page: "library" };

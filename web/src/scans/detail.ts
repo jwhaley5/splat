@@ -1,8 +1,9 @@
+import { postPath } from "../writing/posts";
 import { formatDimensions, formatDuration, PARTIAL_SCAN_RATIO } from "./format";
 import type { FileKind, PipelineSummary, ScanDetails } from "./types";
 
 /** One figure on the detail page. `value` is null when the pipeline did not record it for this scan. */
-export type Fact = { label: string; value: string | null; note?: string; tone?: "warning" };
+export type Fact = { label: string; value: string | null; note?: string; tone?: "warning"; learnMore?: { label: string; href: string } };
 
 export type Section = { title: string; facts: Fact[] };
 
@@ -70,6 +71,7 @@ const alignmentFact = (summary: PipelineSummary): Fact => {
         label: "ARKit alignment",
         value: `${(summary.align_rmse_m * 100).toFixed(1)} cm${frames}`,
         note: "Typical distance between COLMAP's camera path, once scaled, and ARKit's. The splat takes its real-world scale and its up direction from this fit.",
+        learnMore: { label: "How this works", href: postPath("umeyama") },
     };
 };
 

@@ -1,4 +1,5 @@
 import type { Fact } from "../scans/detail";
+import { navigate } from "../route";
 import { type BadgeTone, scanBadge } from "../scans/format";
 
 // The building blocks of the web client's pages, shared by the scan pages and the /design page.
@@ -33,6 +34,21 @@ export const Info = ({ text, align = "end" }: { text: string; align?: "end" | "s
     </span>
 );
 
+/** A link from a figure to the page that explains it, staying inside the app. */
+const LearnMore = ({ fact }: { fact: Fact }) =>
+    fact.learnMore && fact.value !== null ? (
+        <a
+            href={fact.learnMore.href}
+            className="link link-secondary ml-2 text-xs"
+            onClick={(event) => {
+                event.preventDefault();
+                navigate(fact.learnMore!.href);
+            }}
+        >
+            {fact.learnMore.label}
+        </a>
+    ) : null;
+
 export const factValue = (fact: Fact) =>
     fact.value === null ? (
         <span className="text-base-content/40">Not recorded</span>
@@ -49,6 +65,11 @@ export const StatTile = ({ fact }: { fact: Fact }) => (
         <div className="mt-1 text-lg leading-tight">{factValue(fact)}</div>
         {/* A warning is the point of the figure, so it stays in view. */}
         {fact.tone === "warning" && fact.note && <p className="text-warning mt-1 text-xs">{fact.note}</p>}
+        {fact.learnMore && fact.value !== null && (
+            <div className="-ml-2 mt-1">
+                <LearnMore fact={fact} />
+            </div>
+        )}
     </div>
 );
 
@@ -58,6 +79,7 @@ export const FactRow = ({ fact }: { fact: Fact }) => (
         <dd className="relative min-w-0">
             {factValue(fact)}
             {fact.note && fact.value !== null && <Info text={fact.note} />}
+            <LearnMore fact={fact} />
         </dd>
     </>
 );

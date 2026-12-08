@@ -2,7 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Api } from "./api";
 import { type AuthSession, SignInError } from "./auth/session";
 import { DesignSystem } from "./design/DesignSystem";
-import { parseRoute, usePathname } from "./route";
+import { PostLayout } from "./writing/PostLayout";
+import { postBySlug } from "./writing/posts";
+import { WritingIndex } from "./writing/WritingIndex";
+import { navigate, parseRoute, usePathname } from "./route";
 import { ScanDetail } from "./scans/ScanDetail";
 import { ScanLibrary } from "./scans/ScanLibrary";
 
@@ -37,8 +40,27 @@ export const App = ({ session, api }: { session: AuthSession; api: Api }) => {
     return (
         <div className="bg-base-100 min-h-screen">
             <header className="navbar bg-base-200 border-base-300 border-b px-4">
-                <div className="min-w-0 flex-1">
-                    <span className="text-lg font-semibold">Splat Studio</span>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <a
+                        href="/"
+                        className="text-lg font-semibold"
+                        onClick={(event) => {
+                            event.preventDefault();
+                            navigate("/");
+                        }}
+                    >
+                        Splat Studio
+                    </a>
+                    <a
+                        href="/writing"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(event) => {
+                            event.preventDefault();
+                            navigate("/writing");
+                        }}
+                    >
+                        Writing
+                    </a>
                 </div>
                 {state.status === "signedIn" && (
                     <div className="flex min-w-0 items-center gap-3">
@@ -57,6 +79,10 @@ export const App = ({ session, api }: { session: AuthSession; api: Api }) => {
                 {route.page === "design" ? (
                     // Open without signing in: it shows no account data.
                     <DesignSystem />
+                ) : route.page === "writing" ? (
+                    <WritingIndex />
+                ) : route.page === "post" ? (
+                    <PostPage slug={route.slug} />
                 ) : completing ? (
                     <div className="flex justify-center py-24">
                         <span className="loading loading-spinner loading-lg" aria-label="Signing in" />
@@ -71,6 +97,18 @@ export const App = ({ session, api }: { session: AuthSession; api: Api }) => {
                     <SignIn onSignIn={() => void session.signIn()} error={signInError} />
                 )}
             </main>
+        </div>
+    );
+};
+
+/** A post by its address, or a short note when there is no such post. Posts are public, like /design. */
+const PostPage = ({ slug }: { slug: string }) => {
+    const post = postBySlug(slug);
+    return post ? (
+        <PostLayout post={post} />
+    ) : (
+        <div role="alert" className="alert alert-soft mx-auto max-w-3xl">
+            <span>There is no post at this address.</span>
         </div>
     );
 };

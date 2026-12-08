@@ -11,6 +11,14 @@ describe("route", () => {
         expect(parseRoute("/scans/a/b")).toEqual({ page: "library" });
     });
 
+    it("opens the writing index and posts", () => {
+        expect(parseRoute("/writing")).toEqual({ page: "writing" });
+        expect(parseRoute("/writing/")).toEqual({ page: "writing" });
+        expect(parseRoute("/writing/umeyama")).toEqual({ page: "post", slug: "umeyama" });
+        expect(parseRoute("/writing/Bad_Slug")).toEqual({ page: "library" });
+        expect(parseRoute("/design")).toEqual({ page: "design" });
+    });
+
     it("builds the address it parses", () => {
         expect(parseRoute(scanPath("100-aaa"))).toEqual({ page: "scan", id: "100-aaa" });
     });

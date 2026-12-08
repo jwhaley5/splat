@@ -70,11 +70,14 @@ Do these in order. Skipping 5 and 6 is how the overflow and chart bugs of 2026-1
 - **Colour:** semantic tokens only (`bg-base-200`, `text-base-content/60`, `text-warning`, `badge-success`). Status colours are for status, with a text label, never colour alone. No raw hex or Tailwind palette colours (`red-500`) in components.
 - **Theme source:** the scheme (Ember) is defined once in `design/tokens.json`. `node design/generate.mjs` writes `web/src/theme.css` (the daisyUI theme), `web/src/design/tokens.generated.ts` and the phone's `SplatStudio/src/theme.tokens.ts`; `npm test` fails when they are stale, and `src/design/tokens.test.ts` fails when text drops below 4.5:1. Change colours there, never in the generated files.
 - **Shared parts:** `src/ui/parts.tsx` (`Panel`, `StatTile`, `FactRow`, `Info`, `StateBadge`). Scan states always render through `StateBadge`, which matches the phone's `StatusChip`. New reusable pieces go there and onto the `/design` page, so the page stays the living catalogue of both apps' components.
+- **Equations:** MathML (`<math>`, rendered natively by browsers), typed in `src/writing/mathml.d.ts`; no KaTeX, MathJax, CDN scripts or web fonts. Matrices and cases need the `math mtd` spacing in `styles.css`. Posts live in `src/writing/` (registry in `posts.ts`, layout in `PostLayout.tsx`, maths in a tested `.ts`, plots with `writing/Plot.tsx`); they read as first-person engineering write-ups, not lessons.
 - **Comments:** one line for why, matching the file's density.
 
 ## Visual pass
 
-Check each of these, yourself in a browser if you can, otherwise via the owner's screenshots:
+Check each of these, yourself in a browser if you can, otherwise via the owner's screenshots.
+
+Screenshot yourself with headless Chrome against the production build (`npm run build && npx vite preview --port 4173`), not the dev server: Vite's live-reload connection stalls headless Chrome's virtual time (2 s versus a 2-minute hang). Chrome will not make a window narrower than about 500 px, so check 375 px by loading the page in a 375 px wide iframe from a page served over http (an `http` iframe inside a `file://` page stays blank). Signed-out pages (`/design`, `/writing`, `/writing/*`) can be checked this way; signed-in pages need the owner.
 
 - [ ] Widths 375, 768, 1280 and 1920 px: no horizontal scrollbar (`document.documentElement.scrollWidth === innerWidth`), nothing clipped, no lone column with empty space beside it.
 - [ ] Hover every info icon and chart in the right-most column: popups stay inside the page; nothing around them moves.

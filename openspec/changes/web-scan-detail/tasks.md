@@ -21,3 +21,4 @@ IN PROGRESS (2026-12-07). Applied to development; the owner checked the page in 
 ## 4. Follow-up
 
 - [ ] 4.1 Visual polish (owner, 2026-12-07: "could still use some visual improvement"). Specifics not yet given.
+- [x] 4.2 DONE 2026-12-07: `/writing/umeyama` ("Putting a scan into real metres"), an interactive write-up of the ARKit alignment fit (rebuilt from the owner's whiteboard page with daisyUI and MathML, no CDN or fonts); the owner chose a blog/writing framing over teaching, with the pipeline's real `umeyama()` and the bedroom scan's numbers; the ARKit alignment figure links to it ("How this works") and the header has "Writing". Maths: 5 vitest tests. Screenshots of the production build at 1440 px and in a 375 px frame.

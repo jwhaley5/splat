@@ -4,3 +4,15 @@
 }
 /* The shared Splat Studio theme (Ember), generated from design/tokens.json. */
 @import "./theme.css";
+
+/* MathML tables (matrices, cases) get no cell spacing by default in Chromium. */
+math mtd {
+    padding: 0.15em 0.45em;
+}
+math {
+    font-size: 1.1em;
+}
+/* MathML Core ignores columnalign; cases tables read left to right. */
+math mtable[columnalign="left"] mtd {
+    text-align: left;
+}
