@@ -32,6 +32,8 @@ export declare class Camera extends View {
   lensInfo(relativePath: string): string | undefined
   /** Whether RoomPlan's room (`<id>.room.json`) was saved beside the recording, i.e. it was made with the floor plan on. */
   roomExists(relativePath: string): boolean
+  /** Resolves once the room for a recording is settled: "saved" (`<id>.room.json` is there), "failed" (RoomPlan could not build or save it) or "none" (no floor plan for this recording, or it was discarded). RoomPlan builds the room a few seconds after the recording ends; without the floor plan this resolves at once. */
+  waitForRoom(relativePath: string): Promise<string>
   /** PUTs the room saved beside a recording to a presigned HTTPS URL. Resolves once the server accepts it. */
   uploadRoom(relativePath: string, url: string): Promise<void>
   /** PUTs a saved scan's video, or its pose file, to a presigned HTTPS URL. Resolves once the server accepts it. */

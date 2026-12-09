@@ -34,9 +34,15 @@ const subscribe = (listener: () => void) => {
     };
 };
 
-/** Moves to a page of the app without reloading it; Back returns to the previous one. */
-export const navigate = (path: string) => {
-    if (path !== window.location.pathname) {
+/**
+ * Moves to a page of the app without reloading it; Back returns to the previous one. With replace, the current
+ * entry is swapped instead, so Back skips it (used to drop a sign-in callback's single-use code from history).
+ */
+export const navigate = (path: string, options: { replace?: boolean } = {}) => {
+    if (options.replace) {
+        window.history.replaceState(null, "", path);
+        listeners.forEach((listener) => listener());
+    } else if (path !== window.location.pathname) {
         window.history.pushState(null, "", path);
         listeners.forEach((listener) => listener());
     }

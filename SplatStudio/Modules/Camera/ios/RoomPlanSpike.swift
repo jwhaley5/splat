@@ -32,6 +32,77 @@ enum RoomPlanSpike {
     }
   }
 
+  /// Starts a fresh log without writing one, for a recording that was discarded.
+  static func dropLog() {
+    logQueue.async { lines.removeAll() }
+  }
+
+  // MARK: Room outcomes (main queue only)
+
+  private enum RoomState {
+    case building
+    case discarded
+    case settled(String)
+  }
+
+  /// What became of each attached recording's room, keyed by the room file's path. RoomPlan builds the room a few
+  /// seconds after the recording ends, so the upload asks here instead of checking for the file at once.
+  private static var rooms: [String: RoomState] = [:]
+  private static var roomWaiters: [String: [(String) -> Void]] = [:]
+
+  /// A recording was attached to RoomPlan: its room is on the way.
+  static func roomBuilding(_ room: URL) {
+    rooms[room.path] = .building
+  }
+
+  /// Whether the recording behind `room` was interrupted or discarded, so nothing may be written for it.
+  static func roomDiscarded(_ room: URL) -> Bool {
+    if case .discarded = rooms[room.path] { return true }
+    return false
+  }
+
+  /// The room was saved ("saved") or could not be ("failed"). Ignored once the recording was discarded.
+  static func settleRoom(_ room: URL, _ outcome: String) {
+    guard !roomDiscarded(room) else { return }
+    rooms[room.path] = .settled(outcome)
+    log("room outcome for \(room.lastPathComponent): \(outcome)")
+    roomWaiters.removeValue(forKey: room.path)?.forEach { $0(outcome) }
+  }
+
+  /// The recording was interrupted or discarded: removes its room and log, now or once anything already on its way
+  /// to disk has landed (file writes go through `logQueue`, after this check), and stops any later write.
+  static func discardRoom(_ room: URL, log logURL: URL) {
+    let wasAttached = rooms[room.path] != nil
+    if case .discarded = rooms[room.path] { return }
+    rooms[room.path] = .discarded
+    if wasAttached { log("recording discarded; removing \(room.lastPathComponent) and its log") }
+    roomWaiters.removeValue(forKey: room.path)?.forEach { $0("none") }
+    logQueue.async {
+      try? FileManager.default.removeItem(at: room)
+      try? FileManager.default.removeItem(at: logURL)
+    }
+  }
+
+  /// Writes the room's file through `logQueue`, so a later `discardRoom` removes it after it lands. Call on main.
+  static func writeRoom(_ data: Data, to room: URL, then done: @escaping (Error?) -> Void) {
+    logQueue.async {
+      var failure: Error?
+      do { try data.write(to: room, options: .atomic) } catch { failure = error }
+      DispatchQueue.main.async { done(failure) }
+    }
+  }
+
+  /// Calls `done` with "saved", "failed" or "none" once the room for `room` is settled. A recording that was never
+  /// attached (floor plan off, or from an earlier launch) answers at once from the file on disk.
+  static func whenRoomSettled(_ room: URL, _ done: @escaping (String) -> Void) {
+    switch rooms[room.path] {
+    case .building: roomWaiters[room.path, default: []].append(done)
+    case .discarded: done("none")
+    case .settled(let outcome): done(outcome)
+    case nil: done(FileManager.default.fileExists(atPath: room.path) ? "saved" : "none")
+    }
+  }
+
   /// Whether RoomPlan can run here: iOS 17 (for a shared ARSession) and a LiDAR scanner.
   static var available: Bool {
     #if canImport(RoomPlan) && os(iOS)
@@ -121,30 +192,67 @@ private final class RoomPlanRun: NSObject, RoomCaptureSessionDelegate, RoomPlanS
 
   func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData, error: (any Error)?) {
     RoomPlanSpike.log("ended; building the room")
+    // The room outcomes are kept on the main queue.
+    DispatchQueue.main.async { self.build(data, error: error) }
+  }
+
+  private func build(_ data: CapturedRoomData, error: (any Error)?) {
     guard let roomURL, let logURL else {
       RoomPlanSpike.log("no recording was attached (the preview closed without one); nothing saved")
       release()
       return
     }
+    if RoomPlanSpike.roomDiscarded(roomURL) {
+      RoomPlanSpike.log("the recording was discarded; nothing saved")
+      RoomPlanSpike.dropLog()
+      release()
+      return
+    }
     if let error {
       RoomPlanSpike.log("ended with an error: \(error.localizedDescription)")
-      RoomPlanSpike.flushLog(to: logURL)
-      release()
+      settle(roomURL, "failed", logURL: logURL)
       return
     }
     Task {
       do {
         let room = try await RoomBuilder(options: [.beautifyObjects]).capturedRoom(from: data)
         let encoded = try JSONEncoder().encode(room)
-        try encoded.write(to: roomURL, options: .atomic)
-        RoomPlanSpike.log("saved \(roomURL.lastPathComponent), \(encoded.count / 1024) KB")
         RoomPlanSpike.log(Self.summary(room))
+        await MainActor.run { self.save(encoded, to: roomURL, logURL: logURL) }
       } catch {
-        RoomPlanSpike.log("could not build or save the room: \(error.localizedDescription)")
+        RoomPlanSpike.log("could not build the room: \(error.localizedDescription)")
+        await MainActor.run { self.settle(roomURL, "failed", logURL: logURL) }
       }
-      RoomPlanSpike.flushLog(to: logURL)
-      await MainActor.run { self.release() }
     }
+  }
+
+  /// Main queue. Writes nothing for a recording discarded while the room was being built.
+  private func save(_ encoded: Data, to roomURL: URL, logURL: URL) {
+    guard !RoomPlanSpike.roomDiscarded(roomURL) else {
+      settle(roomURL, "none", logURL: logURL)
+      return
+    }
+    RoomPlanSpike.writeRoom(encoded, to: roomURL) { error in
+      if let error {
+        RoomPlanSpike.log("could not save the room: \(error.localizedDescription)")
+        self.settle(roomURL, "failed", logURL: logURL)
+      } else {
+        RoomPlanSpike.log("saved \(roomURL.lastPathComponent), \(encoded.count / 1024) KB")
+        self.settle(roomURL, "saved", logURL: logURL)
+      }
+    }
+  }
+
+  /// Main queue. Reports the outcome and writes the log, unless the recording was discarded meanwhile.
+  private func settle(_ roomURL: URL, _ outcome: String, logURL: URL) {
+    if RoomPlanSpike.roomDiscarded(roomURL) {
+      RoomPlanSpike.log("the recording was discarded; nothing saved")
+      RoomPlanSpike.dropLog()
+    } else {
+      RoomPlanSpike.settleRoom(roomURL, outcome)
+      RoomPlanSpike.flushLog(to: logURL)
+    }
+    release()
   }
 
   private func release() {

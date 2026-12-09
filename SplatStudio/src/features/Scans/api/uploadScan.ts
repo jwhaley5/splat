@@ -2,6 +2,7 @@ import type { Camera } from "app-camera";
 import type { Scan } from "../types";
 import { getScanStore } from "./getScanStore";
 import { setRemote } from "./remoteStatus";
+import { roomToSend } from "./roomToSend";
 import { renameCloudScan, requestUploadUrls } from "./scanApi";
 
 /** The lens report saved beside the recording, if any. A missing or unreadable one only loses the focal-length hint. */
@@ -48,8 +49,12 @@ export const uploadScan = async (camera: Camera, scan: Scan) => {
                 urls.posesUrl,
             );
         }
-        // Before the video, which starts the job, so the job finds the room as it does the poses.
-        if (urls.roomUrl && camera.roomExists(scan.relative_path)) {
+        // Before the video, which starts the job, so the job finds the room as it does the poses. RoomPlan saves the
+        // room a few seconds after the recording ends, so this waits for it.
+        if (
+            urls.roomUrl &&
+            (await roomToSend(camera, scan.id, scan.relative_path))
+        ) {
             await camera.uploadRoom(scan.relative_path, urls.roomUrl);
         }
         await camera.uploadScanFile(scan.relative_path, false, urls.videoUrl);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AuthSession, base64Url, jwtClaims, profileFrom, SignInError, type SessionDeps } from "./session";
+import { AuthSession, base64Url, jwtClaims, profileFrom, safeReturnPath, SignInError, type SessionDeps } from "./session";
 
 const config = {
     apiUrl: "https://api.example",
@@ -42,8 +42,8 @@ const tokens = (refresh?: string) => ({
     body: { access_token: "access", id_token: idToken({ email: "me@example.com" }), expires_in: 3600, ...(refresh && { refresh_token: refresh }) },
 });
 
-const startSignIn = async (session: AuthSession, navigations: string[]) => {
-    await session.signIn();
+const startSignIn = async (session: AuthSession, navigations: string[], returnTo?: string) => {
+    await session.signIn(returnTo);
     return new URL(navigations[navigations.length - 1]).searchParams;
 };
 
@@ -59,6 +59,30 @@ describe("sign-in", () => {
         expect(query.get("code_challenge_method")).toBe("S256");
         expect(query.get("code_challenge")).toBe(base64Url(new Uint8Array(32).fill(9)));
         expect(query.get("state")).toBe(base64Url(new Uint8Array(16).fill(7)));
+    });
+
+    it("remembers the page it started from and returns to it after the callback", async () => {
+        const { session, navigations, store } = setup([tokens("refresh-1")]);
+        const query = await startSignIn(session, navigations, "/scans/room-test-1?tab=chart");
+        expect(JSON.parse(store.get("splat.pendingSignIn")!).returnTo).toBe("/scans/room-test-1?tab=chart");
+        expect(await session.completeSignIn(`?code=abc&state=${query.get("state")}`)).toBe(
+            "/scans/room-test-1?tab=chart",
+        );
+    });
+
+    it("stores only a path on this app when sign-in starts", async () => {
+        const { session, navigations, store } = setup([tokens("refresh-1")]);
+        const query = await startSignIn(session, navigations, "//evil.example/scans/1");
+        expect(JSON.parse(store.get("splat.pendingSignIn")!).returnTo).toBe("/");
+        expect(await session.completeSignIn(`?code=abc&state=${query.get("state")}`)).toBe("/");
+    });
+
+    it("does not return to another site when the pending value was changed", async () => {
+        const { session, navigations, store } = setup([tokens("refresh-1")]);
+        const query = await startSignIn(session, navigations, "/scans/room-test-1");
+        const pending = JSON.parse(store.get("splat.pendingSignIn")!);
+        store.set("splat.pendingSignIn", JSON.stringify({ ...pending, returnTo: "https://evil.example/scans/1" }));
+        expect(await session.completeSignIn(`?code=abc&state=${query.get("state")}`)).toBe("/");
     });
 
     it("exchanges the code with the saved verifier and keeps the refresh token", async () => {
@@ -144,6 +168,28 @@ describe("sign-out", () => {
         const logout = new URL(navigations[0]);
         expect(logout.origin + logout.pathname).toBe("https://auth.example/logout");
         expect(logout.searchParams.get("logout_uri")).toBe(config.signOutUri);
+    });
+});
+
+describe("safeReturnPath", () => {
+    it("keeps a path on this app", () => {
+        expect(safeReturnPath("/")).toBe("/");
+        expect(safeReturnPath("/scans/room-test-1?tab=chart")).toBe("/scans/room-test-1?tab=chart");
+    });
+
+    it("falls back to the library for another origin or anything that is not a path", () => {
+        for (const path of [
+            "//evil.example/scans/1",
+            "https://evil.example/scans/1",
+            "javascript:alert(1)",
+            "/\\evil.example/scans/1",
+            "scans/1",
+            "/scans/\n1",
+            "",
+            undefined,
+        ]) {
+            expect(safeReturnPath(path)).toBe("/");
+        }
     });
 });
 

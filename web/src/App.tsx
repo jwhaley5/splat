@@ -27,14 +27,17 @@ export const App = ({ session, api }: { session: AuthSession; api: Api }) => {
         }
         session
             .completeSignIn(window.location.search)
-            .catch((error) =>
-                setSignInError(error instanceof SignInError ? error.message : "Sign-in could not be completed."),
-            )
-            .finally(() => {
+            .then((returnTo) => {
+                // A link opened while signed out comes back to its page, and replacing the callback entry keeps
+                // the used code out of the address bar and history.
+                navigate(returnTo, { replace: true });
+            })
+            .catch((error) => {
+                setSignInError(error instanceof SignInError ? error.message : "Sign-in could not be completed.");
                 // Drop the code from the address bar so a reload does not try to use it twice.
                 window.history.replaceState(null, "", "/");
-                setCompleting(false);
-            });
+            })
+            .finally(() => setCompleting(false));
     }, [session]);
 
     return (
@@ -94,7 +97,10 @@ export const App = ({ session, api }: { session: AuthSession; api: Api }) => {
                         <ScanLibrary api={api} />
                     )
                 ) : (
-                    <SignIn onSignIn={() => void session.signIn()} error={signInError} />
+                    <SignIn
+                        onSignIn={() => void session.signIn(window.location.pathname + window.location.search)}
+                        error={signInError}
+                    />
                 )}
             </main>
         </div>

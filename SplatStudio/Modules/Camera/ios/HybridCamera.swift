@@ -64,6 +64,15 @@ final class HybridCamera: HybridCameraSpec {
     FileManager.default.fileExists(atPath: try CaptureFiles.roomURL(forRecording: relativePath).path)
   }
 
+  func waitForRoom(relativePath: String) throws -> any Promise<String> {
+    let room = try CaptureFiles.roomURL(forRecording: relativePath)
+    return .async {
+      await withCheckedContinuation { continuation in
+        DispatchQueue.main.async { RoomPlanSpike.whenRoomSettled(room) { continuation.resume(returning: $0) } }
+      }
+    }
+  }
+
   func uploadRoom(relativePath: String, url: String) throws -> any Promise<Void> {
     try upload(try CaptureFiles.roomURL(forRecording: relativePath), to: url)
   }
@@ -152,7 +161,12 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
   private var recordingStartedAt: Date?
   private var recordingStoppedAt: Date?
   private var interrupted = false
-  var onTracking: ((String) -> Void)?
+  /// The last tracking state ARKit reported, sent at once to a new callback: native only reports changes, so a scan
+  /// screen that mounts after ARKit settled would otherwise wait at "initializing". Main thread only.
+  private var currentTracking = "initializing"
+  var onTracking: ((String) -> Void)? {
+    didSet { onTracking?(currentTracking) }
+  }
   private var useUltraWide = false // Main thread only. Applies to the plain camera, not ARKit.
   private var scanMode = false // Main thread only. Scan mode previews and records through ARKit.
   private let recorder = ARScanRecorder()
@@ -171,7 +185,10 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
       self.ready = true
       self.show("Ready to scan.")
     }
-    recorder.onTracking = { [weak self] state in self?.onTracking?(state) }
+    recorder.onTracking = { [weak self] state in
+      self?.currentTracking = state
+      self?.onTracking?(state)
+    }
     recorder.onSessionError = { [weak self] message in
       self?.ready = false
       self?.show(message)
@@ -250,10 +267,9 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)
   }
 
-  /// Chooses the lens the plain camera uses. ARKit can't be pointed at the ultra-wide camera, so scan mode ignores it.
   /// The floor plan (RoomPlan) choice, remembered between launches. Off by default: it costs battery and heat.
   var floorPlanEnabled: Bool { UserDefaults.standard.bool(forKey: Self.floorPlanKey) && RoomPlanSpike.available }
-  private static let floorPlanKey = "floorPlanEnabled"
+  nonisolated static let floorPlanKey = "floorPlanEnabled"
 
   func setFloorPlan(_ enabled: Bool) throws {
     guard recordingId == nil else { throw RuntimeError("Wait for the recording to finish before changing the floor plan") }
@@ -262,6 +278,7 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     recorder.setFloorPlan(enabled)
   }
 
+  /// Chooses the lens the plain camera uses. ARKit can't be pointed at the ultra-wide camera, so scan mode ignores it.
   func setWideLens(_ enabled: Bool) throws {
     guard enabled != useUltraWide else { return }
     if enabled, Self.ultraWideCamera == nil { throw RuntimeError("This device has no ultra-wide camera") }
@@ -278,6 +295,7 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     show("Starting camera…")
     if scanMode {
       preview.isHidden = true
+      currentTracking = "initializing"
       startAR()
     } else {
       arView?.isHidden = true
@@ -460,6 +478,8 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     guard id.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil else { throw RuntimeError("Invalid scan identifier") }
     let url = try CaptureFiles.recordingURL("Scans/\(id).mov")
     let posesURL = try CaptureFiles.posesURL(forRecording: "Scans/\(id).mov")
+    let roomURL = try CaptureFiles.roomURL(forRecording: "Scans/\(id).mov")
+    let roomLogURL = try CaptureFiles.roomLogURL(forRecording: "Scans/\(id).mov")
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     guard !FileManager.default.fileExists(atPath: url.path) else { throw RuntimeError("Recording already exists") }
     recordingId = id
@@ -467,7 +487,7 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     recordingStoppedAt = nil
     interrupted = false
     if scanMode {
-      recorder.begin(id: id, url: url, posesURL: posesURL, transform: recordingTransform())
+      recorder.begin(id: id, url: url, posesURL: posesURL, roomURL: roomURL, roomLogURL: roomLogURL, transform: recordingTransform())
       return
     }
     let orientation = interfaceOrientation

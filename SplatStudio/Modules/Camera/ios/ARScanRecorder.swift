@@ -26,6 +26,9 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     let id: String
     let url: URL
     let posesURL: URL
+    /// RoomPlan's room and log for this recording, removed if it is interrupted or discarded.
+    let roomURL: URL
+    let roomLogURL: URL
     let transform: CGAffineTransform
     var writer: AVAssetWriter?
     var input: AVAssetWriterInput?
@@ -40,10 +43,12 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     /// The video file is being set up on `writerQueue`; frames before it is ready are skipped.
     var preparing = false
 
-    init(id: String, url: URL, posesURL: URL, transform: CGAffineTransform) {
+    init(id: String, url: URL, posesURL: URL, roomURL: URL, roomLogURL: URL, transform: CGAffineTransform) {
       self.id = id
       self.url = url
       self.posesURL = posesURL
+      self.roomURL = roomURL
+      self.roomLogURL = roomLogURL
       self.transform = transform
     }
   }
@@ -65,7 +70,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   /// RoomPlan running on this session, when the floor plan is on. Main queue only.
   private var roomSpike: RoomPlanSpikeHandle?
   /// Whether the floor plan is on, and whether the session is running (so turning it on starts RoomPlan at once). Main.
-  private var floorPlan = UserDefaults.standard.bool(forKey: "floorPlanEnabled")
+  private var floorPlan = UserDefaults.standard.bool(forKey: CameraPreview.floorPlanKey)
   private var running = false
   private var sawFrame = false
   private var lastTracking = ""
@@ -115,14 +120,11 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     }
   }
 
-  func begin(id: String, url: URL, posesURL: URL, transform: CGAffineTransform) {
-    attachRoomSpike(
-      roomURL: url.deletingPathExtension().appendingPathExtension("room.json"),
-      logURL: url.deletingPathExtension().appendingPathExtension("roomplan.log")
-    )
+  func begin(id: String, url: URL, posesURL: URL, roomURL: URL, roomLogURL: URL, transform: CGAffineTransform) {
+    attachRoomSpike(roomURL: roomURL, logURL: roomLogURL)
     queue.async { [self] in
       guard recording == nil else { return }
-      let started = Recording(id: id, url: url, posesURL: posesURL, transform: transform)
+      let started = Recording(id: id, url: url, posesURL: posesURL, roomURL: roomURL, roomLogURL: roomLogURL, transform: transform)
       recording = started
       prepare(started)
     }
@@ -151,6 +153,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     DispatchQueue.main.async { [self] in
       if let roomSpike {
         roomSpike.attach(roomURL: roomURL, logURL: logURL)
+        RoomPlanSpike.roomBuilding(roomURL)
         queue.async { [self] in recording?.floorPlan = true }
       } else if floorPlan {
         // Restarting RoomPlan mid-session could re-anchor the world during the recording, which is what this avoids.
@@ -374,9 +377,18 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     func emit(_ event: [String: Any]) {
       DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
     }
+    func discardRoom() {
+      DispatchQueue.main.async { RoomPlanSpike.discardRoom(recording.roomURL, log: recording.roomLogURL) }
+    }
     func discard() {
       try? FileManager.default.removeItem(at: recording.url)
       try? FileManager.default.removeItem(at: recording.posesURL)
+      discardRoom()
+    }
+    // Only a finished recording is uploaded, so an interrupted or failed one keeps no room.
+    switch outcome {
+    case .finished: break
+    case .failed, .interrupted: discardRoom()
     }
 
     guard let writer = recording.writer, let input = recording.input, recording.frames > 0 else {
@@ -397,6 +409,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     }
     writer.finishWriting {
       if writer.status == .failed {
+        discardRoom()
         emit(["type": "failed", "id": recording.id, "message": writer.error?.localizedDescription ?? "Recording could not be saved."])
         return
       }

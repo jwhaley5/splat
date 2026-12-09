@@ -25,6 +25,11 @@ enum CaptureFiles {
     try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("room.json")
   }
 
+  /// What RoomPlan reported while mapping that room, kept for reading a run afterwards: `Scans/<id>.roomplan.log`.
+  static func roomLogURL(forRecording relativePath: String) throws -> URL {
+    try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("roomplan.log")
+  }
+
   /// What the plain camera reported about its lens, saved beside a Camera-source recording: `Scans/<id>.lens.json`.
   static func lensURL(forRecording relativePath: String) throws -> URL {
     try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("lens.json")

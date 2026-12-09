@@ -55,6 +55,26 @@ export const jwtClaims = (token: string): Record<string, unknown> => {
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 
+/**
+ * The page to return to after sign-in. Only a path on this app is accepted: "//host" or a scheme would send the
+ * browser to another site, and a stored value may have been changed. Anything else falls back to the library.
+ */
+export const safeReturnPath = (path: unknown): string => {
+    if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
+        return "/";
+    }
+    // A control character could hide where the value really points.
+    if (/[\u0000-\u001f\u007f]/.test(path)) {
+        return "/";
+    }
+    try {
+        // Resolve against a fixed origin: the path must stay on it.
+        return new URL(path, "https://app.invalid").origin === "https://app.invalid" ? path : "/";
+    } catch {
+        return "/";
+    }
+};
+
 /** The profile in an ID token. The picture is Google's photo address; only https is accepted, as it goes into an img. */
 export const profileFrom = (claims: Record<string, unknown>): Profile => {
     const picture = text(claims.picture);
@@ -70,7 +90,7 @@ type Tokens = { accessToken: string; expiresAt: number; profile: Profile };
 export class AuthSession {
     private tokens: Tokens | undefined;
     private refreshing: Promise<string | undefined> | undefined;
-    private completing: { search: string; done: Promise<void> } | undefined;
+    private completing: { search: string; done: Promise<string> } | undefined;
     private listeners = new Set<() => void>();
     private snapshot: SessionState;
 
@@ -86,13 +106,13 @@ export class AuthSession {
         return () => this.listeners.delete(listener);
     };
 
-    /** Sends the browser to Cognito's managed login, straight to Google. */
-    async signIn(): Promise<void> {
+    /** Sends the browser to Cognito's managed login, straight to Google, remembering the page to come back to. */
+    async signIn(returnTo = "/"): Promise<void> {
         const { config, storage, random, sha256, navigate } = this.deps;
         const verifier = base64Url(random(32));
         const state = base64Url(random(16));
         const challenge = base64Url(await sha256(new TextEncoder().encode(verifier)));
-        storage.setItem(PENDING_KEY, JSON.stringify({ verifier, state }));
+        storage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, returnTo: safeReturnPath(returnTo) }));
         const query = new URLSearchParams({
             response_type: "code",
             client_id: config.clientId,
@@ -107,17 +127,18 @@ export class AuthSession {
     }
 
     /**
-     * Finishes sign-in from the callback's query string. Throws SignInError with a message to show.
-     * Safe to call twice for the same callback (React runs effects twice in development): the code is single use.
+     * Finishes sign-in from the callback's query string, returning the page the user came from. Throws SignInError
+     * with a message to show. Safe to call twice for the same callback (React runs effects twice in development):
+     * the code is single use.
      */
-    completeSignIn(search: string): Promise<void> {
+    completeSignIn(search: string): Promise<string> {
         if (this.completing?.search !== search) {
             this.completing = { search, done: this.exchangeCode(search) };
         }
         return this.completing.done;
     }
 
-    private async exchangeCode(search: string): Promise<void> {
+    private async exchangeCode(search: string): Promise<string> {
         const params = new URLSearchParams(search);
         const pending = this.takePending();
         if (params.get("error")) {
@@ -136,6 +157,7 @@ export class AuthSession {
             redirect_uri: config.redirectUri,
             code_verifier: pending.verifier,
         });
+        return pending.returnTo;
     }
 
     /** A valid access token, renewed when needed, or undefined when there is no session left. */
@@ -216,14 +238,14 @@ export class AuthSession {
         });
     }
 
-    private takePending(): { verifier: string; state: string } | undefined {
+    private takePending(): { verifier: string; state: string; returnTo: string } | undefined {
         const text = this.deps.storage.getItem(PENDING_KEY);
         this.deps.storage.removeItem(PENDING_KEY); // single use, whatever the outcome
         try {
             const value: unknown = text ? JSON.parse(text) : undefined;
-            const pending = value as { verifier?: unknown; state?: unknown } | undefined;
+            const pending = value as { verifier?: unknown; state?: unknown; returnTo?: unknown } | undefined;
             return typeof pending?.verifier === "string" && typeof pending.state === "string"
-                ? { verifier: pending.verifier, state: pending.state }
+                ? { verifier: pending.verifier, state: pending.state, returnTo: safeReturnPath(pending.returnTo) }
                 : undefined;
         } catch {
             return undefined;

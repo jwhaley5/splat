@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { parseRoute, scanPath } from "./route";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { navigate, parseRoute, scanPath } from "./route";
+
+const setupWindow = (pathname: string, search = "") => {
+    const history = { pushState: vi.fn(), replaceState: vi.fn() };
+    const scrollTo = vi.fn();
+    vi.stubGlobal("window", { location: { pathname, search }, history, scrollTo });
+    return { history, scrollTo };
+};
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("route", () => {
     it("opens a scan from its address and everything else as the library", () => {
@@ -21,5 +30,21 @@ describe("route", () => {
 
     it("builds the address it parses", () => {
         expect(parseRoute(scanPath("100-aaa"))).toEqual({ page: "scan", id: "100-aaa" });
+    });
+
+    it("pushes a new page and does not push the page already showing", () => {
+        const { history } = setupWindow("/scans/100-aaa");
+        navigate("/scans/100-aaa");
+        expect(history.pushState).not.toHaveBeenCalled();
+        navigate("/scans/200-bbb");
+        expect(history.pushState).toHaveBeenCalledWith(null, "", "/scans/200-bbb");
+    });
+
+    it("replaces the current entry even when only the query differs", () => {
+        const { history, scrollTo } = setupWindow("/", "?code=abc&state=xyz");
+        navigate("/", { replace: true });
+        expect(history.replaceState).toHaveBeenCalledWith(null, "", "/");
+        expect(history.pushState).not.toHaveBeenCalled();
+        expect(scrollTo).toHaveBeenCalledWith(0, 0);
     });
 });
