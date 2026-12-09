@@ -1,4 +1,10 @@
-import type { RemoteState, RoomDimensions, Scan, ScanStatus } from "./types";
+import type {
+    RemoteState,
+    RoomDimensions,
+    Scan,
+    ScanListing,
+    ScanStatus,
+} from "./types";
 
 export const formatDuration = (seconds: number | null) => {
     if (seconds === null) {
@@ -80,10 +86,16 @@ export const formatShortDate = (iso: string): string => {
 };
 
 /** Scans are named "Scan <date and time>" until renamed. The date already shows below the name. */
-export const displayName = (scan: Pick<Scan, "name" | "created_at">): string =>
-    scan.name === `Scan ${new Date(scan.created_at).toLocaleString()}`
-        ? "Scan"
-        : scan.name;
+/** Scans are named "Scan <date and time>" until renamed, and room scans "Room <date and time>". The date already shows below the name. */
+export const displayName = (
+    scan: Pick<Scan, "name" | "created_at" | "kind">,
+): string => {
+    const date = new Date(scan.created_at).toLocaleString();
+    if (scan.name === `Scan ${date}`) {
+        return "Scan";
+    }
+    return scan.name === `Room ${date}` ? "Room" : scan.name;
+};
 
 export type BadgeTone = "ready" | "busy" | "muted" | "danger";
 
@@ -91,10 +103,15 @@ export type Badge = { label: string; tone: BadgeTone };
 
 /** The one status a person cares about: recording problems first, then where the cloud job is. */
 export const scanBadge = (
-    scan: Pick<Scan, "status">,
+    scan: Pick<Scan, "kind" | "status" | "send_state">,
     available: boolean,
     remote: { state: RemoteState; stage?: string },
 ): Badge => {
+    if (scan.kind === "room") {
+        return available
+            ? { label: "Saved on this phone", tone: "muted" }
+            : { label: "Room file missing", tone: "danger" };
+    }
     if (scan.status === "recording" || scan.status === "finalizing") {
         return { label: "Saving", tone: "busy" };
     }
@@ -106,6 +123,9 @@ export const scanBadge = (
     }
     if (!available) {
         return { label: "Recording unavailable", tone: "danger" };
+    }
+    if (scan.send_state === "held") {
+        return { label: "Ready to send", tone: "busy" };
     }
     switch (remote.state) {
         case "not_uploaded":
@@ -130,6 +150,57 @@ export const formatDimensions = (dimensions: RoomDimensions | undefined) => {
         return "";
     }
     return `${dimensions.width_m} × ${dimensions.depth_m} m, ${dimensions.height_m} m high`;
+};
+
+/** "3 scans  ·  2 ready to send  ·  1 splat ready". The held count is only what is waiting on this phone. */
+export const listSummary = (
+    scans: Pick<ScanListing, "kind" | "status" | "send_state" | "remote_state">[],
+): string => {
+    const held = scans.filter(
+        (scan) =>
+            scan.kind === "splat" &&
+            scan.send_state === "held" &&
+            scan.status === "complete",
+    ).length;
+    const ready = scans.filter((scan) => scan.remote_state === "ready").length;
+    const count = `${scans.length} ${scans.length === 1 ? "scan" : "scans"}`;
+    return [
+        count,
+        held > 0 ? `${held} ready to send` : "",
+        ready > 0 ? `${ready} splat ready` : "",
+    ]
+        .filter(Boolean)
+        .join("  ·  ");
+};
+
+/** Total bytes from the native size report, `{"video":…,"poses":…,"room":…,"lens":…}`. Unreadable counts as 0. */
+export const storedBytes = (sizes: string | undefined): number => {
+    if (!sizes) {
+        return 0;
+    }
+    try {
+        const parsed = JSON.parse(sizes) as Record<string, unknown>;
+        return Object.values(parsed).reduce<number>(
+            (total, value) =>
+                typeof value === "number" && Number.isFinite(value)
+                    ? total + value
+                    : total,
+            0,
+        );
+    } catch {
+        return 0;
+    }
+};
+
+/** "412 MB" or "1.3 GB", in decimal units as phone storage is labelled. */
+export const formatBytes = (bytes: number): string => {
+    if (bytes >= 1e9) {
+        return `${(bytes / 1e9).toFixed(1)} GB`;
+    }
+    if (bytes >= 1e6) {
+        return `${Math.round(bytes / 1e6)} MB`;
+    }
+    return `${Math.round(bytes / 1e3)} KB`;
 };
 
 /** Cache key for a downloaded splat: the scan id, then a version so a rebuilt splat is fetched again. */

@@ -1,3 +1,4 @@
+import type { Camera } from "app-camera";
 import {
     Image,
     Keyboard,
@@ -12,7 +13,7 @@ import { useRemoteImage } from "../ScansList/ScanThumbnail";
 import { Button } from "@/components/Button";
 import { ScrollPage } from "@/components/ScrollPage";
 import { useScreenSize } from "@/components/useIsLandscape";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useCamera } from "@/cameras";
 import { useRootNavigation } from "@/navigation/types";
 import { StyleSheet } from "@/StyleSheet";
@@ -23,18 +24,24 @@ import { fetchRemoteStatus } from "../api/scanApi";
 import { StageTimeline } from "./StageTimeline";
 import { renameScan } from "../api/renameScan";
 import { renameCloudScan } from "../api/scanApi";
-import { uploadScan } from "../api/uploadScan";
+import { sendScan } from "../api/sendScan";
+import { discardScan } from "../api/discardScan";
+import { waitForRoom } from "../api/roomToSend";
+import { canMapFloorPlan, onFloorPlanEnd } from "../api/floorPlan";
+import { parseRoomCounts } from "../room";
 import { useScan } from "../api/useScan";
 import { parseDimensions } from "../library";
 import {
+    formatBytes,
     formatDate,
     formatDimensions,
     formatDuration,
     partialScanWarning,
     remoteLabel,
     splatCacheKey,
+    storedBytes,
 } from "../format";
-import type { ScanDetails } from "../types";
+import type { ScanDetails, SendState } from "../types";
 
 const { colors } = theme;
 
@@ -67,13 +74,22 @@ export const ScanReview = ({ id }: { id: string }) => {
             }
         >
             {data ? (
-                <ReviewStage
-                    details={data}
-                    title={renamed ?? data.scan.name}
-                    nameHeader={
-                        <ScanNameHeader details={data} onRenamed={setRenamed} />
-                    }
-                />
+                data.scan.kind === "room" ? (
+                    <RoomStage
+                        details={data}
+                        nameHeader={
+                            <ScanNameHeader details={data} onRenamed={setRenamed} />
+                        }
+                    />
+                ) : (
+                    <ReviewStage
+                        details={data}
+                        title={renamed ?? data.scan.name}
+                        nameHeader={
+                            <ScanNameHeader details={data} onRenamed={setRenamed} />
+                        }
+                    />
+                )
             ) : (
                 <View {...styles.stage}>
                     {isLoading && (
@@ -105,7 +121,12 @@ const ReviewStage = ({
     const navigation = useRootNavigation();
     const [error, setError] = useState("");
     const { scan, available, cloudOnly } = details;
-    const inCloud = available || cloudOnly;
+    // The send state is kept here so the screen changes at once when Send is tapped; the store has the same value.
+    const [sendState, setSendState] = useState<SendState>(scan.send_state);
+    const [confirming, setConfirming] = useState(false);
+    const held =
+        !cloudOnly && scan.status === "complete" && sendState === "held";
+    const inCloud = (available && !held) || cloudOnly;
     const remote = useRemoteStatus(scan);
     const dimensions =
         remote.dimensions ?? parseDimensions(details.dimensions_json);
@@ -120,12 +141,57 @@ const ReviewStage = ({
         screen.width > screen.height
             ? Math.round(screen.height * 0.6)
             : Math.round(screen.width * 0.8);
-    const canUpload =
+    const canRetry =
         available &&
-        (remote.state === "not_uploaded" || remote.state === "upload_failed");
+        sendState === "sending" &&
+        remote.state === "upload_failed";
+    const stored = useMemo(
+        () => (held ? readStored(camera, scan.relative_path) : undefined),
+        [camera, held, scan.relative_path],
+    );
+    const [room, setRoom] = useRoomSettled(camera, scan.relative_path, held);
+    const [mapping, setMapping] = useState(false);
+    // Only for a held scan whose walk is still in this camera session; otherwise the screen offers nothing extra.
+    const mappable = useMemo(
+        () => held && available && canMapFloorPlan(camera, scan.relative_path),
+        [camera, held, available, scan.relative_path],
+    );
 
-    const upload = () => {
-        uploadScan(camera, scan).catch(() => undefined);
+    // The screen follows the send at once. A failed upload stays "sending" in the store, so Retry is shown.
+    const send = () => {
+        setConfirming(false);
+        setSendState("sending");
+        sendScan(camera, scan).then(
+            () => setSendState("sent"),
+            () => setSendState("sending"),
+        );
+    };
+
+    // The pass saves its room before it reports, so the row can read the file as soon as the outcome arrives.
+    const mapFloorPlan = () => {
+        setError("");
+        setMapping(true);
+        camera.onFloorPlanEvent = onFloorPlanEnd(scan.id, () => {
+            setMapping(false);
+            setRoom(camera.roomExists(scan.relative_path) ? "included" : "none");
+        });
+        try {
+            camera.startFloorPlanPass(scan.id, scan.relative_path);
+        } catch (reason) {
+            camera.onFloorPlanEvent = undefined;
+            setMapping(false);
+            setError(String(reason));
+        }
+    };
+
+    const discard = async () => {
+        setError("");
+        try {
+            await discardScan(camera, await getScanStore(), scan);
+            navigation.popToTop();
+        } catch (reason) {
+            setError(String(reason));
+        }
     };
 
     // Links in the cached status expire after an hour, so ask for fresh ones at the moment they are used.
@@ -222,11 +288,15 @@ const ReviewStage = ({
                     fontWeight="semibold"
                     layout={{ marginTop: 12 }}
                 >
-                    {cloudOnly
-                        ? "Stored in your cloud"
-                        : available
-                          ? "Scan recorded"
-                          : "Recording unavailable"}
+                    {held
+                        ? available
+                            ? "Ready to send"
+                            : "Recording unavailable"
+                        : cloudOnly
+                          ? "Stored in your cloud"
+                          : available
+                            ? "Scan recorded"
+                            : "Recording unavailable"}
                 </Text>
                 <Text
                     color={colors.textMuted}
@@ -234,13 +304,122 @@ const ReviewStage = ({
                     lineHeight={20}
                     layout={{ marginTop: 8, marginBottom: 20 }}
                 >
-                    {cloudOnly
-                        ? "This scan was recorded on another device. You can view and save its splat here."
-                        : available
-                          ? "Your splat is built in the cloud once the scan has uploaded. You can also play back or share the recording."
-                          : (scan.error ??
-                            "The recording file is missing or the scan did not finish.")}
+                    {held
+                        ? available
+                            ? "Nothing has been uploaded. The scan stays on this phone until you send it or discard it."
+                            : "The recording file is missing, so it cannot be sent. You can discard it."
+                        : cloudOnly
+                          ? "This scan was recorded on another device. You can view and save its splat here."
+                          : available
+                            ? "Your splat is built in the cloud once the scan has uploaded. You can also play back or share the recording."
+                            : (scan.error ??
+                              "The recording file is missing or the scan did not finish.")}
                 </Text>
+                {held && (
+                    <>
+                        <View {...styles.facts}>
+                            <SummaryRow
+                                label="Duration"
+                                value={
+                                    formatDuration(scan.duration_seconds) ||
+                                    "Unknown"
+                                }
+                            />
+                            <SummaryRow
+                                label="Size on this phone"
+                                value={
+                                    stored && stored.bytes > 0
+                                        ? formatBytes(stored.bytes)
+                                        : "Unknown"
+                                }
+                            />
+                            <SummaryRow
+                                label="ARKit poses"
+                                value={
+                                    stored?.poses === undefined
+                                        ? "Unknown"
+                                        : stored.poses
+                                          ? "Included"
+                                          : "None (plain video)"
+                                }
+                            />
+                            <SummaryRow
+                                label="Floor plan room"
+                                value={
+                                    room === "checking"
+                                        ? "Still building…"
+                                        : room === "included"
+                                          ? "Included"
+                                          : "None"
+                                }
+                            />
+                        </View>
+                        {mappable && (
+                            <View
+                                layout={{
+                                    alignSelf: "stretch",
+                                    marginBottom: 10,
+                                }}
+                            >
+                                <Button
+                                    title="Map floor plan"
+                                    variant="secondary"
+                                    disabled={mapping}
+                                    onPress={mapFloorPlan}
+                                />
+                            </View>
+                        )}
+                        <View
+                            layout={{ alignSelf: "stretch", marginBottom: 10 }}
+                        >
+                            <Button
+                                title="Send to cloud"
+                                disabled={!available}
+                                onPress={send}
+                            />
+                        </View>
+                        {confirming ? (
+                            <View {...styles.confirm}>
+                                <Text
+                                    color={colors.textMuted}
+                                    fontSize={14}
+                                    lineHeight={20}
+                                    layout={{ marginBottom: 12 }}
+                                >
+                                    Delete this recording from this phone?
+                                    It cannot be recovered.
+                                </Text>
+                                <View
+                                    layout={{
+                                        alignSelf: "stretch",
+                                        marginBottom: 10,
+                                    }}
+                                >
+                                    <Button
+                                        title="Delete recording"
+                                        variant="danger"
+                                        onPress={() => void discard()}
+                                    />
+                                </View>
+                                <View layout={{ alignSelf: "stretch" }}>
+                                    <Button
+                                        title="Keep it"
+                                        variant="secondary"
+                                        onPress={() => setConfirming(false)}
+                                    />
+                                </View>
+                            </View>
+                        ) : (
+                            <View layout={{ alignSelf: "stretch" }}>
+                                <Button
+                                    title="Discard"
+                                    variant="secondary"
+                                    onPress={() => setConfirming(true)}
+                                />
+                            </View>
+                        )}
+                    </>
+                )}
                 {inCloud && (
                     <>
                         <Text
@@ -291,17 +470,14 @@ const ReviewStage = ({
                                 {`Room size: ${dimensionsText}`}
                             </Text>
                         )}
-                        {canUpload && (
+                        {canRetry && (
                             <View
                                 layout={{
                                     alignSelf: "stretch",
                                     marginBottom: 10,
                                 }}
                             >
-                                <Button
-                                    title="Upload and build splat"
-                                    onPress={upload}
-                                />
+                                <Button title="Try sending again" onPress={send} />
                             </View>
                         )}
                         {remote.state === "ready" && remote.splatUrl && (
@@ -367,6 +543,200 @@ const ReviewStage = ({
         </>
     );
 };
+
+/** A room-only scan: its room's counts and 3D model, kept on this phone. Rooms are not sent to the cloud yet. */
+const RoomStage = ({
+    details,
+    nameHeader,
+}: {
+    details: ScanDetails;
+    nameHeader: ReactNode;
+}) => {
+    const camera = useCamera();
+    const navigation = useRootNavigation();
+    const [error, setError] = useState("");
+    const [confirming, setConfirming] = useState(false);
+    const { scan, available } = details;
+    const counts = useMemo(() => {
+        try {
+            return parseRoomCounts(camera.roomCounts(scan.relative_path));
+        } catch {
+            return undefined;
+        }
+    }, [camera, scan.relative_path]);
+    const hasModel = useMemo(() => {
+        try {
+            return camera.roomModelExists(scan.relative_path);
+        } catch {
+            return false;
+        }
+    }, [camera, scan.relative_path]);
+
+    const openModel = () => {
+        setError("");
+        try {
+            camera.openRoomModel(scan.relative_path);
+        } catch (reason) {
+            setError(String(reason));
+        }
+    };
+
+    const discard = async () => {
+        setError("");
+        try {
+            await discardScan(camera, await getScanStore(), scan);
+            navigation.popToTop();
+        } catch (reason) {
+            setError(String(reason));
+        }
+    };
+
+    const count = (value: number | undefined) =>
+        value === undefined ? "Unknown" : String(value);
+
+    return (
+        <View {...styles.stage}>
+            {nameHeader}
+            <Text
+                color={colors.text}
+                fontSize={20}
+                fontWeight="semibold"
+                layout={{ marginTop: 12 }}
+            >
+                {available ? "Room scan saved" : "Room file missing"}
+            </Text>
+            <Text
+                color={colors.textMuted}
+                fontSize={14}
+                lineHeight={20}
+                layout={{ marginTop: 8, marginBottom: 20 }}
+            >
+                {available
+                    ? "Saved on this phone: the walls and objects RoomPlan mapped, with no walk or splat."
+                    : "The room file is missing, so there is nothing to open. You can discard it."}
+            </Text>
+            {available && (
+                <View {...styles.facts}>
+                    <SummaryRow label="Walls" value={count(counts?.walls)} />
+                    <SummaryRow label="Doors" value={count(counts?.doors)} />
+                    <SummaryRow label="Windows" value={count(counts?.windows)} />
+                    <SummaryRow label="Objects" value={count(counts?.objects)} />
+                </View>
+            )}
+            {available && hasModel && (
+                <View layout={{ alignSelf: "stretch", marginBottom: 10 }}>
+                    <Button
+                        title="Open 3D model"
+                        variant="secondary"
+                        onPress={openModel}
+                    />
+                </View>
+            )}
+            {available && (
+                <Text
+                    color={colors.textSubtle}
+                    fontSize={13}
+                    lineHeight={18}
+                    layout={{ alignSelf: "stretch", marginBottom: 12 }}
+                >
+                    Room scans are not sent to the cloud yet, so there is nothing to send.
+                </Text>
+            )}
+            {confirming ? (
+                <View {...styles.confirm}>
+                    <Text
+                        color={colors.textMuted}
+                        fontSize={14}
+                        lineHeight={20}
+                        layout={{ marginBottom: 12 }}
+                    >
+                        Delete this room scan from this phone? It cannot be recovered.
+                    </Text>
+                    <View layout={{ alignSelf: "stretch", marginBottom: 10 }}>
+                        <Button
+                            title="Delete room scan"
+                            variant="danger"
+                            onPress={() => void discard()}
+                        />
+                    </View>
+                    <View layout={{ alignSelf: "stretch" }}>
+                        <Button
+                            title="Keep it"
+                            variant="secondary"
+                            onPress={() => setConfirming(false)}
+                        />
+                    </View>
+                </View>
+            ) : (
+                <View layout={{ alignSelf: "stretch" }}>
+                    <Button
+                        title="Discard"
+                        variant="secondary"
+                        onPress={() => setConfirming(true)}
+                    />
+                </View>
+            )}
+            {error !== "" && (
+                <Text
+                    color={colors.dangerText}
+                    fontSize={13}
+                    layout={{ marginTop: 8 }}
+                >
+                    {error}
+                </Text>
+            )}
+        </View>
+    );
+};
+
+/** What the native side says is stored for a recording. Unknown values stay undefined so the screen can say so. */
+const readStored = (camera: Camera, relativePath: string) => {
+    try {
+        return {
+            bytes: storedBytes(camera.fileSizes(relativePath)),
+            poses: camera.posesExist(relativePath) as boolean | undefined,
+        };
+    } catch {
+        return { bytes: 0, poses: undefined };
+    }
+};
+
+/**
+ * Whether a recording's floor plan room is in, read in the background so the screen never waits on RoomPlan.
+ * "checking" until the pass settles it; a recording without a pass settles at once.
+ */
+const useRoomSettled = (camera: Camera, relativePath: string, held: boolean) => {
+    const [room, setRoom] = useState<"checking" | "included" | "none">(
+        "checking",
+    );
+    useEffect(() => {
+        if (!held) {
+            return;
+        }
+        let active = true;
+        setRoom("checking");
+        void waitForRoom(camera, relativePath).then(() => {
+            if (active) {
+                setRoom(camera.roomExists(relativePath) ? "included" : "none");
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [camera, held, relativePath]);
+    return [room, setRoom] as const;
+};
+
+const SummaryRow = ({ label, value }: { label: string; value: string }) => (
+    <View {...styles.factRow}>
+        <Text color={colors.textMuted} fontSize={14}>
+            {label}
+        </Text>
+        <Text color={colors.text} fontSize={14} fontWeight="semibold">
+            {value}
+        </Text>
+    </View>
+);
 
 const ScanNameHeader = ({
     details,
@@ -505,6 +875,31 @@ const styles = StyleSheet.create({
             marginHorizontal: 16,
             marginTop: 16,
         },
+    },
+    facts: {
+        style: {
+            background: colors.surfaceRaised,
+            borderColor: colors.border,
+            cornerRadius: theme.radii.md,
+        },
+        layout: {
+            alignSelf: "stretch",
+            borderWidth: 1,
+            paddingHorizontal: 14,
+            paddingVertical: 6,
+            marginBottom: 16,
+        },
+    },
+    factRow: {
+        layout: {
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            paddingVertical: 8,
+        },
+    },
+    confirm: {
+        layout: { alignSelf: "stretch", marginBottom: 4 },
     },
     nameInput: {
         style: {

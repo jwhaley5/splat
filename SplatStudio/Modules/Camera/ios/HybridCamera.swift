@@ -38,13 +38,81 @@ final class HybridCamera: HybridCameraSpec {
     }
   }
   private var previewController: PhotoPreviewController?
+  var onFloorPlanEvent: (any Callback<String, Void>)?
+  /// The floor-plan pass on screen, if any. Main queue only.
+  private var floorPlanPass: UIViewController?
+  /// Whether that pass is room-only, so the plain camera it released is resumed when it ends. Main queue only.
+  private var floorPlanPassIsRoomOnly = false
 
   func setScanMode(enabled: Bool) throws { view.setScanMode(enabled) }
   func setWideLens(enabled: Bool) throws { try view.setWideLens(enabled) }
   func wideLensAvailable() throws -> Bool { CameraPreview.ultraWideCamera != nil }
-  func floorPlanAvailable() throws -> Bool { RoomPlanSpike.available }
+  func floorPlanAvailable() throws -> Bool { FloorPlan.available }
   func floorPlanEnabled() throws -> Bool { view.floorPlanEnabled }
   func setFloorPlan(enabled: Bool) throws { try view.setFloorPlan(enabled) }
+  func floorPlanCanMap(relativePath: String) throws -> Bool {
+    FloorPlan.available && view.floorPlanCanMap(relativePath)
+  }
+  func startFloorPlanPass(id: String, relativePath: String) throws {
+    guard id.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil, relativePath == "Scans/\(id).mov" else {
+      throw RuntimeError("Invalid scan identifier")
+    }
+    try onMainQueue {
+      guard floorPlanPass == nil else { throw RuntimeError("A floor plan is already being mapped") }
+      guard FloorPlan.available else { throw RuntimeError("Floor plans need iOS 17 and a LiDAR scanner") }
+      try view.checkFloorPlanCanMap(relativePath)
+      let roomURL = try CaptureFiles.roomURL(forRecording: relativePath)
+      let logURL = try CaptureFiles.roomLogURL(forRecording: relativePath)
+      let presenter = try topPresenter(for: "Unable to show the floor plan pass")
+      guard let pass = FloorPlan.makePass(arSession: view.arSession, ownsSession: false, roomURL: roomURL, logURL: logURL, modelURL: nil, onEnd: { [weak self] outcome, message in
+        self?.finishFloorPlanPass(id: id, outcome: outcome, message: message)
+      }) else { throw RuntimeError("Floor plans need iOS 17 and a LiDAR scanner") }
+      FloorPlan.roomBuilding(roomURL)
+      floorPlanPass = pass
+      presenter.present(pass, animated: true)
+    }
+  }
+  func startRoomScan(id: String) throws {
+    guard id.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil else { throw RuntimeError("Invalid scan identifier") }
+    try onMainQueue {
+      guard floorPlanPass == nil else { throw RuntimeError("A room is already being mapped") }
+      guard FloorPlan.available else { throw RuntimeError("Room scans need iOS 17 and a LiDAR scanner") }
+      try view.checkRoomScanCanStart()
+      let relativePath = "Scans/\(id).mov"
+      let roomURL = try CaptureFiles.roomURL(forRecording: relativePath)
+      let logURL = try CaptureFiles.roomLogURL(forRecording: relativePath)
+      let modelURL = try CaptureFiles.roomModelURL(forRecording: relativePath)
+      let presenter = try topPresenter(for: "Unable to show the room scan")
+      // A room-only pass has an AR session of its own, so the plain camera is released first, synchronously.
+      guard let pass = FloorPlan.makePass(arSession: ARSession(), ownsSession: true, roomURL: roomURL, logURL: logURL, modelURL: modelURL, onEnd: { [weak self] outcome, message in
+        self?.finishFloorPlanPass(id: id, outcome: outcome, message: message)
+      }) else { throw RuntimeError("Room scans need iOS 17 and a LiDAR scanner") }
+      view.releaseCameraForRoomScan()
+      FloorPlan.roomBuilding(roomURL)
+      floorPlanPass = pass
+      floorPlanPassIsRoomOnly = true
+      presenter.present(pass, animated: true)
+    }
+  }
+  func roomCounts(relativePath: String) throws -> String? {
+    let url = try CaptureFiles.roomURL(forRecording: relativePath)
+    guard let data = try? Data(contentsOf: url),
+      let room = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+    var counts: [String: Int] = [:]
+    for key in ["walls", "doors", "windows", "openings", "objects", "floors"] {
+      counts[key] = (room[key] as? [Any])?.count ?? 0
+    }
+    let json = try JSONSerialization.data(withJSONObject: counts)
+    return String(data: json, encoding: .utf8)
+  }
+  func roomModelExists(relativePath: String) throws -> Bool {
+    FileManager.default.fileExists(atPath: try CaptureFiles.roomModelURL(forRecording: relativePath).path)
+  }
+  func openRoomModel(relativePath: String) throws {
+    let url = try CaptureFiles.roomModelURL(forRecording: relativePath)
+    guard FileManager.default.fileExists(atPath: url.path) else { throw RuntimeError("The 3D model no longer exists") }
+    try showPreview(url)
+  }
   func capture() throws { view.capture() }
   func startRecording(id: String) throws { try view.startRecording(id: id) }
   func stopRecording() throws { try view.stopRecording() }
@@ -60,6 +128,42 @@ final class HybridCamera: HybridCameraSpec {
     return String(data: data, encoding: .utf8)
   }
 
+  func fileSizes(relativePath: String) throws -> String {
+    let sizes: [String: Int] = [
+      "video": Self.fileSize(try CaptureFiles.recordingURL(relativePath)),
+      "poses": Self.fileSize(try CaptureFiles.posesURL(forRecording: relativePath)),
+      "room": Self.fileSize(try CaptureFiles.roomURL(forRecording: relativePath)),
+      "model": Self.fileSize(try CaptureFiles.roomModelURL(forRecording: relativePath)),
+      "lens": Self.fileSize(try CaptureFiles.lensURL(forRecording: relativePath)),
+    ]
+    let data = try JSONSerialization.data(withJSONObject: sizes)
+    return String(data: data, encoding: .utf8) ?? "{}"
+  }
+
+  func deleteRecording(relativePath: String) throws {
+    try view.checkNotRecording(relativePath: relativePath)
+    let files = [
+      try CaptureFiles.recordingURL(relativePath),
+      try CaptureFiles.posesURL(forRecording: relativePath),
+      try CaptureFiles.lensURL(forRecording: relativePath),
+      try CaptureFiles.roomModelURL(forRecording: relativePath),
+    ]
+    // The room and its log go through the floor-plan bookkeeping. A room still being built must not be written after a
+    // plain delete, and a wait for it must be answered. discardRoom runs on main and queues the removal behind any write
+    // already on its way, so this waits for main and then removes the files.
+    let room = try CaptureFiles.roomURL(forRecording: relativePath)
+    let log = try CaptureFiles.roomLogURL(forRecording: relativePath)
+    let discardRoom = { FloorPlan.discardRoom(room, log: log) }
+    if Thread.isMainThread { discardRoom() } else { DispatchQueue.main.sync(execute: discardRoom) }
+    for file in files where FileManager.default.fileExists(atPath: file.path) {
+      try FileManager.default.removeItem(at: file)
+    }
+  }
+
+  private static func fileSize(_ url: URL) -> Int {
+    (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+  }
+
   func roomExists(relativePath: String) throws -> Bool {
     FileManager.default.fileExists(atPath: try CaptureFiles.roomURL(forRecording: relativePath).path)
   }
@@ -68,7 +172,7 @@ final class HybridCamera: HybridCameraSpec {
     let room = try CaptureFiles.roomURL(forRecording: relativePath)
     return .async {
       await withCheckedContinuation { continuation in
-        DispatchQueue.main.async { RoomPlanSpike.whenRoomSettled(room) { continuation.resume(returning: $0) } }
+        DispatchQueue.main.async { FloorPlan.whenRoomSettled(room) { continuation.resume(returning: $0) } }
       }
     }
   }
@@ -130,15 +234,36 @@ final class HybridCamera: HybridCameraSpec {
   }
 
   private func showPreview(_ url: URL) throws {
-    guard let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-      .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController else {
-      throw RuntimeError("Unable to show photo")
-    }
-    var presenter = root
-    while let next = presenter.presentedViewController { presenter = next }
+    let presenter = try topPresenter(for: "Unable to show photo")
     let controller = PhotoPreviewController(url: url)
     previewController = controller
     presenter.present(controller, animated: true)
+  }
+
+  /// The topmost screen, to present over. Main queue only.
+  private func topPresenter(for failure: String) throws -> UIViewController {
+    guard let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+      .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController else {
+      throw RuntimeError(failure)
+    }
+    var top = root
+    while let next = top.presentedViewController { top = next }
+    return top
+  }
+
+  /// Sends the pass's one terminal event to JS, then lets the next pass start. Main queue only.
+  private func finishFloorPlanPass(id: String, outcome: String, message: String?) {
+    floorPlanPass = nil
+    let resumeCamera = floorPlanPassIsRoomOnly
+    floorPlanPassIsRoomOnly = false
+    let types = ["saved": "roomSaved", "skipped": "roomSkipped", "failed": "roomFailed"]
+    var event: [String: Any] = ["type": types[outcome] ?? "roomFailed", "id": id]
+    if let message { event["message"] = message }
+    if let data = try? JSONSerialization.data(withJSONObject: event), let json = String(data: data, encoding: .utf8) {
+      do { try onFloorPlanEvent?.callSync(json) }
+      catch { NSLog("Floor plan callback failed: %@", String(describing: error)) }
+    }
+    if resumeCamera { view.resumeCameraAfterRoomScan() }
   }
 }
 
@@ -267,15 +392,47 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)
   }
 
-  /// The floor plan (RoomPlan) choice, remembered between launches. Off by default: it costs battery and heat.
-  var floorPlanEnabled: Bool { UserDefaults.standard.bool(forKey: Self.floorPlanKey) && RoomPlanSpike.available }
+  /// The floor plan choice, remembered between launches. Off by default: it costs battery and heat. A preference only:
+  /// RoomPlan runs later, in a pass the owner starts after a walk.
+  var floorPlanEnabled: Bool { UserDefaults.standard.bool(forKey: Self.floorPlanKey) && FloorPlan.available }
   nonisolated static let floorPlanKey = "floorPlanEnabled"
 
   func setFloorPlan(_ enabled: Bool) throws {
     guard recordingId == nil else { throw RuntimeError("Wait for the recording to finish before changing the floor plan") }
-    if enabled, !RoomPlanSpike.available { throw RuntimeError("Floor plans need iOS 17 and a LiDAR scanner") }
+    if enabled, !FloorPlan.available { throw RuntimeError("Floor plans need iOS 17 and a LiDAR scanner") }
     UserDefaults.standard.set(enabled, forKey: Self.floorPlanKey)
-    recorder.setFloorPlan(enabled)
+  }
+
+  /// The AR session the scan was walked in, which a floor-plan pass maps on.
+  var arSession: ARSession { recorder.session }
+
+  func floorPlanCanMap(_ relativePath: String) -> Bool { recorder.floorPlanCanMap(relativePath) }
+
+  func checkFloorPlanCanMap(_ relativePath: String) throws {
+    guard recordingId == nil else { throw RuntimeError("Wait for the recording to finish before mapping the floor plan") }
+    guard floorPlanCanMap(relativePath) else {
+      throw RuntimeError("This scan can only be mapped in the camera session that recorded it. Scan the room again to add a floor plan.")
+    }
+  }
+
+  /// A room-only scan needs the plain camera's session released and no ARKit walk running.
+  func checkRoomScanCanStart() throws {
+    guard recordingId == nil, active, !scanMode, !takingPhoto else {
+      throw RuntimeError("Start the room scan from the camera with nothing recording")
+    }
+  }
+
+  /// Releases the plain camera so a room-only pass can use it. Synchronous, so the pass does not start before it is free.
+  func releaseCameraForRoomScan() {
+    sessionQueue.sync { [session] in if session.isRunning { session.stopRunning() } }
+  }
+
+  /// Starts the plain camera again after a room-only pass, when the screen is still the camera's Room choice.
+  func resumeCameraAfterRoomScan() {
+    guard active, !scanMode else { return }
+    ready = false
+    show("Starting camera…")
+    requestCamera()
   }
 
   /// Chooses the lens the plain camera uses. ARKit can't be pointed at the ultra-wide camera, so scan mode ignores it.
@@ -345,10 +502,8 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
       view.preferredFramesPerSecond = 30
       view.antialiasingMode = .none
       view.isUserInteractionEnabled = false
-      // ARKit's tracked feature points as small dots: the landmarks reconstruction will also rely on, so a dark or
-      // plain area shows few. ARKit draws them itself, at almost no cost. The SDK in use does not expose
-      // ARSCNDebugOptions.showFeaturePoints to Swift (it imports as Int), so this is its raw bit (1 << 30).
-      view.debugOptions = SCNDebugOptions(rawValue: 1 << 30)
+      // No feature point dots: they were a debug overlay (SCNDebugOptions 1 << 30) that cluttered the scan screen, large in
+      // portrait. Tracking does not depend on drawing them; the hints on the screen cover what they showed.
       insertSubview(view, at: 0)
       arView = view
     }
@@ -487,7 +642,7 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     recordingStoppedAt = nil
     interrupted = false
     if scanMode {
-      recorder.begin(id: id, url: url, posesURL: posesURL, roomURL: roomURL, roomLogURL: roomLogURL, transform: recordingTransform())
+      recorder.begin(id: id, url: url, posesURL: posesURL, roomURL: roomURL, roomLogURL: roomLogURL, transform: recordingTransform(), floorPlan: floorPlanEnabled)
       return
     }
     let orientation = interfaceOrientation
@@ -523,6 +678,13 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     ]
     guard let data = try? JSONSerialization.data(withJSONObject: lens) else { return }
     try? data.write(to: url, options: .atomic)
+  }
+
+  /// Refuses to delete the recording the camera is writing now; its files are still being filled.
+  func checkNotRecording(relativePath: String) throws {
+    if let recordingId, "Scans/\(recordingId).mov" == relativePath {
+      throw RuntimeError("Recording is still in progress")
+    }
   }
 
   func stopRecording() throws {

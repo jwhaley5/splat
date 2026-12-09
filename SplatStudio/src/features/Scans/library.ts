@@ -52,7 +52,8 @@ export const mergeLibrary = (
 ): ScanListing[] => {
     const byId = new Map(cloud.map((row) => [row.id, row]));
     const merged: ScanListing[] = local.map((scan) => {
-        const row = byId.get(scan.id);
+        // A held scan has never been sent, so nothing in the cloud list can describe it.
+        const row = scan.send_state === "held" ? undefined : byId.get(scan.id);
         const name = pendingNames.get(scan.id) ?? (row?.name || scan.name);
         if (!row) {
             return { ...scan, name, cloudOnly: false, dimensions_json: null };
@@ -88,10 +89,12 @@ export const cloudOnlyScan = (row: CloudScanRow): ScanListing => ({
     id: row.id,
     name: row.name || "Scan",
     created_at: row.created_at,
+    kind: "splat",
     status: "complete",
     relative_path: "",
     duration_seconds: row.duration_seconds,
     error: null,
+    send_state: "sent",
     remote_state: toRemoteState(row.state),
     remote_stage: row.stage,
     remote_message: null,

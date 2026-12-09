@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { CameraHost } from "app-camera";
 import { Text, useSafeAreaInsets, View } from "nitro-ui-renderer";
 import { CaptureButton } from "@/components/Camera/CaptureButton";
 import { CloseButton } from "@/components/Camera/CloseButton";
 import { SegmentedControl } from "@/components/Camera/SegmentedControl";
 import { StatusPill } from "@/components/Camera/StatusPill";
+import { Button } from "@/components/Button";
+import { Pressable } from "@/components/Pressable";
 import { useCamera } from "@/cameras";
 import { useIsLandscape } from "@/components/useIsLandscape";
 import { useRootNavigation } from "@/navigation/types";
@@ -16,8 +19,10 @@ import {
     useCameraStatus,
 } from "../api/useCameraStatus";
 import { useCaptureMode } from "../api/useCaptureMode";
+import { useRoomScan } from "../api/useRoomScan";
 import { useScanRecorder } from "../api/useScanRecorder";
 import type { CaptureKind, CaptureSource, ScanLens } from "../types";
+import { chooseNotice, trackingHint } from "./hints";
 import { TrackingHint } from "./TrackingHint";
 
 const { colors } = theme;
@@ -37,18 +42,31 @@ const lenses: { value: ScanLens; label: string }[] = [
     { value: "ultraWide", label: "0.5x" },
 ];
 
-const UNSETTLED_TRACKING = new Set(["initializing", "relocalizing", "notAvailable"]);
+const UNSETTLED_TRACKING = new Set([
+    "initializing",
+    "relocalizing",
+    "notAvailable",
+]);
 
 const floorPlanOptions: { value: "off" | "on"; label: string }[] = [
     { value: "off", label: "Splat only" },
     { value: "on", label: "+ Floor plan" },
 ];
 
-// What the choice does, in one or two lines under it.
+// What the choice does, in one or two lines. Shown when the choice is first turned on, then from the info button.
 const FLOOR_PLAN_NOTE = {
     on: "RoomPlan also maps the walls, doors, windows and furniture with LiDAR, in the same space as the splat. Uses more battery.",
     off: "Records the video and camera path for the splat only. Turn on to also map a floor plan with LiDAR.",
 };
+
+const NOTE_MILLISECONDS = 10000;
+
+// What the Room choice does, shown in place of the camera status while it is selected.
+const ROOM_HINT = "Maps the room with Apple's guide. No video is recorded.";
+
+// Remembered for this run of the app, as the capture mode is (useCaptureMode), so the explanation is not repeated
+// each time the scan screen opens.
+let floorPlanNoteSeen = false;
 
 export const ScanCamera = () => {
     const camera = useCamera();
@@ -67,16 +85,42 @@ export const ScanCamera = () => {
         setSource,
         setLens,
     } = useCaptureMode(camera);
-    const { phase, tracking, failure, start, finish } = useScanRecorder(camera);
+    const { phase, tracking, failure, offerError, start, finish, mapNow, notNow } =
+        useScanRecorder(camera);
+    const roomScan = useRoomScan(camera);
+    const [noteOpen, setNoteOpen] = useState(false);
+
+    useEffect(() => {
+        const timer = noteOpen
+            ? setTimeout(() => setNoteOpen(false), NOTE_MILLISECONDS)
+            : undefined;
+        return () => clearTimeout(timer);
+    }, [noteOpen]);
 
     const photo = kind === "photo";
-    const plainCamera = photo || source === "camera";
+    const room = kind === "room";
+    const scanKind = kind === "scan";
+    // Room scans use the plain camera's preview, not ARKit's, so they count as plain for the tracking hints.
+    const plainCamera = photo || room || (scanKind && source === "camera");
     const recording = phase === "recording";
-    const busy = phase === "starting" || recording || phase === "saving";
+    // The floor-plan question and the pass itself hold the screen like a recording does: nothing else can start.
+    const offering = phase === "offer";
+    const mapping = phase === "mapping";
+    const roomBusy =
+        roomScan.phase === "mapping" || roomScan.phase === "saving";
+    const busy =
+        phase === "starting" ||
+        recording ||
+        phase === "saving" ||
+        offering ||
+        mapping ||
+        roomBusy;
     const cameraProblem = isCameraProblem(status) ? status : "";
-    const problem = photo
-        ? cameraProblem
-        : failure || (phase === "idle" ? cameraProblem : "");
+    const problem = room
+        ? roomScan.failure || (roomScan.phase === "idle" ? cameraProblem : "")
+        : photo
+          ? cameraProblem
+          : failure || (phase === "idle" ? cameraProblem : "");
     // An ARKit scan waits for tracking to settle: frames recorded while ARKit initialises have no usable pose, and the
     // world can re-anchor in the first seconds (a 1.9 m jump in the first scan with RoomPlan, 2026-12-07). The
     // "Hold steady…" hint already says why. Quality hints (blurry, too dark) only advise.
@@ -89,151 +133,253 @@ export const ScanCamera = () => {
         phase === "saving" ||
         trackingSettling;
     const landscape = useIsLandscape();
+    const trackingText =
+        scanKind &&
+        source === "arkit" &&
+        (recording || tracking === "tooDark" || trackingSettling)
+            ? trackingHint(tracking)
+            : undefined;
+    const notice = chooseNotice({
+        problem: problem !== "",
+        photoStatus: (photo || room) && status !== STARTING,
+        trackingText,
+        sideways: scanKind && !landscape && !busy,
+    });
     const startRecording = () =>
         void start(
             source === "camera" && lens === "ultraWide" ? "0.5x" : undefined,
         );
+    const kindOptions = floorPlanAvailable
+        ? [...kinds, { value: "room" as const, label: "Room" }]
+        : kinds;
+    const chooseFloorPlan = (value: "off" | "on") => {
+        setFloorPlan(value === "on");
+        if (value === "on" && !floorPlanNoteSeen) {
+            floorPlanNoteSeen = true;
+            setNoteOpen(true);
+        }
+    };
 
-    // The controls live in one rail on the right edge in every orientation, so they stay under the right thumb
-    // when the phone is held sideways, which is how scans come out best.
+    // Two zones, so nothing can overlap. The top band holds the close button, one compact stack of mode controls
+    // on the right, and then the single hint line, full width under them. The bottom rail holds only Record and the
+    // Photo | Scan switch. The rail is sized by its own content, so the hint never sits over it.
     return (
         <View {...styles.screen}>
             <CameraHost camera={camera} layout={{ flex: 1 }} />
             <View
-                isUserInteractionEnabled={false}
                 layout={{
-                    ...styles.hint.layout,
-                    top: insets.top + 12,
-                    left: insets.left + 72,
-                    right: insets.right + 120,
-                }}
-            >
-                {photo && !problem && status !== STARTING && (
-                    <StatusPill label={status} />
-                )}
-                {/* Light can be fixed before recording starts, so that hint shows early, and so does "Hold steady…" while
-                    Record waits for tracking; the rest only while recording. */}
-                {!photo &&
-                    source === "arkit" &&
-                    (recording || tracking === "tooDark" || trackingSettling) && (
-                        <TrackingHint tracking={tracking} />
-                    )}
-            </View>
-            {!photo && !landscape && !busy && problem === "" && (
-                // Bottom-left, clear of the close button and the right rail, and free to wrap on narrow phones.
-                <View
-                    isUserInteractionEnabled={false}
-                    layout={{
-                        position: "absolute",
-                        left: insets.left + 16,
-                        right: insets.right + 120,
-                        bottom: insets.bottom + 16,
-                        alignItems: "flex-start",
-                    }}
-                >
-                    <StatusPill
-                        label="Turn your phone sideways for a better scan"
-                        tone="busy"
-                    />
-                </View>
-            )}
-            {!busy && (
-                <View
-                    layout={{
-                        position: "absolute",
-                        top: insets.top + 8,
-                        left: insets.left + 16,
-                    }}
-                >
-                    <CloseButton onPress={() => navigation.goBack()} />
-                </View>
-            )}
-            {problem !== "" && (
-                <View
-                    isUserInteractionEnabled={false}
-                    style={styles.problem.style}
-                    layout={{
-                        ...styles.problem.layout,
-                        left: insets.left + 16,
-                        right: insets.right + 120,
-                        bottom: insets.bottom + 16,
-                    }}
-                >
-                    <Text
-                        color={colors.dangerText}
-                        fontSize={14}
-                        lineHeight={20}
-                    >
-                        {problem}
-                    </Text>
-                </View>
-            )}
-            <View
-                layout={{
-                    ...styles.rail.layout,
+                    position: "absolute",
                     top: insets.top + 8,
-                    bottom: insets.bottom + 16,
+                    left: insets.left + 16,
                     right: insets.right + 16,
                 }}
             >
-                <View layout={{ alignItems: "flex-end" }}>
-                    {!busy && !photo && (
-                        <SegmentedControl
-                            options={sources}
-                            value={source}
-                            onChange={setSource}
-                        />
+                <View
+                    layout={{ flexDirection: "row", alignItems: "flex-start" }}
+                >
+                    {!busy && (
+                        <CloseButton onPress={() => navigation.goBack()} />
                     )}
-                    {!busy && plainCamera && lensAvailable && (
-                        <View layout={{ marginTop: photo ? 0 : 8 }}>
+                    <View layout={{ flex: 1 }} />
+                    <View layout={{ alignItems: "flex-end" }}>
+                        {!busy && scanKind && (
                             <SegmentedControl
-                                options={lenses}
-                                value={lens}
-                                onChange={setLens}
+                                compact
+                                options={sources}
+                                value={source}
+                                onChange={setSource}
                             />
-                        </View>
-                    )}
-                    {!busy && !photo && source === "arkit" && floorPlanAvailable && (
-                        <View layout={{ marginTop: 8, alignItems: "flex-end" }}>
-                            <SegmentedControl
-                                options={floorPlanOptions}
-                                value={floorPlan ? "on" : "off"}
-                                onChange={(value) => setFloorPlan(value === "on")}
-                            />
+                        )}
+                        {!busy && plainCamera && !room && lensAvailable && (
+                            <View layout={{ marginTop: photo ? 0 : 6 }}>
+                                <SegmentedControl
+                                    compact
+                                    options={lenses}
+                                    value={lens}
+                                    onChange={setLens}
+                                />
+                            </View>
+                        )}
+                        {!busy &&
+                            scanKind &&
+                            source === "arkit" &&
+                            floorPlanAvailable && (
+                                <View
+                                    layout={{
+                                        marginTop: 6,
+                                        alignItems: "flex-end",
+                                    }}
+                                >
+                                    <View
+                                        layout={{
+                                            flexDirection: "row",
+                                            alignItems: "center",
+                                        }}
+                                    >
+                                        <SegmentedControl
+                                            compact
+                                            options={floorPlanOptions}
+                                            value={floorPlan ? "on" : "off"}
+                                            onChange={chooseFloorPlan}
+                                        />
+                                        <Pressable
+                                            onPress={() =>
+                                                setNoteOpen(!noteOpen)
+                                            }
+                                            style={styles.info.style}
+                                            layout={styles.info.layout}
+                                        >
+                                            <Text
+                                                color={colors.text}
+                                                fontSize={13}
+                                                fontWeight="semibold"
+                                            >
+                                                i
+                                            </Text>
+                                        </Pressable>
+                                    </View>
+                                    {noteOpen && (
+                                        <View
+                                            isUserInteractionEnabled={false}
+                                            style={styles.note.style}
+                                            layout={styles.note.layout}
+                                        >
+                                            <Text
+                                                color={colors.textMuted}
+                                                fontSize={12}
+                                                lineHeight={16}
+                                            >
+                                                {floorPlan
+                                                    ? FLOOR_PLAN_NOTE.on
+                                                    : FLOOR_PLAN_NOTE.off}
+                                            </Text>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
+                    </View>
+                </View>
+                {notice !== null && (
+                    <View
+                        isUserInteractionEnabled={false}
+                        layout={{ alignItems: "center", marginTop: 10 }}
+                    >
+                        {notice === "problem" && (
                             <View
-                                isUserInteractionEnabled={false}
-                                style={styles.note.style}
-                                layout={styles.note.layout}
+                                style={styles.problem.style}
+                                layout={styles.problem.layout}
                             >
-                                <Text color={colors.textMuted} fontSize={12} lineHeight={16}>
-                                    {floorPlan ? FLOOR_PLAN_NOTE.on : FLOOR_PLAN_NOTE.off}
+                                <Text
+                                    color={colors.dangerText}
+                                    fontSize={14}
+                                    lineHeight={20}
+                                >
+                                    {problem}
                                 </Text>
                             </View>
-                        </View>
-                    )}
-                </View>
-                <CaptureButton
-                    mode={photo ? "photo" : "record"}
-                    active={recording}
-                    disabled={unavailable}
-                    onPress={
-                        photo
-                            ? () => camera.capture()
-                            : recording
-                              ? finish
-                              : startRecording
-                    }
-                />
-                <View layout={{ alignItems: "flex-end", minHeight: 36 }}>
-                    {!busy && (
-                        <SegmentedControl
-                            options={kinds}
-                            value={kind}
-                            onChange={setKind}
-                        />
-                    )}
-                </View>
+                        )}
+                        {notice === "photoStatus" && (
+                            <StatusPill label={room ? ROOM_HINT : status} />
+                        )}
+                        {notice === "tracking" && trackingText && (
+                            <TrackingHint text={trackingText} />
+                        )}
+                        {notice === "sideways" && (
+                            <StatusPill
+                                label="Turn your phone sideways for a better scan"
+                                tone="busy"
+                            />
+                        )}
+                    </View>
+                )}
             </View>
+            {offering && (
+                <View
+                    layout={{
+                        position: "absolute",
+                        left: insets.left + 16,
+                        right: insets.right + 16,
+                        bottom: insets.bottom + 16,
+                    }}
+                >
+                    <View
+                        style={styles.offer.style}
+                        layout={styles.offer.layout}
+                    >
+                        <Text
+                            color={colors.text}
+                            fontSize={16}
+                            lineHeight={22}
+                            fontWeight="semibold"
+                        >
+                            Scan saved. Map the floor plan now? About 30-60 s.
+                        </Text>
+                        {offerError !== "" && (
+                            <Text
+                                color={colors.dangerText}
+                                fontSize={13}
+                                lineHeight={18}
+                                layout={{ marginTop: 8 }}
+                            >
+                                {offerError}
+                            </Text>
+                        )}
+                        <View
+                            layout={{ flexDirection: "row", marginTop: 14 }}
+                        >
+                            <View layout={{ flex: 1, marginRight: 8 }}>
+                                <Button
+                                    title="Not now"
+                                    variant="secondary"
+                                    onPress={notNow}
+                                />
+                            </View>
+                            <View layout={{ flex: 1, marginLeft: 8 }}>
+                                <Button title="Map now" onPress={mapNow} />
+                            </View>
+                        </View>
+                    </View>
+                </View>
+            )}
+            {!offering && !mapping && !roomBusy && (
+                <View
+                    layout={{
+                        ...styles.rail.layout,
+                        bottom: insets.bottom + 16,
+                        right: insets.right + 16,
+                    }}
+                >
+                    <CaptureButton
+                        mode={photo ? "photo" : "record"}
+                        active={recording}
+                        disabled={unavailable}
+                        onPress={
+                            photo
+                                ? () => camera.capture()
+                                : room
+                                  ? roomScan.start
+                                  : recording
+                                    ? finish
+                                    : startRecording
+                        }
+                    />
+                    <View
+                        layout={{
+                            alignItems: "flex-end",
+                            minHeight: 36,
+                            marginTop: 12,
+                        }}
+                    >
+                        {!busy && (
+                            <SegmentedControl
+                                options={kindOptions}
+                                value={kind}
+                                onChange={setKind}
+                            />
+                        )}
+                    </View>
+                </View>
+            )}
         </View>
     );
 };
@@ -243,12 +389,6 @@ const styles = StyleSheet.create({
         style: { background: "#000000" },
         layout: { flex: 1 },
     },
-    hint: {
-        layout: {
-            position: "absolute",
-            alignItems: "center",
-        },
-    },
     problem: {
         style: {
             background: colors.overlay,
@@ -256,12 +396,11 @@ const styles = StyleSheet.create({
             cornerRadius: theme.radii.md,
         },
         layout: {
-            position: "absolute",
             padding: 14,
             borderWidth: 1,
         },
     },
-    // The floor plan explanation: the same dark panel as other messages over the camera, narrow enough for the rail.
+    // The floor plan explanation, under the floor plan row and right-aligned with it, as narrow as the stack.
     note: {
         style: {
             background: colors.overlay,
@@ -270,17 +409,44 @@ const styles = StyleSheet.create({
         },
         layout: {
             marginTop: 6,
-            maxWidth: 220,
+            maxWidth: 240,
             paddingHorizontal: 10,
             paddingVertical: 8,
             borderWidth: 1,
+        },
+    },
+    // The "i" next to the floor plan choice: the same height as its segments, so the stack stays even.
+    info: {
+        style: {
+            background: colors.overlay,
+            borderColor: colors.overlayBorder,
+            cornerRadius: 16,
+        },
+        layout: {
+            width: 31,
+            height: 31,
+            marginLeft: 6,
+            borderWidth: 1,
+            alignItems: "center",
+            justifyContent: "center",
         },
     },
     rail: {
         layout: {
             position: "absolute",
             alignItems: "flex-end",
-            justifyContent: "space-between",
+        },
+    },
+    // The floor-plan question after a walk: one panel across the bottom, sized by its own text and buttons.
+    offer: {
+        style: {
+            background: colors.overlay,
+            borderColor: colors.overlayBorder,
+            cornerRadius: theme.radii.md,
+        },
+        layout: {
+            padding: 16,
+            borderWidth: 1,
         },
     },
 });

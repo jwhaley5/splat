@@ -20,8 +20,14 @@ export declare class Camera extends View {
   floorPlanAvailable(): boolean
   /** Whether the floor plan is on, as last chosen (remembered between launches). Off by default. */
   floorPlanEnabled(): boolean
-  /** Turns the floor plan on or off for ARKit scans. While on, RoomPlan runs from the moment the preview opens and saves `<id>.room.json` beside the recording when it ends. Throws while recording. */
+  /** Called with JSON `{type: "roomSaved" | "roomSkipped" | "roomFailed", id, message?}` when a floor-plan pass ends. Each pass sends exactly one. */
+  onFloorPlanEvent?: (event: string) => void
+  /** Turns the floor plan on or off for ARKit scans. A preference only: RoomPlan never runs during the walk. When a scan is stopped with it on, the scan screen offers a floor-plan pass for it. Throws while recording. */
   setFloorPlan(enabled: boolean): void
+  /** Whether a scan can still be mapped: it was recorded in the AR session that is still the current one (not reopened, relaunched or interrupted since). */
+  floorPlanCanMap(relativePath: string): boolean
+  /** Presents the guided RoomPlan pass (Apple's RoomCaptureView on the scan's own AR session), which saves `<id>.room.json` beside the recording when the owner saves it. Throws while recording or another pass is showing, or when the scan can no longer be mapped. */
+  startFloorPlanPass(id: string, relativePath: string): void
   capture(): void
   startRecording(id: string): void
   stopRecording(): void
@@ -30,14 +36,26 @@ export declare class Camera extends View {
   posesExist(relativePath: string): boolean
   /** The lens report (JSON) saved beside a Camera-source recording: field of view, lens and format size. Undefined for ARKit scans, whose pose file carries the intrinsics. */
   lensInfo(relativePath: string): string | undefined
+  /** The size in bytes of each file saved for a recording, as JSON: `video`, `poses`, `room`, `model` and `lens`. A missing file counts as 0. */
+  fileSizes(relativePath: string): string
+  /** Deletes a recording and every file saved beside it (poses, room, RoomPlan log and lens report). Missing files are skipped. */
+  deleteRecording(relativePath: string): void
   /** Whether RoomPlan's room (`<id>.room.json`) was saved beside the recording, i.e. it was made with the floor plan on. */
   roomExists(relativePath: string): boolean
-  /** Resolves once the room for a recording is settled: "saved" (`<id>.room.json` is there), "failed" (RoomPlan could not build or save it) or "none" (no floor plan for this recording, or it was discarded). RoomPlan builds the room a few seconds after the recording ends; without the floor plan this resolves at once. */
+  /** Resolves with "saved" (`<id>.room.json` is there), "skipped" (the owner left the pass), "failed" (the pass or the save failed) or "none" (no pass was run for this recording, or it was discarded). Waits only while a pass is running; otherwise it answers at once. */
   waitForRoom(relativePath: string): Promise<string>
   /** PUTs the room saved beside a recording to a presigned HTTPS URL. Resolves once the server accepts it. */
   uploadRoom(relativePath: string, url: string): Promise<void>
   /** PUTs a saved scan's video, or its pose file, to a presigned HTTPS URL. Resolves once the server accepts it. */
   uploadScanFile(relativePath: string, poses: boolean, url: string): Promise<void>
+  /** Starts a room-only pass: Apple's RoomCaptureView on its own AR session, with no video, for a room with no walk. Ends with one onFloorPlanEvent for `id`; a saved room is `<id>.room.json` and a 3D model `<id>.room.usdz`. Throws while recording, while another pass is up, or without LiDAR. */
+  startRoomScan(id: string): void
+  /** The walls, doors, windows, openings, objects and floors in a saved room, counted, as JSON. Undefined when there is no room file. */
+  roomCounts(relativePath: string): string | undefined
+  /** Whether a room-only scan's 3D model (`<id>.room.usdz`) was saved. */
+  roomModelExists(relativePath: string): boolean
+  /** Opens a room-only scan's 3D model in Quick Look, which can also share it. Throws when the model is missing. */
+  openRoomModel(relativePath: string): void
   /** Opens an HTTPS URL in the system browser. */
   openUrl(url: string): void
   openRecording(relativePath: string): void

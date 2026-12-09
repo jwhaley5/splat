@@ -4,6 +4,7 @@ import { cloudOnlyScan } from "../library";
 import type { ScanDetails } from "../types";
 import { accountReady } from "./accountScope";
 import { getScanStore } from "./getScanStore";
+import { scanFileExists } from "../room";
 
 export const useScan = (id: string) => {
     const camera = useCamera();
@@ -18,7 +19,7 @@ export const useScan = (id: string) => {
                 scan: { ...local, name: pending ?? (cloud?.name || local.name) },
                 available:
                     local.status === "complete" &&
-                    camera.recordingExists(local.relative_path),
+                    scanFileExists(camera, local.kind, local.relative_path),
                 cloudOnly: false,
                 dimensions_json: cloud?.dimensions ?? null,
             };

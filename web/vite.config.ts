@@ -1,9 +1,10 @@
 import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-    plugins: [react(), tailwindcss()],
+    plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
     server: {
         // Cognito accepts plain-http sign-in callbacks only for localhost, so not 127.0.0.1.
         host: "localhost",

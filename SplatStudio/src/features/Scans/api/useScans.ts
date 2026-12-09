@@ -5,6 +5,7 @@ import { accountReady } from "./accountScope";
 import { syncCloudScans } from "./cloudSync";
 import { getScanStore } from "./getScanStore";
 import { subscribeLibrary } from "./libraryEvents";
+import { scanFileExists } from "../room";
 
 /**
  * The library: scans recorded on this device plus the user's scans in the cloud. It shows what is saved
@@ -25,8 +26,8 @@ export const useScans = () => {
         try {
             await accountReady();
             const store = await getScanStore();
-            const list = await store.listLibrary((path) =>
-                camera.recordingExists(path),
+            const list = await store.listLibrary((path, kind) =>
+                scanFileExists(camera, kind, path),
             );
             if (mine === latest.current) {
                 setData(list);

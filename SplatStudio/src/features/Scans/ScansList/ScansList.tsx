@@ -2,16 +2,10 @@ import { ScrollView, ScrollViewContent, Text } from "nitro-ui-renderer";
 import { EmptyState } from "@/components/Brand";
 import { theme } from "@/theme";
 import { useScans } from "../api/useScans";
-import type { ScanListing } from "../types";
+import { listSummary } from "../format";
 import { ScanCard } from "./ScanCard";
 
 const { colors } = theme;
-
-const summary = (scans: ScanListing[]) => {
-    const ready = scans.filter((scan) => scan.remote_state === "ready").length;
-    const count = `${scans.length} ${scans.length === 1 ? "scan" : "scans"}`;
-    return ready > 0 ? `${count}  ·  ${ready} ready` : count;
-};
 
 export const ScansList = () => {
     const { data, isLoading, isError, error, syncing, syncFailed } =
@@ -44,7 +38,7 @@ export const ScansList = () => {
                         fontSize={13}
                         layout={{ marginBottom: 12, marginLeft: 4 }}
                     >
-                        {summary(data)}
+                        {listSummary(data)}
                         {syncing ? "  ·  Refreshing…" : ""}
                     </Text>
                 )}

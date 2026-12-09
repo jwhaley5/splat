@@ -3,10 +3,20 @@ import type { Camera } from "app-camera";
 import { useRootNavigation } from "@/navigation/types";
 import type { RecordingEvent } from "../types";
 import { getScanStore } from "./getScanStore";
-import { uploadScan } from "./uploadScan";
+import {
+    offersFloorPlan,
+    onFloorPlanEnd,
+    recordingPath,
+} from "./floorPlan";
 
 export type RecorderPhase =
-    "idle" | "starting" | "recording" | "saving" | "failed";
+    | "idle"
+    | "starting"
+    | "recording"
+    | "saving"
+    | "offer"
+    | "mapping"
+    | "failed";
 
 const newScanId = () =>
     `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -19,21 +29,11 @@ const markFailed = async (id: string, error: unknown) => {
     }
 };
 
-const startUpload = async (camera: Camera, id: string) => {
-    try {
-        const scan = await (await getScanStore()).get(id);
-        if (scan) {
-            await uploadScan(camera, scan);
-        }
-    } catch {
-        // uploadScan already recorded the failure for the Review screen.
-    }
-};
-
 export const useScanRecorder = (camera: Camera) => {
     const navigation = useRootNavigation();
     const [phase, setPhase] = useState<RecorderPhase>("idle");
     const [failure, setFailure] = useState("");
+    const [offerError, setOfferError] = useState("");
     const [tracking, setTracking] = useState("initializing");
     // Native callbacks outlive renders, so they read the phase and scan from refs.
     const phaseRef = useRef<RecorderPhase>("idle");
@@ -49,6 +49,12 @@ export const useScanRecorder = (camera: Camera) => {
         setFailure(message);
     };
 
+    // The scan is held on this phone until the owner sends it from Review, so leaving here never uploads anything.
+    const leaveForReview = (id: string) => {
+        changePhase("idle");
+        navigation.navigate("Review", { id });
+    };
+
     useEffect(() => {
         camera.onTrackingChange = setTracking;
         camera.onRecordingEvent = (data) => {
@@ -60,13 +66,17 @@ export const useScanRecorder = (camera: Camera) => {
             getScanStore()
                 .then((store) => store.applyRecordingEvent(event))
                 .then(() => {
-                    if (event.type === "finished") {
-                        changePhase("idle");
-                        void startUpload(camera, event.id);
-                        navigation.navigate("Review", { id: event.id });
-                    } else {
+                    if (event.type !== "finished") {
                         fail(event.message ?? "Recording failed.");
+                        return;
                     }
+                    scanIdRef.current = event.id;
+                    if (offersFloorPlan(event, camera.floorPlanAvailable())) {
+                        setOfferError("");
+                        changePhase("offer");
+                        return;
+                    }
+                    leaveForReview(event.id);
                 })
                 .catch((error) =>
                     fail(`Could not save scan status: ${String(error)}`),
@@ -75,6 +85,7 @@ export const useScanRecorder = (camera: Camera) => {
         return () => {
             camera.onTrackingChange = undefined;
             camera.onRecordingEvent = undefined;
+            camera.onFloorPlanEvent = undefined;
         };
     }, [camera, navigation]);
 
@@ -115,5 +126,40 @@ export const useScanRecorder = (camera: Camera) => {
         }
     };
 
-    return { phase, tracking, failure, start, finish };
+    /** Maps the floor plan for the scan just walked. The pass's one outcome sends the owner on to Review. */
+    const mapNow = () => {
+        const id = scanIdRef.current;
+        if (phaseRef.current !== "offer" || id === undefined) {
+            return;
+        }
+        setOfferError("");
+        changePhase("mapping");
+        camera.onFloorPlanEvent = onFloorPlanEnd(id, () => leaveForReview(id));
+        try {
+            camera.startFloorPlanPass(id, recordingPath(id));
+        } catch (error) {
+            camera.onFloorPlanEvent = undefined;
+            changePhase("offer");
+            setOfferError(`Could not map the floor plan: ${String(error)}`);
+        }
+    };
+
+    const notNow = () => {
+        const id = scanIdRef.current;
+        if (phaseRef.current !== "offer" || id === undefined) {
+            return;
+        }
+        leaveForReview(id);
+    };
+
+    return {
+        phase,
+        tracking,
+        failure,
+        offerError,
+        start,
+        finish,
+        mapNow,
+        notNow,
+    };
 };

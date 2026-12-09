@@ -38,7 +38,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     var lastTimestamp: TimeInterval = -1
     var duration: TimeInterval = 0
     var frames = 0
-    /// Whether RoomPlan was mapping the room for this recording, for the log line at the end.
+    /// Whether the floor plan was on when the walk began: the scan screen offers a floor-plan pass for it after Stop.
     var floorPlan = false
     /// The video file is being set up on `writerQueue`; frames before it is ready are skipped.
     var preparing = false
@@ -67,11 +67,14 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   /// The camera image's size and pixel format, learned from preview frames so a file can be prepared at once.
   private var cameraFormat: (width: Int, height: Int, format: OSType)?
   private var recording: Recording?
-  /// RoomPlan running on this session, when the floor plan is on. Main queue only.
-  private var roomSpike: RoomPlanSpikeHandle?
-  /// Whether the floor plan is on, and whether the session is running (so turning it on starts RoomPlan at once). Main.
-  private var floorPlan = UserDefaults.standard.bool(forKey: CameraPreview.floorPlanKey)
+  /// Whether the session is running. Main queue only.
   private var running = false
+  /// Counts each fresh AR world (`run()`). A floor-plan pass only maps a scan whose world is still the current one.
+  /// Main queue only.
+  private var generation = 0
+  /// The generation each recent scan was walked in, keyed by its relative path. Main queue only.
+  private var scanGenerations: [(path: String, generation: Int)] = []
+  private static let rememberedScans = 8
   private var sawFrame = false
   private var lastTracking = ""
   // Capture quality, on `queue`. See `quality(for:)`.
@@ -96,76 +99,48 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
       heldHint = "normal"
     }
     session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
-    // RoomPlan starts with the preview, so any re-anchoring it causes happens before a recording begins.
-    DispatchQueue.main.async { [self] in running = true }
-    startRoomSpike()
-  }
-
-  /// Turns the floor plan on or off between recordings: RoomPlan starts or stops at once, so it is settled before Record.
-  func setFloorPlan(_ enabled: Bool) {
     DispatchQueue.main.async { [self] in
-      floorPlan = enabled
-      RoomPlanSpike.log("floor plan turned \(enabled ? "on" : "off")")
-      if enabled, running { startRoomSpike() } else if !enabled { stopRoomSpike() }
+      running = true
+      generation += 1
     }
   }
 
   /// Stops the session. A recording in progress is finalized and reported as interrupted.
   func pause() {
     DispatchQueue.main.async { [self] in running = false }
-    stopRoomSpike()
     session.pause()
     queue.async { [self] in
       if let recording { finish(recording, .interrupted("Recording interrupted.")) }
     }
   }
 
-  func begin(id: String, url: URL, posesURL: URL, roomURL: URL, roomLogURL: URL, transform: CGAffineTransform) {
-    attachRoomSpike(roomURL: roomURL, logURL: roomLogURL)
+  /// Whether a scan can still be mapped: it was walked in the AR world that is still the current one. Safe from any queue.
+  func floorPlanCanMap(_ relativePath: String) -> Bool {
+    onMainQueue { scanGenerations.contains { $0.path == relativePath && $0.generation == generation } }
+  }
+
+  func begin(id: String, url: URL, posesURL: URL, roomURL: URL, roomLogURL: URL, transform: CGAffineTransform, floorPlan: Bool) {
+    let path = "Scans/\(id).mov"
+    DispatchQueue.main.async { [self] in
+      scanGenerations.append((path: path, generation: generation))
+      if scanGenerations.count > Self.rememberedScans { scanGenerations.removeFirst() }
+      FloorPlan.note("walk starts (floor plan \(floorPlan ? "on, mapped after Stop" : "off")); RoomPlan is not running; AR configuration \(FloorPlan.describe(session.configuration))")
+    }
     queue.async { [self] in
       guard recording == nil else { return }
       let started = Recording(id: id, url: url, posesURL: posesURL, roomURL: roomURL, roomLogURL: roomLogURL, transform: transform)
+      started.floorPlan = floorPlan
       recording = started
       prepare(started)
     }
   }
 
   func end() {
-    stopRoomSpike()
+    DispatchQueue.main.async { [self] in
+      FloorPlan.note("walk ends; AR configuration \(FloorPlan.describe(session.configuration))")
+    }
     queue.async { [self] in
       if let recording { finish(recording, .finished) }
-    }
-  }
-
-  // MARK: RoomPlan spike (main queue)
-
-  private func startRoomSpike() {
-    DispatchQueue.main.async { [self] in
-      guard floorPlan, roomSpike == nil else { return }
-      roomSpike = RoomPlanSpike.start(on: session) { [weak self] in
-        guard let self else { return false }
-        return self.session.delegate === self
-      }
-    }
-  }
-
-  private func attachRoomSpike(roomURL: URL, logURL: URL) {
-    DispatchQueue.main.async { [self] in
-      if let roomSpike {
-        roomSpike.attach(roomURL: roomURL, logURL: logURL)
-        RoomPlanSpike.roomBuilding(roomURL)
-        queue.async { [self] in recording?.floorPlan = true }
-      } else if floorPlan {
-        // Restarting RoomPlan mid-session could re-anchor the world during the recording, which is what this avoids.
-        RoomPlanSpike.log("not running for this recording (it stopped with the previous one); reopen the camera for a room")
-      }
-    }
-  }
-
-  private func stopRoomSpike() {
-    DispatchQueue.main.async { [self] in
-      roomSpike?.stop()
-      roomSpike = nil
     }
   }
 
@@ -193,6 +168,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   }
 
   func session(_ session: ARSession, didFailWithError error: Error) {
+    DispatchQueue.main.async { [self] in generation += 1 }
     if let recording {
       finish(recording, .failed(error.localizedDescription))
     } else {
@@ -203,6 +179,8 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
   }
 
   func sessionWasInterrupted(_ session: ARSession) {
+    // The world may relocalize when the interruption ends, so a scan walked before it can no longer be mapped.
+    DispatchQueue.main.async { [self] in generation += 1 }
     if let recording { finish(recording, .interrupted("Recording interrupted.")) }
   }
 
@@ -378,7 +356,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
       DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
     }
     func discardRoom() {
-      DispatchQueue.main.async { RoomPlanSpike.discardRoom(recording.roomURL, log: recording.roomLogURL) }
+      DispatchQueue.main.async { FloorPlan.discardRoom(recording.roomURL, log: recording.roomLogURL) }
     }
     func discard() {
       try? FileManager.default.removeItem(at: recording.url)
@@ -405,7 +383,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
     input.markAsFinished()
     let duration = recording.duration
     if recording.floorPlan {
-      RoomPlanSpike.log(String(format: "recording finished: %d frames over %.1f s (%.1f fps written)", recording.frames, duration, duration > 0 ? Double(recording.frames) / duration : 0))
+      FloorPlan.note(String(format: "recording finished: %d frames over %.1f s (%.1f fps written)", recording.frames, duration, duration > 0 ? Double(recording.frames) / duration : 0))
     }
     writer.finishWriting {
       if writer.status == .failed {
@@ -414,7 +392,7 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
         return
       }
       switch outcome {
-      case .finished: emit(["type": "finished", "id": recording.id, "duration": duration])
+      case .finished: emit(["type": "finished", "id": recording.id, "duration": duration, "floorPlanRequested": recording.floorPlan])
       case .interrupted(let message): emit(["type": "interrupted", "id": recording.id, "message": message])
       case .failed(let message): emit(["type": "failed", "id": recording.id, "message": message])
       }

@@ -1,5 +1,5 @@
+import { useNavigate } from "@tanstack/react-router";
 import type { Fact } from "../scans/detail";
-import { navigate } from "../route";
 import { type BadgeTone, scanBadge } from "../scans/format";
 
 // The building blocks of the web client's pages, shared by the scan pages and the /design page.
@@ -35,19 +35,26 @@ export const Info = ({ text, align = "end" }: { text: string; align?: "end" | "s
 );
 
 /** A link from a figure to the page that explains it, staying inside the app. */
-const LearnMore = ({ fact }: { fact: Fact }) =>
-    fact.learnMore && fact.value !== null ? (
+const LearnMore = ({ fact }: { fact: Fact }) => {
+    const navigate = useNavigate();
+    // The path comes from the data module, so it is handed over as a built href rather than a typed route path.
+    return fact.learnMore && fact.value !== null ? (
         <a
             href={fact.learnMore.href}
             className="link link-secondary ml-2 text-xs"
             onClick={(event) => {
+                // A plain click stays in the page; a modified click (new tab) keeps the browser's behaviour.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+                    return;
+                }
                 event.preventDefault();
-                navigate(fact.learnMore!.href);
+                void navigate({ href: fact.learnMore!.href });
             }}
         >
             {fact.learnMore.label}
         </a>
     ) : null;
+};
 
 export const factValue = (fact: Fact) =>
     fact.value === null ? (

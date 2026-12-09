@@ -72,7 +72,14 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                 >
                     {detail}
                 </Text>
-                <StatusChip label={badge.label} tone={badge.tone} />
+                <View layout={{ flexDirection: "row", alignItems: "center" }}>
+                    {scan.kind === "room" && (
+                        <View layout={{ marginRight: 6 }}>
+                            <StatusChip label="Room" tone="busy" />
+                        </View>
+                    )}
+                    <StatusChip label={badge.label} tone={badge.tone} />
+                </View>
                 {note ? (
                     <Text
                         color={colors.textSubtle}

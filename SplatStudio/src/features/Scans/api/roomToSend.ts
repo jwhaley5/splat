@@ -1,54 +1,37 @@
 import type { Camera } from "app-camera";
 
-export type RoomOutcome = "saved" | "failed" | "none" | "timeout";
+/** How a recording's floor-plan pass ended: "saved", "skipped", "failed", or "none" when no pass ran for it. */
+export type RoomOutcome = "saved" | "skipped" | "failed" | "none";
 
-/** RoomPlan builds the room a few seconds after the recording ends (about 3 s on the first real scan). */
-export const ROOM_WAIT_MS = 15_000;
-
-/** Waits for the recording's room to settle; "timeout" when RoomPlan has not answered within `timeoutMs`. */
+/**
+ * Resolves once the recording's floor-plan pass, if one is running, has ended. It never times out: native answers at once
+ * when no pass is running, and a running pass ends when the owner saves, skips or cancels it.
+ */
 export const waitForRoom = async (
     camera: Pick<Camera, "waitForRoom">,
     relativePath: string,
-    timeoutMs = ROOM_WAIT_MS,
 ): Promise<RoomOutcome> => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<"timeout">((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), timeoutMs);
-    });
     try {
-        const outcome = await Promise.race([
-            camera.waitForRoom(relativePath),
-            timeout,
-        ]);
+        const outcome = await camera.waitForRoom(relativePath);
         return outcome === "saved" ||
-            outcome === "failed" ||
-            outcome === "timeout"
+            outcome === "skipped" ||
+            outcome === "failed"
             ? outcome
             : "none";
     } catch {
         return "failed";
-    } finally {
-        clearTimeout(timer);
     }
 };
 
-/**
- * Whether the room saved beside a recording should be uploaded. Waits for RoomPlan to settle it; a recording made
- * without the floor plan answers at once. After a timeout the file is used if it landed meanwhile.
- */
+/** Whether the room saved beside a recording should be uploaded: only when its pass saved it and the file is there. */
 export const roomToSend = async (
     camera: Pick<Camera, "waitForRoom" | "roomExists">,
     scanId: string,
     relativePath: string,
-    timeoutMs = ROOM_WAIT_MS,
     log: (message: string) => void = console.log,
 ): Promise<boolean> => {
-    const outcome = await waitForRoom(camera, relativePath, timeoutMs);
-    const send =
-        outcome === "saved" ||
-        (outcome === "timeout" && camera.roomExists(relativePath));
-    log(
-        `[upload] ${scanId} floor plan room: ${outcome}${outcome === "timeout" ? `, file ${send ? "found" : "missing"}` : ""}`,
-    );
+    const outcome = await waitForRoom(camera, relativePath);
+    const send = outcome === "saved" && camera.roomExists(relativePath);
+    log(`[upload] ${scanId} floor plan room: ${outcome}`);
     return send;
 };

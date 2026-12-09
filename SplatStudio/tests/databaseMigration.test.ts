@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Database } from 'bun:sqlite'
-import type { Connection } from 'nitro-sqlite'
+import { adapter } from './support/adapter'
 import { migrateDatabase } from '../src/db/migrate'
 import { migrations } from '../src/db/migrations.generated'
 import { readMigrations } from '../db/generate'
@@ -13,31 +13,13 @@ import { estimateGpuCost, formatCost } from '../src/features/Scans/timeline'
 import { displayName, formatDuration, formatElapsed, formatShortDate, scanBadge } from '../src/features/Scans/format'
 import { buildTimeline, totalSeconds } from '../src/features/Scans/timeline'
 
-function adapter(sqlite: Database): Connection {
-  const executeAsync = async (sql: string, params: unknown[] = []) => {
-    const statement = sqlite.query(sql)
-    const returnsRows = /^\s*(SELECT|PRAGMA\s+user_version\s*$)/i.test(sql)
-    const rows = returnsRows ? statement.all(...params as []) as Record<string, unknown>[] : []
-    const rowsAffected = returnsRows ? 0 : statement.run(...params as []).changes
-    return { rows: { item: (index: number) => rows[index], _array: rows }, rowsAffected }
-  }
-  return {
-    executeAsync,
-    transaction: async (fn: (tx: { executeAsync: typeof executeAsync }) => Promise<unknown>) => {
-      sqlite.exec('BEGIN')
-      try { const result = await fn({ executeAsync }); sqlite.exec('COMMIT'); return result }
-      catch (error) { sqlite.exec('ROLLBACK'); throw error }
-    },
-  } as unknown as Connection
-}
-
 describe('scan database migration', () => {
   test('creates a fresh database and retains the schema on repeat', async () => {
     const sqlite = new Database(':memory:')
     const db = adapter(sqlite)
     await migrateDatabase(db)
     await migrateDatabase(db)
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 6 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 8 })
     expect(sqlite.query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all()).toEqual([{ name: 'cloud_scans' }, { name: 'pending_renames' }, { name: 'photos' }, { name: 'scans' }, { name: 'settings' }])
     sqlite.close()
   })
@@ -47,7 +29,7 @@ describe('scan database migration', () => {
     sqlite.exec("CREATE TABLE photos (filename TEXT PRIMARY KEY, indexed_at TEXT NOT NULL); INSERT INTO photos VALUES ('existing.jpg', 'date'); PRAGMA user_version=1")
     await migrateDatabase(adapter(sqlite))
     expect(sqlite.query('SELECT filename FROM photos').get()).toEqual({ filename: 'existing.jpg' })
-    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 6 })
+    expect(sqlite.query('PRAGMA user_version').get()).toEqual({ user_version: 8 })
     sqlite.close()
   })
 
@@ -274,6 +256,8 @@ describe('scan list display', () => {
     await scans.create('here', 'Local name', '2026-12-04T00:00:00Z')
     await scans.transition('here', 'recording', 'finalizing')
     await scans.transition('here', 'finalizing', 'complete', 5)
+    await scans.setSendState('here', 'held', 'sending')
+    await scans.setSendState('here', 'sending', 'sent')
     await scans.replaceCloud(
       [
         { id: 'here', name: 'Renamed elsewhere', createdAt: '2026-12-04T00:00:00Z', durationSeconds: 5, state: 'ready', stage: 'done', updatedAt: null, dimensions: null },

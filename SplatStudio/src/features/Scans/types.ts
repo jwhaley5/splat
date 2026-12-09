@@ -12,14 +12,22 @@ export type RemoteState =
     | "ready"
     | "failed";
 
+/** Whether a finished recording is still on this phone only, being sent, or sent. Local to this device. */
+export type SendState = "held" | "sending" | "sent";
+
+/** A splat scan has a walked video; a room scan is only the room RoomPlan mapped, with no video. Local to this device. */
+export type ScanKind = "splat" | "room";
+
 export type Scan = QueryResultRow & {
     id: string;
     name: string;
     created_at: string;
+    kind: ScanKind;
     status: ScanStatus;
     relative_path: string;
     duration_seconds: number | null;
     error: string | null;
+    send_state: SendState;
     remote_state: RemoteState;
     remote_stage: string | null;
     remote_message: string | null;
@@ -82,7 +90,7 @@ export type ScanDetails = {
     dimensions_json: string | null;
 };
 
-export type CaptureKind = "photo" | "scan";
+export type CaptureKind = "photo" | "scan" | "room";
 
 export type CaptureSource = "arkit" | "camera";
 
@@ -98,5 +106,7 @@ export type RecordingEvent = {
     type: "started" | "finished" | "failed" | "interrupted";
     id: string;
     duration?: number;
+    /** On "finished": whether the floor plan was on for this walk, so the scan screen offers a floor-plan pass. */
+    floorPlanRequested?: boolean;
     message?: string;
 };

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
     displayName,
@@ -7,7 +8,6 @@ import {
     formatShortDate,
     PARTIAL_SCAN_RATIO,
 } from "./format";
-import { navigate, scanPath } from "../route";
 import { StateBadge } from "../ui/parts";
 import type { ScanRow } from "./useScans";
 
@@ -19,17 +19,10 @@ export const ScanCard = ({ scan }: { scan: ScanRow }) => {
     const room = formatDimensions(scan.dimensions);
 
     return (
-        <a
-            href={scanPath(scan.id)}
+        <Link
+            to="/scans/$id"
+            params={{ id: scan.id }}
             className="card card-border bg-base-200 hover:border-primary focus-visible:outline-primary shadow-sm transition-colors"
-            onClick={(event) => {
-                // A plain click stays in the page; a modified click (new tab) keeps the browser's behaviour.
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
-                    return;
-                }
-                event.preventDefault();
-                navigate(scanPath(scan.id));
-            }}
         >
             {/* ui-ok: the card's top image, the use daisyUI's card figure is made for */}
             <figure className="aspect-[4/3] bg-base-300">
@@ -69,6 +62,6 @@ export const ScanCard = ({ scan }: { scan: ScanRow }) => {
                     </ul>
                 )}
             </div>
-        </a>
+        </Link>
     );
 };

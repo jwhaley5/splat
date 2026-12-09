@@ -5,8 +5,10 @@ import type {
     RecordingEvent,
     RemoteState,
     Scan,
+    ScanKind,
     ScanListing,
     ScanStatus,
+    SendState,
 } from "../types";
 import { mergeLibrary } from "../library";
 
@@ -31,17 +33,52 @@ export class ScanStore {
         }
         const path = `Scans/${id}.mov`;
         await this.db.executeAsync(
-            "INSERT INTO scans (id, name, created_at, status, relative_path) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO scans (id, name, created_at, status, relative_path, send_state) VALUES (?, ?, ?, ?, ?, 'held')",
             [id, cleanName, createdAt, "recording", path],
         );
         return {
             id,
             name: cleanName,
             created_at: createdAt,
+            kind: "splat",
             status: "recording",
             relative_path: path,
             duration_seconds: null,
             error: null,
+            send_state: "held",
+            remote_state: "not_uploaded",
+            remote_stage: null,
+            remote_message: null,
+        };
+    }
+
+    /**
+     * Records a room-only scan once its room is saved: it is complete at once, with no walk, and held on this phone.
+     * Its room file is `Scans/<id>.room.json`, found from the path `relative_path` keeps for every scan.
+     */
+    async createRoom(id: string, name: string, createdAt: string): Promise<Scan> {
+        if (!/^[a-zA-Z0-9-]+$/.test(id)) {
+            throw new Error("Invalid scan identifier");
+        }
+        const cleanName = name.trim();
+        if (!cleanName) {
+            throw new Error("Scan name cannot be empty");
+        }
+        const path = `Scans/${id}.mov`;
+        await this.db.executeAsync(
+            "INSERT INTO scans (id, name, created_at, status, relative_path, send_state, kind) VALUES (?, ?, ?, 'complete', ?, 'held', 'room')",
+            [id, cleanName, createdAt, path],
+        );
+        return {
+            id,
+            name: cleanName,
+            created_at: createdAt,
+            kind: "room",
+            status: "complete",
+            relative_path: path,
+            duration_seconds: null,
+            error: null,
+            send_state: "held",
             remote_state: "not_uploaded",
             remote_stage: null,
             remote_message: null,
@@ -79,12 +116,44 @@ export class ScanStore {
             throw new Error("Completed scan needs a duration");
         }
         const result = await this.db.executeAsync(
-            "UPDATE scans SET status = ?, duration_seconds = ?, error = ? WHERE id = ? AND status = ?",
-            [to, duration, error, id, from],
+            "UPDATE scans SET status = ?, duration_seconds = ?, error = ?, send_state = CASE WHEN ? = 'complete' THEN 'held' ELSE send_state END WHERE id = ? AND status = ?",
+            [to, duration, error, to, id, from],
         );
         if (result.rowsAffected !== 1) {
             throw new Error("Scan state changed or scan was not found");
         }
+    }
+
+    /**
+     * Moves a scan's send state, only from the state it is expected to be in. A finished recording is held, so
+     * Send moves it to sending and a finished upload moves it to sent.
+     */
+    async setSendState(
+        id: string,
+        from: SendState,
+        to: SendState,
+    ): Promise<void> {
+        const result = await this.db.executeAsync(
+            "UPDATE scans SET send_state = ? WHERE id = ? AND send_state = ?",
+            [to, id, from],
+        );
+        if (result.rowsAffected !== 1) {
+            throw new Error("Scan send state changed or scan was not found");
+        }
+    }
+
+    /** Forgets a scan that was never sent: its local record and any pending rename. The recording file is the caller's. */
+    async discardHeld(id: string): Promise<void> {
+        await this.db.transaction(async (tx) => {
+            const result = await tx.executeAsync(
+                "DELETE FROM scans WHERE id = ? AND send_state = 'held'",
+                [id],
+            );
+            if (result.rowsAffected !== 1) {
+                throw new Error("Only a scan that was never sent can be discarded");
+            }
+            await tx.executeAsync("DELETE FROM pending_renames WHERE id = ?", [id]);
+        });
     }
 
     /** Persists the outcome the native recorder reported for a scan. */
@@ -211,7 +280,7 @@ export class ScanStore {
     }
 
     async listLibrary(
-        fileExists: (path: string) => boolean,
+        fileExists: (path: string, kind: ScanKind) => boolean,
     ): Promise<ScanListing[]> {
         return mergeLibrary(
             await this.listWithAvailability(fileExists),
@@ -260,26 +329,28 @@ export class ScanStore {
 
     /**
      * Forgets everything that came from one account's cloud library, for when a different account signs in.
-     * Recordings stay on the device but no longer claim to be uploaded: that upload belongs to the other account.
+     * Recordings stay on the device but no longer claim to be uploaded: that upload belongs to the other account, so a
+     * finished scan that was sent goes back to held for the new account. A scan mid-send keeps its send state.
      */
     async forgetCloudAccount(): Promise<void> {
         await this.db.transaction(async (tx) => {
             await tx.executeAsync("DELETE FROM cloud_scans");
             await tx.executeAsync("DELETE FROM pending_renames");
             await tx.executeAsync(
-                "UPDATE scans SET remote_state = 'not_uploaded', remote_stage = NULL, remote_message = NULL WHERE remote_state <> 'not_uploaded'",
+                "UPDATE scans SET remote_state = 'not_uploaded', remote_stage = NULL, remote_message = NULL, send_state = CASE WHEN status = 'complete' AND send_state = 'sent' THEN 'held' ELSE send_state END WHERE remote_state <> 'not_uploaded'",
             );
         });
     }
 
     async listWithAvailability(
-        fileExists: (path: string) => boolean,
+        fileExists: (path: string, kind: ScanKind) => boolean,
     ): Promise<(Scan & { available: boolean })[]> {
         const scans = await this.list();
         return scans.map((scan) => ({
             ...scan,
             available:
-                scan.status === "complete" && fileExists(scan.relative_path),
+                scan.status === "complete" &&
+                fileExists(scan.relative_path, scan.kind),
         }));
     }
 }

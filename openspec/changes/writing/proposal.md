@@ -18,6 +18,7 @@ The owner wants parts of Splat Studio written up as technical demos of how thing
 
 - Visuals: rendered figures from real data and a rendered cover per post (built); app screenshots later. Real numbers and camera paths may be used (drawn as SVG); photos, frames or renders of a scan only from scans the owner approves one by one. A floor plan of the owner's home is not published without their approval.
 - Written as the builder's own engineering write-ups, not lessons.
+- About Gaussian splatting and the capture-to-splat pipeline, not app plumbing (2026-12-08). A draft on the web client was dropped because most of it explained Cognito sign-in, which is only how this app happens to do auth.
 
 ## Backlog (post topics, in the owner's suggested order)
 
@@ -31,9 +32,9 @@ The owner wants parts of Splat Studio written up as technical demos of how thing
 8. **What 23.4 dB means**: PSNR, SSIM and why held-out frames are the honest test (`train.py` evaluate, `dataset.py` split_holdout).
 9. **Colour that changes with angle**: spherical harmonics, degree 0 to 3 (`rgb_to_sh`).
 10. **From a walk to a floor plan**: RoomPlan on the shared ARSession and the plan in the splat's frame (`floor-plan`; needs the owner's approval to show their layout).
-11. **Signing in without a secret**: the PKCE flow and refresh rotation in the web client (`web/src/auth/session.ts`).
+11. ~~**Signing in without a secret**: the PKCE flow and refresh rotation in the web client.~~ Dropped 2026-12-08: auth is plumbing, not splatting (see the rules above).
 
-Done: **Putting a scan into real metres** (Umeyama's fit, `align.py`), 2026-12-07.
+Done: **Putting a scan into real metres** (Umeyama's fit, `align.py`), 2026-12-07. Drafted: **How a phone draws half a million Gaussians** (the viewer, `SplatStudio/Modules/SplatView/ios`), 2026-12-08; it covers part of item 1 and touches item 9.
 
 ## Capabilities
 

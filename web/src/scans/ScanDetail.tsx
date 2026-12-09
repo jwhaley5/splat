@@ -1,6 +1,6 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { Api } from "../api";
-import { navigate } from "../route";
 import { FactRow, Info, Panel, StateBadge, StatTile } from "../ui/parts";
 import { buildSections, FILE_LABELS, formatBytes, formatSeconds } from "./detail";
 import { displayName, formatShortDate } from "./format";
@@ -10,16 +10,9 @@ import type { ScanDetails } from "./types";
 import { useScanDetails } from "./useScanDetails";
 
 const BackLink = () => (
-    <a
-        href="/"
-        className="btn btn-ghost btn-sm -ml-2"
-        onClick={(event) => {
-            event.preventDefault();
-            navigate("/");
-        }}
-    >
+    <Link to="/" className="btn btn-ghost btn-sm -ml-2">
         ← All scans
-    </a>
+    </Link>
 );
 
 export const ScanDetail = ({ api, id }: { api: Api; id: string }) => {

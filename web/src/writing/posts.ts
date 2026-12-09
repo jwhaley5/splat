@@ -1,3 +1,5 @@
+import { SplatViewerCover } from "./posts/SplatViewerFigures";
+import { SplatViewerPost } from "./posts/SplatViewerPost";
 import { UmeyamaCover } from "./posts/UmeyamaFigures";
 import { UmeyamaPost } from "./posts/UmeyamaPost";
 
@@ -7,6 +9,8 @@ import { UmeyamaPost } from "./posts/UmeyamaPost";
 export type Post = {
     slug: string;
     title: string;
+    /** Who wrote it, shown with the date on the index and the post. */
+    author: string;
     /** One line for the index. */
     summary: string;
     /** ISO date it was written. */
@@ -18,10 +22,24 @@ export type Post = {
     Cover?: () => React.ReactNode;
 };
 
+const AUTHOR = "John Whaley";
+
 export const POSTS: Post[] = [
+    {
+        slug: "splat-viewer",
+        title: "How a phone draws half a million Gaussians",
+        author: AUTHOR,
+        summary: "From the 59 numbers training stores per Gaussian to blended pixels: decoding, projecting each ellipsoid to a screen ellipse, shading it, and sorting 515,394 of them by depth without stalling a frame.",
+        date: "2026-12-08",
+        minutes: 12,
+        tags: ["rendering", "Metal", "Gaussian splatting", "sorting"],
+        Body: SplatViewerPost,
+        Cover: SplatViewerCover,
+    },
     {
         slug: "umeyama",
         title: "Putting a scan into real metres",
+        author: AUTHOR,
         summary: "COLMAP knows the shape of the room but not its size or which way is up. Lining its camera path up with ARKit's fixes both; here is the fit that does it, step by step.",
         date: "2026-12-07",
         minutes: 12,

@@ -30,6 +30,11 @@ enum CaptureFiles {
     try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("roomplan.log")
   }
 
+  /// The room as a 3D model, saved by a room-only scan for Quick Look: `Scans/<id>.room.usdz`.
+  static func roomModelURL(forRecording relativePath: String) throws -> URL {
+    try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("room.usdz")
+  }
+
   /// What the plain camera reported about its lens, saved beside a Camera-source recording: `Scans/<id>.lens.json`.
   static func lensURL(forRecording relativePath: String) throws -> URL {
     try recordingURL(relativePath).deletingPathExtension().appendingPathExtension("lens.json")

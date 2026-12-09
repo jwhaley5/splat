@@ -4,11 +4,11 @@ PLANNED (2026-12-08). Answer the open questions in `design.md` first, in particu
 
 ## 1. Hold and review
 
-- [ ] 1.1 Database migration: add `scans.send_state` with `held`, `sending` and `sent`; start new scans as `held`, default existing rows to `sent`, set `sending` for scans whose upload was interrupted, and set `held` for completed scans that never uploaded. Verify with app database tests on a fresh and an upgraded database.
-- [ ] 1.2 Stop auto-upload: `useScanRecorder` saves the recording and opens Review without calling the upload; `applyRecordingEvent` records `complete` and `held` together. Verify with tests that two finished recordings make no upload request.
+- [x] 1.1 Database migration: add `scans.send_state` with `held`, `sending` and `sent`; start new scans as `held`, default existing rows to `sent`, set `sending` for scans whose upload was interrupted, and set `held` for completed scans that never uploaded. Verify with app database tests on a fresh and an upgraded database.
+- [x] 1.2 Stop auto-upload: `useScanRecorder` saves the recording and opens Review without calling the upload; `applyRecordingEvent` records `complete` and `held` together. Verify with tests that two finished recordings make no upload request.
 - [ ] 1.3 Camera module: add a native call for the video, poses, room and lens sizes, and one to delete a recording's files. Verify path validation with unit tests, then on the phone.
 - [ ] 1.4 Review: show duration, total size, ARKit poses yes/no and floor-plan room yes/no; add Send to cloud and Discard (with confirmation), the missing-file state, and the Start processing state after an upload whose process call failed. Verify with app tests, typecheck, and a device scan.
-- [ ] 1.5 List: show a "Ready to send" chip and count, keep held scans out of status polling, and never adopt a cloud state for a held scan. Verify with tests on `scanBadge`, `ScansList` and `mergeLibrary`.
+- [x] 1.5 List: show a "Ready to send" chip and count, keep held scans out of status polling, and never adopt a cloud state for a held scan. Verify with tests on `scanBadge`, `ScansList` and `mergeLibrary`.
 
 ## 2. The server starts work only on request
 

@@ -11,13 +11,16 @@ export const SegmentedControl = <T extends string>({
     options,
     value,
     onChange,
+    compact = false,
 }: {
     options: SegmentOption<T>[];
     value: T;
     onChange: (value: T) => void;
+    /** Smaller segments for the scan camera's top controls. */
+    compact?: boolean;
 }) => {
     return (
-        <View {...styles.track}>
+        <View {...(compact ? styles.compactTrack : styles.track)}>
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
@@ -27,11 +30,15 @@ export const SegmentedControl = <T extends string>({
                         style={
                             selected ? styles.selected.style : styles.idle.style
                         }
-                        layout={styles.segment.layout}
+                        layout={
+                            compact
+                                ? styles.compactSegment.layout
+                                : styles.segment.layout
+                        }
                     >
                         <Text
                             color={selected ? colors.onAccent : colors.text}
-                            fontSize={14}
+                            fontSize={compact ? 12 : 14}
                             fontWeight="semibold"
                         >
                             {option.label}
@@ -52,10 +59,26 @@ const styles = StyleSheet.create({
         },
         layout: { flexDirection: "row", padding: 3, borderWidth: 1 },
     },
+    compactTrack: {
+        style: {
+            background: colors.overlay,
+            borderColor: colors.overlayBorder,
+            cornerRadius: theme.radii.pill,
+        },
+        layout: { flexDirection: "row", padding: 2, borderWidth: 1 },
+    },
     segment: {
         layout: {
             paddingHorizontal: 16,
             paddingVertical: 8,
+            alignItems: "center",
+            justifyContent: "center",
+        },
+    },
+    compactSegment: {
+        layout: {
+            paddingHorizontal: 10,
+            paddingVertical: 5,
             alignItems: "center",
             justifyContent: "center",
         },

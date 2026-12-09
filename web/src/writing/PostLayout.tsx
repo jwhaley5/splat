@@ -1,10 +1,11 @@
-import { navigate } from "../route";
+import { Link } from "@tanstack/react-router";
 import type { Post } from "./posts";
 
 const longDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
 export const PostMeta = ({ post }: { post: Post }) => (
     <div className="text-base-content/60 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className="text-base-content/80 font-medium">{post.author}</span>
         <time dateTime={post.date}>{longDate(post.date)}</time>
         <span>{post.minutes} min read</span>
         <span className="flex flex-wrap gap-1">
@@ -20,16 +21,9 @@ export const PostMeta = ({ post }: { post: Post }) => (
 /** A post's page: back to the index, title, date and tags, then the post. */
 export const PostLayout = ({ post }: { post: Post }) => (
     <article className="mx-auto max-w-6xl space-y-4">
-        <a
-            href="/writing"
-            className="btn btn-ghost btn-sm -ml-2"
-            onClick={(event) => {
-                event.preventDefault();
-                navigate("/writing");
-            }}
-        >
+        <Link to="/writing" className="btn btn-ghost btn-sm -ml-2">
             ← Writing
-        </a>
+        </Link>
         {post.Cover && (
             <div className="rounded-box border-base-300 aspect-[21/9] overflow-hidden border">
                 <post.Cover />

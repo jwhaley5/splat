@@ -63,8 +63,8 @@ Do these in order. Skipping 5 and 6 is how the overflow and chart bugs of 2026-1
 ## Conventions in web/src
 
 - **Stack:** React 19 function components, TypeScript strict, Tailwind 4 configured in CSS (`styles.css`: `@import "tailwindcss"; @plugin "daisyui" { themes: dark --default; }`). No `tailwind.config.js`.
-- **No new dependencies** for things a few dozen lines do (routing is `src/route.ts`; charts are inline SVG). Adding one needs the owner's OK.
-- **Routing:** `navigate(path)` + `usePathname()`; links are real `<a href>` with a click handler that lets modified clicks (new tab) through (see `ScanCard.tsx`).
+- **No new dependencies** for things a few dozen lines do (charts are inline SVG). Routing uses TanStack Router (owner's choice, 2026-12-08); adding another dependency needs the owner's OK.
+- **Routing:** file routes in `web/src/routes/` with TanStack Router (`__root.tsx` is the page shell). Internal links are typed `<Link to=... params=...>`; it renders a real `<a href>` and lets modified clicks (new tab) through. Use `useNavigate()` for a path built from data (`fact.learnMore`).
 - **Logic out of components:** formatting and derived values live in plain `.ts` modules (`scans/format.ts`, `scans/detail.ts`, `scans/timeline.ts`) with vitest tests next to them. Components only lay out. Test every formatter against a real response trimmed into the test, including the old-scan and NaN cases.
 - **Words:** plain sentences, the user's vocabulary ("frames placed", "Waiting for a GPU"), mirroring the phone (`SplatStudio/src/features/Scans/*`); when the phone has a label, reuse it exactly. Explanations say what good looks like, with thresholds taken from the code (`PARTIAL_SCAN_RATIO`, pipeline `schedule.py`), never invented.
 - **Colour:** semantic tokens only (`bg-base-200`, `text-base-content/60`, `text-warning`, `badge-success`). Status colours are for status, with a text label, never colour alone. No raw hex or Tailwind palette colours (`red-500`) in components.

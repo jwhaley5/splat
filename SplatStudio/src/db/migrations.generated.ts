@@ -85,4 +85,21 @@ export const migrations: readonly Migration[] = [
       `ALTER TABLE cloud_scans ADD COLUMN thumb_url TEXT`,
     ],
   },
+  {
+    version: 7,
+    name: 'add_scan_send_state',
+    statements: [
+      `ALTER TABLE scans ADD COLUMN send_state TEXT NOT NULL DEFAULT 'sent'
+  CHECK (send_state IN ('held', 'sending', 'sent'))`,
+      `UPDATE scans SET send_state = 'sending' WHERE remote_state IN ('uploading', 'upload_failed')`,
+      `UPDATE scans SET send_state = 'held' WHERE status = 'complete' AND remote_state = 'not_uploaded'`,
+    ],
+  },
+  {
+    version: 8,
+    name: 'add_scan_kind',
+    statements: [
+      `ALTER TABLE scans ADD COLUMN kind TEXT NOT NULL DEFAULT 'splat' CHECK (kind IN ('splat', 'room'))`,
+    ],
+  },
 ]

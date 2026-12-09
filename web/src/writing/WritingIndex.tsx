@@ -1,6 +1,6 @@
-import { navigate } from "../route";
+import { Link } from "@tanstack/react-router";
 import { PostMeta } from "./PostLayout";
-import { postPath, POSTS } from "./posts";
+import { POSTS } from "./posts";
 
 /** /writing: the engineering write-ups, newest first. */
 export const WritingIndex = () => (
@@ -12,16 +12,10 @@ export const WritingIndex = () => (
         <ul className="space-y-3">
             {POSTS.map((post) => (
                 <li key={post.slug}>
-                    <a
-                        href={postPath(post.slug)}
+                    <Link
+                        to="/writing/$slug"
+                        params={{ slug: post.slug }}
                         className="card card-border bg-base-200 hover:border-primary block overflow-hidden transition-colors"
-                        onClick={(event) => {
-                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
-                                return;
-                            }
-                            event.preventDefault();
-                            navigate(postPath(post.slug));
-                        }}
                     >
                         {post.Cover && (
                             <div className="aspect-[21/9]">
@@ -35,7 +29,7 @@ export const WritingIndex = () => (
                                 <PostMeta post={post} />
                             </div>
                         </div>
-                    </a>
+                    </Link>
                 </li>
             ))}
         </ul>
