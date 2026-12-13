@@ -30,13 +30,13 @@ REDIRECT = f"http://localhost:{PORT}/callback"
 CONFIG = Path(__file__).resolve().parents[2] / "SplatStudio" / "src" / "config.local.ts"
 
 
-def read_config() -> tuple[str, str, str]:
-    text = CONFIG.read_text()
+def read_config(path: Path = CONFIG) -> tuple[str, str, str]:
+    text = path.read_text()
     domain = re.search(r'domain:\s*"([^"]+)"', text)
     client = re.search(r'clientId:\s*"([^"]+)"', text)
     api = re.search(r'url:\s*"([^"]+)"', text)
     if not domain or not client or not api:
-        sys.exit("Run `bun run config:write` in SplatStudio first.")
+        sys.exit(f"No valid sign-in configuration in {path}.")
     return domain.group(1), client.group(1), api.group(1)
 
 
@@ -113,9 +113,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--keep", action="store_true", help="do not revoke the session at the end")
+    parser.add_argument("--config", type=Path, default=CONFIG, help="read an alternate public app configuration")
     args = parser.parse_args()
 
-    domain, client_id, api = read_config()
+    domain, client_id, api = read_config(args.config)
     verifier, challenge = pkce_pair()
     state = secrets.token_urlsafe(16)
     url = f"{domain}/oauth2/authorize?" + urllib.parse.urlencode(

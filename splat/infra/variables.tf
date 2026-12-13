@@ -3,10 +3,34 @@ variable "region" {
   default = "us-east-1"
 }
 
+variable "allowed_account_ids" {
+  description = "Optional allowlist of AWS accounts in which this stack may be managed."
+  type        = list(string)
+  default     = null
+}
+
 variable "prefix" {
   description = "Name prefix for every resource."
   type        = string
   default     = "splat-studio"
+}
+
+variable "scan_upload_trigger_enabled" {
+  description = "Enable automatic Batch jobs for uploaded scans. Disable during historical data migration."
+  type        = bool
+  default     = true
+}
+
+variable "scan_bucket_account_regional" {
+  description = "Create the scan bucket in the account-regional namespace with migration-safe security controls."
+  type        = bool
+  default     = false
+}
+
+variable "migration_source_principal_arn" {
+  description = "Temporary source principal allowed to copy objects into the destination bucket; remove after migration."
+  type        = string
+  default     = null
 }
 
 variable "gpu_instance_types" {

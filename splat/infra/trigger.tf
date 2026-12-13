@@ -1,6 +1,7 @@
 resource "aws_cloudwatch_event_rule" "scan_uploaded" {
   name        = "${var.prefix}-scan-uploaded"
   description = "A scan video finished uploading"
+  state       = var.scan_upload_trigger_enabled ? "ENABLED" : "DISABLED"
   event_pattern = jsonencode({
     source        = ["aws.s3"]
     "detail-type" = ["Object Created"]

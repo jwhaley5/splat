@@ -4,6 +4,45 @@
 resource "aws_cloudwatch_log_group" "build" {
   name              = "/aws/codebuild/${var.prefix}-pipeline-image"
   retention_in_days = 14
+  kms_key_id        = var.scan_bucket_account_regional ? aws_kms_key.build_logs[0].arn : null
+}
+
+data "aws_iam_policy_document" "build_logs_key" {
+  count = var.scan_bucket_account_regional ? 1 : 0
+  statement {
+    sid       = "EnableAccountIAM"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+  }
+  statement {
+    sid = "AllowCloudWatchLogs"
+    actions = [
+      "kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*",
+      "kms:GenerateDataKey*", "kms:Describe*",
+    ]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["logs.${var.region}.amazonaws.com"]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "kms:EncryptionContext:aws:logs:arn"
+      values   = ["arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/codebuild/${var.prefix}-pipeline-image"]
+    }
+  }
+}
+
+resource "aws_kms_key" "build_logs" {
+  count                   = var.scan_bucket_account_regional ? 1 : 0
+  description             = "Splat Studio pipeline image build logs"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.build_logs_key[0].json
 }
 
 data "aws_iam_policy_document" "build_assume" {

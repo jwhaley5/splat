@@ -1,12 +1,20 @@
 locals {
-  bucket_name = "${var.prefix}-${data.aws_caller_identity.current.account_id}-${var.region}"
+  bucket_name = "${var.prefix}-${data.aws_caller_identity.current.account_id}-${var.region}${var.scan_bucket_account_regional ? "-an" : ""}"
 }
 
 resource "aws_s3_bucket" "scans" {
-  bucket = local.bucket_name
+  bucket           = local.bucket_name
+  bucket_namespace = var.scan_bucket_account_regional ? "account-regional" : null
+}
+
+moved {
+  from = aws_s3_bucket_public_access_block.scans
+  to   = aws_s3_bucket_public_access_block.scans[0]
 }
 
 resource "aws_s3_bucket_public_access_block" "scans" {
+  # New account-regional buckets already block public access by default.
+  count                   = var.scan_bucket_account_regional ? 0 : 1
   bucket                  = aws_s3_bucket.scans.id
   block_public_acls       = true
   block_public_policy     = true
@@ -17,10 +25,13 @@ resource "aws_s3_bucket_public_access_block" "scans" {
 resource "aws_s3_bucket_server_side_encryption_configuration" "scans" {
   bucket = aws_s3_bucket.scans.id
   rule {
+    bucket_key_enabled       = var.scan_bucket_account_regional ? true : null
+    blocked_encryption_types = var.scan_bucket_account_regional ? ["SSE-C"] : null
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
     }
   }
+  depends_on = [aws_s3_bucket_versioning.scans]
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "scans" {

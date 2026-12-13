@@ -9,25 +9,29 @@ The pieces this builds on, as they are today:
 - The app signs in through Cognito with the `app-auth` native module (hosted UI, custom scheme `splatstudio://auth/callback`, session in the Keychain) and calls the API with `Authorization: Bearer`. API Gateway's JWT authorizer passes the user's `sub` as the owner, which `owner_of()` in the handler reads.
 - The scans list and status are polled by the app (`GET /scans`, `GET /scans/{id}`); there is no server-initiated message to the phone today.
 - All of Splat Studio today runs in the development account (`000000000000`, `us-east-1`). That dev account is due to be deleted about three months after 2026-12-06.
-- The app's bundle ID is `com.example.splatstudio`, signed by a free Personal Team. Apple's paid team is not involved yet.
+- The old app uses `com.example.splatstudio`. The owner registered `com.utmostsolutions.splatstudio` under the Utmost Solutions Apple team.
 
-## Decisions (owner, 2026-12-08)
+## Decisions
 
-- **Apple team.** The app moves to the colleague's company team, utmost-solutions. A new bundle ID is registered with Push Notifications. The APNs key is token-based (`.p8`), with a Key ID and a Team ID; only an Account Holder or Admin can create it.
-- **AWS account.** The push backend is hosted by the owner in their own personal AWS account, `000000000000`. Not utmost-solutions' account, not the development dev account.
+- **Apple team.** The app moves to the company team, utmost-solutions, with bundle ID `com.utmostsolutions.splatstudio`. Use separate topic-specific sandbox and production APNs authentication keys (`.p8`), each with its own Key ID and the team ID.
+- **AWS account.** Move the pipeline and push backend to Utmost Solutions account `000000000000` in `us-east-1`, superseding the earlier personal-account choice.
 - **First events.** Notify when a scan's job finishes or fails. Other events are for later.
 
-## Where the notifier lives (open)
+## Migration and notifier location
 
-The pipeline and its scans table are still in development, but the push backend belongs in the personal account. Two ways to bridge that:
+Move the pipeline and notifier together into Utmost Solutions; retain the development stack and data until migration verification and an explicitly reviewed cutover. Inventory the source, create an isolated Terraform backend and stack in the destination, rebuild the container image, and configure the new Cognito domain in Google OAuth. Map each old Cognito owner to its verified new identity before copying scan records. Copy and verify all historical source bucket data, including scan, build and working files, and table records, with the destination upload trigger disabled so copied videos cannot start jobs. Recheck for new writes at cutover and validate sign-in, scan access and a new job before switching clients. Do not delete the source as part of this change.
 
-**Option A, two accounts now.** Keep the pipeline in development. Put the notifier, devices table and APNs secret in personal. Add a rule in development that forwards Batch events to an event bus in personal (bus policy allowing the development account, a role that can `events:PutEvents`). The notifier still needs the scan's owner and name from the development scans table: either assume a read role across accounts, or carry enough of the scan in the event and keep a local copy. Push can ship before the move, at the cost of cross-account policies, two places to look, and work that is thrown away when development is deleted.
+On 2026-12-13 the destination's G/VT Spot vCPU quota was zero. A request for 32 vCPUs was submitted and opened a support case; approval and actual capacity must be verified before a real GPU-job test. The owner chose to copy all historical bucket data, including working files.
 
-**Option B, move the whole stack to personal first.** The Terraform root module already takes account-specific values from variables and an `envs/` file, and the plan has always been to leave development. Once the stack is in personal, the notifier sits beside the pipeline: one account, one scans table, one EventBridge rule, no cross-account read. **Recommended**, because the move has to happen anyway and a split stack would also split Cognito users and scans.
+### Migration checkpoint (2026-12-13)
 
-Update 2026-12-08: AWS granted the personal account Spot instance use, the blocker for leaving development, so the move (and with it option B) can now be planned.
-
-Open question: A or B, and when the move happens. Nothing in the rest of this design depends on the answer except the IAM and event-bus plumbing.
+- The destination Terraform state and scan buckets, API, Cognito pool, image repository and Batch environment are deployed in Utmost Solutions. The destination scan-upload rule is disabled; the development stack remains active.
+- The initial copy contained 138 objects and 9,881,661,096 bytes. Keys and sizes matched, single-part ETags matched, and the 35 multipart source objects passed full-object checksum comparisons. The temporary cross-account write grant was removed. Reconcile the source again immediately before cutover because it remains writable.
+- The owner added the Utmost Solutions Cognito redirect URI to the Google OAuth client. The source and destination Google identities matched, and all 15 scan records were copied with their new owner sub; all fields and the by-owner index were verified. A subsequent real sign-in returned all 15 scans through the destination API and verified refresh and revocation. A separate direct Lambda check produced a working signed download for a migrated splat; the first byte returned HTTP 206 from S3.
+- CodeBuild successfully built and pushed the base and `latest` job images from the historical `build/pipeline.zip` copied from development. The job-image import test passed. This is the archived source, not a claim that uncommitted local pipeline changes were deployed.
+- Both new buckets have versioning, encryption, HTTPS-only policies and configured CloudWatch access-log deliveries. The log groups had not yet received events when checked; delivery must be verified later rather than inferred from configuration.
+- The 32-vCPU Spot request has status `CASE_OPENED` and the applied quota remains 0. The owner will not upload new scans until AWS approves the quota. Local app and web configs now point to Utmost Solutions for sign-in and browsing; the prior configs were backed up. App typecheck, web tests and the web build pass, but phone and browser UI validation remain. Keep the destination upload rule disabled until quota approval and final reconciliation, and do not upload while it is disabled because those events will not be replayed automatically.
+- Terraform state for the destination stack uses the isolated backend. The bootstrap module's own local state is `splat/infra/utmost-backend/terraform.tfstate`; retain a secure backup because it is git-ignored and needed to manage the bootstrap resources.
 
 ## 1. Flow: permission, registration, tokens
 
@@ -36,15 +40,15 @@ Open question: A or B, and when the move happens. Nothing in the rest of this de
 **Register, then send the token to the API.** On grant, the app calls `registerForRemoteNotifications()` and receives the token in `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`. It sends `{deviceId, token, environment, deviceName, appVersion}` to `POST /devices` as the signed-in user:
 
 - `deviceId` is a stable id per install (a UUID kept in the Keychain), so a token refresh updates the same row instead of adding another.
-- `token` is the APNs token as 64 hex characters.
-- `environment` is `sandbox` or `production`, taken from the build (`#if DEBUG`, or the `aps-environment` entitlement, where `development` means sandbox), never guessed at runtime. The two use different APNs hosts.
-- The route takes the owner from the JWT `sub`, never from the body, and rejects a token that is not 64 hex characters.
+- `token` encodes the complete APNs token as hexadecimal; token length is not fixed.
+- `environment` is `sandbox` or `production`, configured to match the signed `aps-environment` entitlement and verified on the built artifact; `DEBUG` alone is not authoritative. The two use different APNs hosts.
+- The route takes the owner from the JWT `sub`, never from the body, and validates a nonempty, well-formed hexadecimal token without assuming a fixed length.
 
 The app sends again on every launch while permission is granted, and whenever APNs issues a new token. It is an upsert, so this is cheap and repairs a row lost by a failed request.
 
 **Multiple devices.** The table is keyed by `ownerSub` with `deviceId` as the sort key: one row per install, many rows per user. A cap (for example ten) keeps one account from growing without bound; the oldest `lastSeen` can be dropped.
 
-**Removal.** On sign-out the app calls `DELETE /devices/{deviceId}` before it clears the session. Best effort: if offline, the row is stale but harmless until APNs reports it. If a different user signs in on the same install, the old row was removed at sign-out; the same token is then registered under the new owner. APNs `410 Unregistered` from a send removes the row on the server. A periodic cleanup of rows not seen for a long time can come later.
+**Removal.** On sign-out the app calls `DELETE /devices/{deviceId}` before it clears the session. Offline failure can leave a stale row and cause notifications to reach a signed-out device; the privacy behavior must be resolved before implementation. APNs `410 Unregistered` from a send removes the row on the server. A periodic cleanup of rows not seen for a long time can come later.
 
 **Why a separate table, not an attribute on the scan.** A device belongs to a user, not a scan, and a user can sign in on several devices. The existing `by-owner` index on scans is the right shape but the wrong lifetime.
 
@@ -75,7 +79,7 @@ The notifier does four things:
 
 ## 3. Secret handling
 
-- One Secrets Manager secret in the personal account, for example `splat-studio/apns`, holding `{ "key_id": "...", "team_id": "...", "bundle_id": "com...", "private_key": "-----BEGIN PRIVATE KEY-----\n..." }`. Key ID, Team ID and bundle ID are not secret, but keeping them together means one object to rotate and one read per cold start.
+- Secrets Manager in Utmost Solutions stores separate sandbox and production credentials, each with its key ID and private key; the notifier selects the credential matching the device's environment. Team ID and bundle ID are configuration, not secrets.
 - The owner creates the secret value by hand (console or CLI). Terraform creates the secret container only, not a version with the material, so the `.p8` never lands in Terraform state, the repo, a plan, or a CI log. The `.p8` is downloaded from Apple once and kept in a password manager.
 - The notifier's role gets `secretsmanager:GetSecretValue` on that ARN only (and KMS decrypt if a customer key is used). It reads at cold start, caches in memory, never logs the body, and fails with a short message if the secret is missing or unreadable.
 - Rotation: create a new APNs key in the Apple developer portal, put it in the secret, and the next cold start uses it. Revoke the old key once a send succeeds.
@@ -110,12 +114,12 @@ Headers: `apns-topic` the new bundle ID, `apns-push-type: alert`, `apns-priority
 
 The move is the owner's, with the colleague's help. What changes and what breaks:
 
-- **Bundle ID and App ID.** A new identifier under utmost-solutions, proposed as `com.utmostsolutions.splatstudio` (confirm with the colleague). The old `com.example.splatstudio` and the old app stay on the phone until replaced; the two are separate installs.
+- **Bundle ID and App ID.** The owner registered `com.utmostsolutions.splatstudio` under utmost-solutions. The old `com.example.splatstudio` and the old app stay on the phone until replaced; the two are separate installs.
 - **Xcode.** Signing team changes from the Personal Team to utmost-solutions, the bundle identifier changes, and the Push Notifications capability adds `aps-environment` to the entitlements. The owner edits the project and signing settings; no `project.pbxproj` change belongs to this change. Profiles stop expiring weekly.
 - **Google sign-in.** Cognito federates Google with the web OAuth client from `.secrets/google-oauth-client.json`; that client is server-side and does not depend on the iOS bundle ID. If the app also has an iOS OAuth client tied to the old bundle ID, create one for the new bundle ID. Cognito's callback and logout URLs use the custom scheme `splatstudio://auth/callback`, not the bundle ID; keep the scheme and update `app_callback_urls` only if it changes. Which of these actually needs a new value should be confirmed before editing, not assumed.
 - **Keychain.** The `app-auth` session lives in the Keychain, which is scoped by team and bundle ID. After the move the app starts signed out, and the owner signs in once. This is expected, not a bug.
 - **APNs.** A device token belongs to one bundle ID and one environment. Tokens from the old app are useless for the new one, so the devices table starts empty. The notifier uses the new bundle ID as `apns-topic`.
-- **Builds.** A debug build installed from Xcode uses the APNs sandbox; TestFlight and App Store builds use production. A TestFlight build cannot be tested against the sandbox, and a debug token will not work against production. Store the environment with every token and pick the host from it.
+- **Builds.** Development provisioning uses the APNs sandbox; TestFlight and App Store builds use production. Verify the signed entitlement rather than inferring it solely from Debug or Release. Store the environment with every token and pick the host and key from it.
 
 ## 6. Risks and test plan
 
@@ -124,8 +128,8 @@ The move is the owner's, with the colleague's help. What changes and what breaks
 - Creating the APNs key needs an Account Holder or Admin. The colleague may have to create and hand over the `.p8`; a lost or revoked key stops push until it is replaced.
 - Sandbox versus production is the most likely first failure. It is why the token's environment is stored, not inferred at send time.
 - Permission denied is sticky. The ask has to be worth it and must not block the scan flow.
-- The iOS Simulator cannot receive real APNs notifications (only simulated payloads); all real tests are on the owner's iPhone.
-- Option A adds cross-account latency, an event-bus policy, and a cross-account read of the scans table; Option B avoids all three but waits for the move.
+- Supported simulator and host combinations can receive sandbox pushes; physical iPhone tests remain required.
+- Migration must preserve ownership and avoid triggering jobs on copied videos; quota approval and Spot availability are not guaranteed.
 - Duplicate notifications can come from at-least-once delivery or job retries. Collapse id and a terminal-state filter reduce them.
 - A failure reason can be empty or too technical for a lock screen; use a fixed line and leave detail in the app.
 - A token is only known to be dead when APNs is asked. Rows for uninstalled apps linger until a send returns `410`; a last-seen cleanup can come later.
@@ -147,8 +151,9 @@ The move is the owner's, with the colleague's help. What changes and what breaks
 
 ## Open Questions
 
-- Option A (cross-account EventBridge now) or Option B (move the whole stack to personal, then add the notifier beside it)? Recommended: B.
-- Final bundle ID under utmost-solutions, and whether to keep the `splatstudio://` URL scheme.
+- When should cutover occur?
+- How should offline sign-out prevent or limit stale notifications?
+- Whether to keep the `splatstudio://` URL scheme.
 - Does Google sign-in need a new iOS OAuth client, or only Cognito callback values? Confirm before changing anything.
 - Ask for permission after the first upload, or after the first job finishes? The former is earlier and simpler; the latter has a ready result to point at.
 - Which later events are worth a notification: queued, long Spot wait, draft ready, cost threshold, floor plan.

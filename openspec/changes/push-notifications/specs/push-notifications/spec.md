@@ -70,7 +70,7 @@ The app SHALL open the scan named in the notification when the owner taps it, in
 - **THEN** the app opens the scans list and says the scan is not available
 
 ### Requirement: Push credentials stay out of the repository
-The APNs auth key SHALL be stored in Secrets Manager in the owner's AWS account and read by the notifier at runtime; it SHALL never be committed, put in Terraform state, or logged.
+The environment-specific APNs auth keys SHALL be stored in Secrets Manager in the Utmost Solutions AWS account and read by the notifier at runtime; they SHALL never be committed, put in Terraform state, or logged.
 
 #### Scenario: Notifier starts
 - **WHEN** the notifier runs, including its first run after a deploy
@@ -83,8 +83,8 @@ The APNs auth key SHALL be stored in Secrets Manager in the owner's AWS account 
 ### Requirement: One bundle ID for push
 The app SHALL be signed under the utmost-solutions team with a bundle ID that has Push Notifications enabled, and the notifier SHALL use that bundle ID as the APNs topic.
 
-#### Scenario: Debug build on the phone
-- **WHEN** a debug build runs on the owner's iPhone
+#### Scenario: Development-provisioned build on the phone
+- **WHEN** a development-provisioned build runs on the owner's iPhone
 - **THEN** notifications arrive through the APNs sandbox
 
 #### Scenario: TestFlight build
