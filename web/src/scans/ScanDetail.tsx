@@ -4,6 +4,7 @@ import type { Api } from "../api";
 import { FactRow, Info, Panel, StateBadge, StatTile } from "../ui/parts";
 import { buildSections, FILE_LABELS, formatBytes, formatSeconds } from "./detail";
 import { displayName, formatShortDate } from "./format";
+import { superSplatUrl } from "./supersplat";
 import { buildTimeline, totalSeconds } from "./timeline";
 import { TrainingChart } from "./TrainingChart";
 import type { ScanDetails } from "./types";
@@ -48,6 +49,7 @@ const DetailBody = ({ details }: { details: ScanDetails }) => {
     const total = totalSeconds(status, now);
     const preview = status.previewUrl ?? scan.thumbUrl;
     const floorPlan = files.find((file) => file.kind === "floorplan");
+    const splat = files.find((file) => file.kind === "splat");
     // Quality is what a scan is opened for, so it leads as tiles; the rest packs into columns below.
     const [quality, ...sections] = buildSections(details);
 
@@ -75,6 +77,13 @@ const DetailBody = ({ details }: { details: ScanDetails }) => {
                             <StateBadge state={status.state} size="md" />
                             {status.message && status.state !== "ready" && <span className="text-base-content/70 text-sm">{status.message}</span>}
                         </div>
+                        {status.state === "ready" && splat && (
+                            <div className="pt-2">
+                                <a className="btn btn-primary btn-sm" href={superSplatUrl(splat.url, splat.name)} target="_blank" rel="noreferrer">
+                                    Open in SuperSplat
+                                </a>
+                            </div>
+                        )}
                     </header>
                     <Panel title="Downloads">
                         {files.length === 0 ? (

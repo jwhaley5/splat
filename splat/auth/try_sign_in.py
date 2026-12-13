@@ -27,7 +27,7 @@ from pathlib import Path
 
 PORT = 53682
 REDIRECT = f"http://localhost:{PORT}/callback"
-CONFIG = Path(__file__).resolve().parents[2] / "SplatStudio" / "src" / "config.local.ts"
+CONFIG = Path(__file__).resolve().parents[2] / "app" / "src" / "config.local.ts"
 
 
 def read_config(path: Path = CONFIG) -> tuple[str, str, str]:

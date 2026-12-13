@@ -3,7 +3,7 @@
 # checks the signed-in user, not a shared key.
 set -eu
 cd "$(dirname "$0")/../../splat/infra"
-OUT="../../SplatStudio/src/config.local.ts"
+OUT="../../app/src/config.local.ts"
 URL=$(terraform output -raw api_url)
 AUTH_DOMAIN=$(terraform output -raw auth_domain_url)
 CLIENT_ID=$(terraform output -raw user_pool_client_id)

@@ -2,7 +2,7 @@ import { Panel, StatTile } from "../../ui/parts";
 import { OneGaussianFigure, OrderFigure, ProjectionFigure, SortTimer } from "./SplatViewerFigures";
 
 // Post: how the phone draws a trained splat, from the PLY's bytes to blended pixels. The figures run the viewer's
-// maths ported to ../splat.ts from SplatStudio/Modules/SplatView/ios (SplatCloud.swift, SplatRenderer.swift).
+// maths ported to ../splat.ts from app/Modules/SplatView/ios (SplatCloud.swift, SplatRenderer.swift).
 
 // From the bedroom scan's summary (1000000000000-3e112c8b): the splat the phone opens.
 const BEDROOM = { gaussians: 515_394, bytes: 121_634_461 };
@@ -63,7 +63,7 @@ const InSplatStudio = () => (
                     angle, with nothing from the trainer but the file.
                 </p>
                 <p>
-                    The viewer that does it is mine: about 600 lines of Swift and Metal in <Path>SplatStudio/Modules/SplatView/</Path>. It does four things: decode each Gaussian once, project
+                    The viewer that does it is mine: about 600 lines of Swift and Metal in <Path>app/Modules/SplatView/</Path>. It does four things: decode each Gaussian once, project
                     it to a screen ellipse every frame, shade the ellipse's pixels, and blend them in the right order. Each step below runs the viewer's own formulas, ported to TypeScript for
                     the figures.
                 </p>

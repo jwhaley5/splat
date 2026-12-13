@@ -1,5 +1,5 @@
 // The phone viewer's maths, ported line for line so the post's figures run the same formulas:
-// SplatStudio/Modules/SplatView/ios/SplatCloud.swift (makeSplat) and SplatRenderer.swift (the Metal shaders and sort).
+// app/Modules/SplatView/ios/SplatCloud.swift (makeSplat) and SplatRenderer.swift (the Metal shaders and sort).
 
 /** The spherical-harmonic degree-0 constant: f_dc is stored around grey, scaled by it. */
 export const SH_C0 = 0.28209479177387814;

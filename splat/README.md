@@ -37,8 +37,8 @@ REPO=$(terraform output -raw ecr_repository_url)
 aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
 docker buildx build --platform linux/amd64 --provenance=false -t "${REPO}:latest" --push ../pipeline
 
-# point the app at the API (writes SplatStudio/src/config.local.ts, which is gitignored)
-cd ../../SplatStudio && bun run config:write
+# point the app at the API (writes app/src/config.local.ts, which is gitignored)
+cd ../../app && bun run config:write
 ```
 
 Another account is a new `envs/<name>.tfvars` and `envs/<name>.backend.hcl`.
@@ -63,7 +63,7 @@ A token already issued keeps working for up to an hour (the access token lifetim
 1. Apply Terraform in the new account. The sign-in domain is `splat-studio-<account id>.auth.us-east-1.amazoncognito.com`.
 2. In Google Cloud console, Google Auth Platform, Clients, open the Splat Studio client and make sure its Authorized redirect URIs include `https://<that domain>/oauth2/idpresponse`. If the domain changes, add the new URI. Google can take time to apply a change; a mismatch shows as `redirect_uri_mismatch`.
 3. Set `invited_emails` in the new account's tfvars.
-4. Run `bun run config:write` in `SplatStudio` to regenerate the app's sign-in settings.
+4. Run `bun run config:write` in `app` to regenerate the app's sign-in settings.
 
 ## Changing the scan table
 

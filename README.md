@@ -7,7 +7,7 @@ with ARKit poses), uploads it to S3, an AWS Batch GPU job turns it into a
 - **Current state and next steps:** [docs/status-2026-12-06.md](docs/status-2026-12-06.md)
 - **Design and decisions:** [docs/cloud-splat-pipeline-plan.md](docs/cloud-splat-pipeline-plan.md)
 - **Backend details:** [splat/README.md](splat/README.md)
-- **App details:** [SplatStudio/README.md](SplatStudio/README.md)
+- **App details:** [app/README.md](app/README.md)
 
 ## Layout
 
@@ -17,7 +17,7 @@ with ARKit poses), uploads it to S3, an AWS Batch GPU job turns it into a
 | `splat/infra/` | Terraform for S3, Batch, EventBridge, Lambda API, ECR and CodeBuild. |
 | `splat/api/` | Lambda handler: presigned upload URLs and scan status. |
 | `splat/scripts/` | `build-image.sh` (CodeBuild) and `view-splat.sh` (browser link for a finished scan). |
-| `SplatStudio/` | The iOS app (Nitro UI, bun, Xcode). Independent toolchain. |
+| `app/` | The iOS app (Nitro UI, bun, Xcode). Independent toolchain. |
 | `web/` | Web viewer. Still the old Image Studio UI; being replaced with a splat viewer. |
 | `scripts/reconstruct_scan.py` | Local video to COLMAP reconstruction (standalone `uv` script). |
 | `openspec/` | Specs and the open `cloud-splat-pipeline` change. |
@@ -52,7 +52,7 @@ aws logs tail /aws/batch/splat-studio-pipeline --since 15m --format short
 ## App
 
 ```sh
-cd SplatStudio
+cd app
 bun install
 bun run config:write   # writes the gitignored src/config.local.ts from Terraform output
 bun run start          # then run ios/SplatStudio.xcodeproj on a physical iPhone

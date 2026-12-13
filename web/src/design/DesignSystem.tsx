@@ -7,7 +7,7 @@ import { FactRow, Info, Panel, StateBadge, StatTile } from "../ui/parts";
 import { tokens } from "./tokens.generated";
 
 // /design: Splat Studio's shared look. The web examples are the app's real components; the phone examples are
-// drawn here from the same tokens, as the phone's components (SplatStudio/src/components) render them.
+// drawn here from the same tokens, as the phone's components (app/src/components) render them.
 // ui-ok: btn-primary — the page shows every variant of each control, including the primary one in several places.
 
 const t = tokens.colors;
@@ -42,7 +42,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
     <div className="text-base-content/60 mb-2 text-xs font-semibold tracking-wide uppercase">{children}</div>
 );
 
-// --- Phone components, drawn from the same tokens as SplatStudio/src/components ---
+// --- Phone components, drawn from the same tokens as app/src/components ---
 
 const PhoneButton = ({ title, variant = "primary" }: { title: string; variant?: "primary" | "secondary" | "danger" }) => (
     <div
@@ -289,7 +289,7 @@ export const DesignSystem = () => (
             </Panel>
         </Section>
 
-        <Section title="Phone components" note="Drawn here from the same tokens as SplatStudio/src/components (Button, StatusChip, ScanCard, MenuScreen). The real ones render natively on the phone.">
+        <Section title="Phone components" note="Drawn here from the same tokens as app/src/components (Button, StatusChip, ScanCard, MenuScreen). The real ones render natively on the phone.">
             <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
                 <div className="space-y-3">
                     <Label>Buttons</Label>

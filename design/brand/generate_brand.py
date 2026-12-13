@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOKENS = json.loads((ROOT / "design/tokens.json").read_text())
 COLORS = TOKENS["colors"]
 PHONE = TOKENS["phone"]
-APP = ROOT / "SplatStudio"
+APP = ROOT / "app"
 SUPERSAMPLE = 2
 
 

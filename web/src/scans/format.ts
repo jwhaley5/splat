@@ -1,6 +1,6 @@
 import type { RoomDimensions } from "./types";
 
-// Mirrors SplatStudio/src/features/Scans/format.ts so the web and the phone say the same things.
+// Mirrors app/src/features/Scans/format.ts so the web and the phone say the same things.
 
 export const formatDuration = (seconds: number | null) => {
     if (seconds === null) {
