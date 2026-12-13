@@ -11,3 +11,4 @@ android/**/.cxx/
 
 # Generated from Terraform outputs; contains the API key.
 /src/config.local.ts
+/ios/Signing.local.xcconfig

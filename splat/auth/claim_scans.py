@@ -5,8 +5,8 @@ Looks in the scans bucket for every scan that has an uploaded video and no owner
 --apply) writes a row for it under the chosen user. Safe to run twice: a row is only created when none exists,
 so nothing is ever overwritten or taken from another user. Without --apply it only prints what it would do.
 
-    AWS_PROFILE=development python3 splat/auth/claim_scans.py --owner-sub <your Cognito sub>          # look
-    AWS_PROFILE=development python3 splat/auth/claim_scans.py --owner-sub <your Cognito sub> --apply  # claim
+    AWS_PROFILE=your-profile python3 splat/auth/claim_scans.py --owner-sub <your Cognito sub>          # look
+    AWS_PROFILE=your-profile python3 splat/auth/claim_scans.py --owner-sub <your Cognito sub> --apply  # claim
 
 Your Cognito sub is printed by `python3 splat/auth/try_sign_in.py` ("User id (sub)").
 """

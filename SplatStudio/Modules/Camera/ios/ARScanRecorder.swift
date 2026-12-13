@@ -61,9 +61,9 @@ final class ARScanRecorder: NSObject, ARSessionDelegate {
 
   // Real-time camera work: at default priority a busy phone starves this queue, frames wait in line behind it, and
   // ARKit reports them as retained and throttles tracking.
-  private let queue = DispatchQueue(label: "com.example.splatstudio.ar-scan", qos: .userInteractive)
+  private let queue = DispatchQueue(label: "splat-studio.ar-scan", qos: .userInteractive)
   /// Sets up each video file, which takes a noticeable moment (encoder start-up), away from the frame queue.
-  private let writerQueue = DispatchQueue(label: "com.example.splatstudio.ar-writer", qos: .userInitiated)
+  private let writerQueue = DispatchQueue(label: "splat-studio.ar-writer", qos: .userInitiated)
   /// The camera image's size and pixel format, learned from preview frames so a file can be prepared at once.
   private var cameraFormat: (width: Int, height: Int, format: OSType)?
   private var recording: Recording?

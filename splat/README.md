@@ -17,17 +17,20 @@ app  <--GET /scans/<id>--  API (Lambda) reads status.json, presigns the splat
 
 | Folder | What |
 |---|---|
-| `infra/` | Terraform root module. `infra/backend` creates the state bucket once per account. |
+| `infra/` | Terraform root module, with separate state-bucket bootstrap modules. |
 | `pipeline/` | The job container (`uv` project, Dockerfile, tests). |
 | `api/` | Lambda handler behind the HTTP API: presigned upload URLs and scan status. |
 
-## Deploy to the development account
+## Deploy to your account
+
+Copy the examples in `infra/envs/` to ignored local configuration files and fill in your own account, OAuth client and invited users. Create and configure a state bucket using the bootstrap module appropriate for your account; keep its local Terraform state private and backed up. Then review the plan before applying it:
 
 ```sh
-export AWS_PROFILE=development
-cd splat/infra/backend && terraform init && terraform apply     # once
-cd .. && terraform init -backend-config=envs/development.backend.hcl
-terraform apply -var-file=envs/development.tfvars
+export AWS_PROFILE=your-profile
+cd splat/infra
+terraform init -backend-config=envs/local.backend.hcl
+terraform plan -var-file=envs/local.tfvars
+terraform apply -var-file=envs/local.tfvars
 
 # build and push the job image (amd64)
 REPO=$(terraform output -raw ecr_repository_url)
@@ -44,7 +47,7 @@ Another account is a new `envs/<name>.tfvars` and `envs/<name>.backend.hcl`.
 
 Sign-in is a Cognito user pool with Google as the identity provider (`infra/auth.tf`). The app talks only to Cognito. A pre-sign-up Lambda (`auth/pre_signup.py`) lets in only the emails in `invited_emails` (a Terraform variable, per account in `envs/<name>.tfvars`), and only when Google reports the address as verified. It runs the first time someone signs in; to lock out someone who already has an account, disable their user in the pool.
 
-The Google OAuth client is created by hand in the Google Cloud console (Google has no API for it). The downloaded JSON holds the secret and lives at `.secrets/google-oauth-client.json` (gitignored); Terraform reads the secret from it, so it never appears in the shell or the repository. The client ID is not secret and is in the tfvars.
+The Google OAuth client is created in the Google Cloud console. The downloaded JSON contains a client secret and lives at `.secrets/google-oauth-client.json` (gitignored). Terraform reads that secret, and its state and saved plans can contain sensitive values: restrict access and never commit them.
 
 **Removing someone.** The invite check only runs when an account is first created, so deleting an address from `invited_emails` does not lock out someone who has already signed in. Disable them and end their sessions:
 
@@ -58,7 +61,7 @@ A token already issued keeps working for up to an hour (the access token lifetim
 **Moving to another AWS account: update Google too.**
 
 1. Apply Terraform in the new account. The sign-in domain is `splat-studio-<account id>.auth.us-east-1.amazoncognito.com`.
-2. In Google Cloud console, Google Auth Platform, Clients, open the Splat Studio client and make sure its Authorized redirect URIs include `https://<that domain>/oauth2/idpresponse`. The client was created with both the development (`000000000000`) and personal (`000000000000`) URIs. If the domain ever changes (a custom domain, a different prefix or region), add the new URI. Google can take minutes to hours to apply a change; a mismatch shows as `redirect_uri_mismatch`.
+2. In Google Cloud console, Google Auth Platform, Clients, open the Splat Studio client and make sure its Authorized redirect URIs include `https://<that domain>/oauth2/idpresponse`. If the domain changes, add the new URI. Google can take time to apply a change; a mismatch shows as `redirect_uri_mismatch`.
 3. Set `invited_emails` in the new account's tfvars.
 4. Run `bun run config:write` in `SplatStudio` to regenerate the app's sign-in settings.
 
@@ -71,7 +74,7 @@ The scan table's key is `scanId`, so that registering an id is one atomic write.
 Scans uploaded before sign-in existed have no owner, so no one can see them. Assign them once to your account (find your user id with `python3 splat/auth/try_sign_in.py`, the "User id (sub)" line):
 
 ```sh
-export AWS_PROFILE=development
+export AWS_PROFILE=your-profile
 uv run --no-project --with boto3 python splat/auth/claim_scans.py --owner-sub <sub>          # list only
 uv run --no-project --with boto3 python splat/auth/claim_scans.py --owner-sub <sub> --apply  # claim
 ```
@@ -87,8 +90,8 @@ Job settings are environment variables on the job: `TARGET_FRAMES` (default 240)
 To check whether the prior helps, run both ways on the same frames of real scans. Each experiment is one GPU job and leaves the scan untouched:
 
 ```sh
-AWS_PROFILE=development uv run --project splat/pipeline python splat/scripts/focal_experiment.py submit <scan id>... [--steps 5000] [--fov 106]
-AWS_PROFILE=development uv run --project splat/pipeline python splat/scripts/focal_experiment.py report
+AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/focal_experiment.py submit <scan id>... [--steps 5000] [--fov 106]
+AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/focal_experiment.py report
 ```
 
 `--fov` supplies the lens for scans recorded before the app reported it. `--steps 0` compares COLMAP only, which is cheaper. The report compares the share of frames that lined up, the ARKit path error in metres (ARKit scans only) and the held-out PSNR of a short training run.

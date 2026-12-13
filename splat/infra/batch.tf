@@ -124,7 +124,7 @@ resource "aws_launch_template" "batch" {
     tags = {
       Name    = "${var.prefix}-batch-gpu"
       Purpose = "Splat Studio GPU job: turns scan videos into Gaussian splats (AWS Batch Spot)"
-      Owner   = "project-owner"
+      Owner   = "splat-studio"
     }
   }
 
@@ -133,7 +133,7 @@ resource "aws_launch_template" "batch" {
     tags = {
       Name    = "${var.prefix}-batch-gpu"
       Purpose = "Splat Studio GPU job: turns scan videos into Gaussian splats (AWS Batch Spot)"
-      Owner   = "project-owner"
+      Owner   = "splat-studio"
     }
   }
 

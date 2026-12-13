@@ -1,4 +1,4 @@
-# The existing development bucket keeps its original settings. New account-regional
+# Existing buckets keep their original settings. New account-regional
 # scan buckets use the following controls before historical objects are copied.
 locals {
   scan_access_log_group_name = "/aws/vendedlogs/s3/${local.bucket_name}/S3_SERVER_ACCESS_LOGS"

@@ -8,17 +8,31 @@ terraform {
   }
 }
 
+variable "account_id" {
+  description = "Account where the Terraform state bucket is managed."
+  type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "account_id must be a 12-digit AWS account ID."
+  }
+}
+
+variable "region" {
+  type    = string
+  default = "us-east-1"
+}
+
 provider "aws" {
-  region              = "us-east-1"
-  allowed_account_ids = ["000000000000"]
+  region              = var.region
+  allowed_account_ids = [var.account_id]
   default_tags {
     tags = { Project = "splat-studio", ManagedBy = "terraform" }
   }
 }
 
 locals {
-  account_id     = "000000000000"
-  region         = "us-east-1"
+  account_id     = var.account_id
+  region         = var.region
   bucket_name    = "splat-studio-tfstate-${local.account_id}-${local.region}-an"
   log_group_name = "/aws/vendedlogs/s3/${local.bucket_name}/S3_SERVER_ACCESS_LOGS"
   log_group_arn  = "arn:aws:logs:${local.region}:${local.account_id}:log-group:${local.log_group_name}"

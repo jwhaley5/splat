@@ -51,7 +51,7 @@ final class SplatRenderer {
   private var inUse = [Int](repeating: 0, count: SplatRenderer.slotCount)  // frames still reading each order buffer
   private var sortedEye = SIMD3<Float>(repeating: .infinity)
   private var sortedForward = SIMD3<Float>(0, 0, 1)
-  private let sortQueue = DispatchQueue(label: "com.example.splatstudio.splat-sort", qos: .userInitiated)
+  private let sortQueue = DispatchQueue(label: "splat-studio.splat-sort", qos: .userInitiated)
 
   init(device: MTLDevice, pixelFormat: MTLPixelFormat) throws {
     self.device = device

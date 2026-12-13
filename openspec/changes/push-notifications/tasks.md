@@ -15,7 +15,7 @@ IN PROGRESS. The owner selected Utmost Solutions as the AWS destination. The sou
 
 - [x] 2.0 Submit a 32-vCPU G/VT Spot quota increase request for Utmost Solutions in `us-east-1`.
 - [x] 2.1 Plan the migration to Utmost Solutions, including all historical bucket data and working files, verified owner mapping, a disabled destination upload trigger during copying, and a reviewed cutover.
-- [x] 2.2 Add the Utmost Solutions account (`000000000000`) as an environment: backend config, `utmost-solutions.tfvars`, region `us-east-1`, prefix unchanged. Keep account ids and ARNs in variables.
+- [x] 2.2 Add the Utmost Solutions account as an environment: local backend configuration and tfvars, region `us-east-1`, prefix unchanged. Keep account ids and ARNs in local variables.
 - [ ] 2.3 Devices table: `<prefix>-push-devices`, hash `ownerSub`, range `deviceId`, on-demand, point-in-time recovery, encryption at rest. No TTL in the first version.
 - [ ] 2.4 Create secret containers for sandbox and production APNs credentials without private key material in Terraform state; provide their ARNs to the notifier.
 - [ ] 2.5 Notifier Lambda: Node.js 20, one file, `http2` and `crypto`, 15 s timeout, small reserved concurrency, log group with 14-day retention. No APNs dependency layer.

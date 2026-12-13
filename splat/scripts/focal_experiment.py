@@ -1,7 +1,7 @@
 """Submit focal-prior experiments to Batch and compare their results.
 
-  AWS_PROFILE=development uv run --project splat/pipeline python splat/scripts/focal_experiment.py submit <scan-id>... [--steps 5000] [--fov 106]
-  AWS_PROFILE=development uv run --project splat/pipeline python splat/scripts/focal_experiment.py report [<scan-id>...]
+  AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/focal_experiment.py submit <scan-id>... [--steps 5000] [--fov 106]
+  AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/focal_experiment.py report [<scan-id>...]
 
 `submit` runs splat_pipeline.experiment for each scan on the pipeline's queue: one GPU job per scan that
 runs COLMAP with and without the prior on the same frames and, unless --steps 0, trains a short splat
@@ -23,7 +23,7 @@ from pathlib import Path
 import boto3
 
 INFRA = Path(__file__).resolve().parents[1] / "infra"
-# The development profile sets no region, so default to the stack's.
+# Default to the stack's region when the profile does not specify one.
 REGION = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
 PSNR_TIE_DB = 0.2  # smaller held-out PSNR gaps are treated as noise, not a win
 RATIO_TIE = 0.01

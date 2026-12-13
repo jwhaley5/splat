@@ -2,7 +2,7 @@
 
 ## Status
 
-IN PROGRESS. The app uses the utmost-solutions Apple team and bundle ID `com.utmostsolutions.splatstudio`. The owner chose to move the pipeline and push backend to the Utmost Solutions AWS account (`000000000000`, `us-east-1`), superseding the earlier personal-account decision. The source stack remains in development until a verified migration and cutover.
+IN PROGRESS. The app uses the utmost-solutions Apple team and bundle ID `com.utmostsolutions.splatstudio`. The owner chose to move the pipeline and push backend to the Utmost Solutions AWS account in `us-east-1`. The previous stack remains available until a verified migration and cutover.
 
 ## Why
 
@@ -29,7 +29,7 @@ In scope: implementing the app and infrastructure, and migrating the pipeline to
 ## Impact
 
 - Apple: new App ID and bundle ID, Push Notifications capability, sandbox and production APNs auth keys, new provisioning profiles, Xcode signing team. The Google OAuth client and Cognito callback may need new values.
-- AWS: migrate the stack and scan ownership from development to Utmost Solutions; then add the devices table, notifier, secrets, EventBridge rule and API permissions there.
+- AWS: migrate the stack and scan ownership to Utmost Solutions; then add the devices table, notifier, secrets, EventBridge rule and API permissions there.
 - API: `POST /devices` and `DELETE /devices/{deviceId}` in `splat/api/handler.py`.
 - App: a native notification module, registration after sign-in, token upload, tap routing, sign-out cleanup.
 - Ops: one more Lambda and table to watch. APNs errors show in its logs, not in a scan's status.

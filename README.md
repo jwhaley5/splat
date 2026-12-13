@@ -32,12 +32,14 @@ scene:
 
 ## Backend
 
-Deploy and build from `splat/`:
+Configure your own AWS account and local environment files using the examples
+in `splat/infra/envs/`. Review the plan before applying it:
 
 ```sh
-export AWS_PROFILE=development AWS_DEFAULT_REGION=us-east-1
-cd splat/infra && terraform init -backend-config=envs/development.backend.hcl \
-  && terraform apply -var-file=envs/development.tfvars
+export AWS_PROFILE=your-profile AWS_DEFAULT_REGION=us-east-1
+cd splat/infra && terraform init -backend-config=envs/local.backend.hcl
+terraform plan -var-file=envs/local.tfvars
+terraform apply -var-file=envs/local.tfvars
 cd .. && ./scripts/build-image.sh
 ```
 
@@ -59,7 +61,7 @@ bun run start          # then run ios/SplatStudio.xcodeproj on a physical iPhone
 ## View a finished splat
 
 ```sh
-AWS_PROFILE=development splat/scripts/view-splat.sh <scan-id> --open
+AWS_PROFILE=your-profile splat/scripts/view-splat.sh <scan-id> --open
 ```
 
 This presigns `scans/<id>/output/scene.ply` and opens it in the

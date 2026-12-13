@@ -6,7 +6,7 @@ PLANNED (2026-12-08). Answer the open questions in design.md first. Depends on `
 
 - [ ] 1.1 Owner: pack size and tier prices (recommended 5 credits for $9.99; 1 credit up to 3 minutes, 2 credits for 3 to 10), the video length cap, and whether a third tier is needed. Verify the margins in design.md against current Spot prices.
 - [ ] 1.2 Owner: bundle id and product id for the consumable; Small Business Program enrolment; the App Store Server Notifications URL; a DeviceCheck key and an App Store Server API key (issuer id, key id, `.p8`) in Secrets Manager.
-- [ ] 1.3 Owner: the AWS account for the ledger (recommended `000000000000`, with `push-notifications`).
+- [ ] 1.3 Owner: the AWS account for the ledger (recommended alongside `push-notifications`).
 
 ## 2. Ledger
 

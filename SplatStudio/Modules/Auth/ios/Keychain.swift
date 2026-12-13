@@ -3,7 +3,7 @@ internal import Security
 
 /// Small wrapper over the Keychain for the session. Items stay on this device and are readable after first unlock.
 enum Keychain {
-  private static let service = "com.example.splatstudio.auth"
+  private static let service = "\(Bundle.main.bundleIdentifier ?? "com.utmostsolutions.splatstudio").auth"
 
   private static func query(_ account: String) -> [String: Any] {
     [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]

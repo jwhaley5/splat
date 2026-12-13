@@ -1,0 +1,10 @@
+region = "us-east-1"
+prefix = "splat-studio"
+
+allowed_account_ids = ["REPLACE_WITH_ACCOUNT_ID"]
+google_client_id    = "REPLACE_WITH_GOOGLE_OAUTH_CLIENT_ID"
+invited_emails      = ["user@example.com"]
+
+# Keep automatic scan processing off while migrating existing objects.
+scan_upload_trigger_enabled  = false
+scan_bucket_account_regional = true

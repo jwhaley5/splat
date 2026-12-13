@@ -2,7 +2,7 @@
 
 ## Status
 
-PLANNED, to discuss (owner, 2026-12-08: a user's first cloud run is free; after that the app asks the user to buy a $10 pack of credit, spent on GPU runs; a credit is "basically usage"). Nothing is built. It builds on `scan-review-before-upload`, whose `POST /scans/{id}/process` is the only thing that starts a GPU job, and on `push-notifications`, which moves the app to the paid Apple team (utmost-solutions) and the backend to the owner's personal account (`000000000000`).
+PLANNED, to discuss (owner, 2026-12-08: a user's first cloud run is free; after that the app asks the user to buy a $10 pack of credit, spent on GPU runs; a credit is "basically usage"). Nothing is built. It builds on `scan-review-before-upload`, whose `POST /scans/{id}/process` is the only thing that starts a GPU job, and on `push-notifications`, which moves the app and backend to the product owner's accounts.
 
 ## Why
 

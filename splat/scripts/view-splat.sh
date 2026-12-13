@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prints (and optionally opens) a browser link for a finished scan's splat.
-# Usage: AWS_PROFILE=development scripts/view-splat.sh <scan-id> [--open] [--download]
-#   <scan-id>   e.g. 1000000000000-3d11fba9 or exp-c (see s3://<bucket>/scans/)
+# Usage: AWS_PROFILE=your-profile scripts/view-splat.sh <scan-id> [--open] [--download]
+#   <scan-id>   a scan identifier (see s3://<bucket>/scans/)
 #   --open      open the link in the default browser (needs a WebGPU browser: recent Chrome, Edge or Safari)
 #   --download  also save scene.ply to ~/Downloads/<scan-id>.ply (drag it into superspl.at/editor, or `brush --with-viewer`)
 set -eu

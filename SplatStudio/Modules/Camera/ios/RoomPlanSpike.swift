@@ -12,7 +12,7 @@ internal import RoomPlan
 /// stopped (or from the scan's Review). RoomPlan never runs during a walk. The pass writes `Scans/<id>.room.json` when
 /// the owner saves it, and its own log to `Scans/<id>.roomplan.log`. Console lines start with "[floorplan]".
 enum FloorPlan {
-  fileprivate static let logQueue = DispatchQueue(label: "com.example.splatstudio.floorplan-log")
+  fileprivate static let logQueue = DispatchQueue(label: "splat-studio.floorplan-log")
 
   static func note(_ message: String) {
     NSLog("[floorplan] %@", message)

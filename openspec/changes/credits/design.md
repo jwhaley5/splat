@@ -79,7 +79,7 @@ Batch retries a host failure; the user pays once and we pay twice, which the mar
 - [Refund abuse: buy, spend, refund] -> the negative balance blocks further runs, but the GPU spend is lost; Apple may decline the refund. A second DeviceCheck bit if it repeats.
 - [Credits never expire] -> an unbounded promise. At $2 list against $0.50 cost it is small, but it is a liability to carry.
 - [Two environments] -> a sandbox purchase must never touch production credits.
-- [Which AWS account] -> the backend is in the development account (`000000000000`) today and `push-notifications` moves it to `000000000000` with the paid Apple team. The ledger, the App Store keys and the notifications endpoint should live in the account that owns the app; the cost figures above come from the development account.
+- [Which AWS account] -> the ledger, App Store keys and notifications endpoint should live in the account that owns the app; the cost figures above came from an earlier deployment.
 - [Account deletion] -> unused credits are forfeited (5.1.1(v)); the deletion screen must say so, and a negative balance is written off.
 - [Apple fees] -> 15% under the Small Business Program, 30% otherwise. The numbers above survive both except the 1-credit timeout case.
 

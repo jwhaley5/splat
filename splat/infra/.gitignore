@@ -2,6 +2,8 @@
 *.tfstate
 *.tfstate.*
 *.auto.tfvars
+envs/*.tfvars
+envs/*.backend.hcl
 crash.log
 build/
 tfplan

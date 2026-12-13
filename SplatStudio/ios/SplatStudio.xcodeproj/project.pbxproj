@@ -11,7 +11,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../.nitro/NitroUI.xcconfig; sourceTree = "<group>"; };
+		AABBCCDD0000000000000001 /* SplatStudio.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = SplatStudio.xcconfig; sourceTree = "<group>"; };
 		B85AA9E8305B1D50002C8DF6 /* SplatStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SplatStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -49,7 +49,7 @@
 		62182EC430C4A31A00F84399 /* Recovered References */ = {
 			isa = PBXGroup;
 			children = (
-				AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */,
+				AABBCCDD0000000000000001 /* SplatStudio.xcconfig */,
 			);
 			name = "Recovered References";
 			sourceTree = "<group>";
@@ -169,13 +169,12 @@
 /* Begin XCBuildConfiguration section */
 		B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* SplatStudio.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = SplatStudio/SplatStudioDebug.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = REDACTED_TEAM_ID;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SplatStudio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SplatStudio;
@@ -208,13 +207,12 @@
 		};
 		B85AA9FD305B1D52002C8DF6 /* Release configuration for PBXNativeTarget "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* SplatStudio.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = SplatStudio/SplatStudio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = REDACTED_TEAM_ID;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = SplatStudio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SplatStudio;
@@ -247,7 +245,7 @@
 		};
 		B85AA9FE305B1D52002C8DF6 /* Debug configuration for PBXProject "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* SplatStudio.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -311,7 +309,7 @@
 		};
 		B85AA9FF305B1D52002C8DF6 /* Release configuration for PBXProject "SplatStudio" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
+			baseConfigurationReference = AABBCCDD0000000000000001 /* SplatStudio.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;

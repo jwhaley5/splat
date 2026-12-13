@@ -1,11 +1,11 @@
 #!/bin/sh
 # Copies the small result files of recent scans from S3 into artifacts/scan-results/<time>/ (gitignored),
 # with an index.md, so a session without AWS access can read them. Never downloads videos or splats.
-# Usage: AWS_PROFILE=development splat/scripts/collect-scan-results.sh [scan-id ...]
+# Usage: AWS_PROFILE=your-profile splat/scripts/collect-scan-results.sh [scan-id ...]
 #   No ids: the newest $COUNT uploads (default 6).
 set -eu
 cd "$(dirname "$0")/../.."
-: "${AWS_PROFILE:?set AWS_PROFILE, for example AWS_PROFILE=development}"
+: "${AWS_PROFILE:?set AWS_PROFILE, for example AWS_PROFILE=your-profile}"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
 COUNT="${COUNT:-6}"
 BUCKET=$(cd splat/infra && terraform output -raw bucket)

@@ -269,7 +269,7 @@ final class HybridCamera: HybridCameraSpec {
 
 final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileOutputRecordingDelegate {
   private let session = AVCaptureSession()
-  private let sessionQueue = DispatchQueue(label: "com.example.splatstudio.camera")
+  private let sessionQueue = DispatchQueue(label: "splat-studio.camera")
   private let photoOutput = AVCapturePhotoOutput()
   private let movieOutput = AVCaptureMovieFileOutput()
   private let preview = AVCaptureVideoPreviewLayer()

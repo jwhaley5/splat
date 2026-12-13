@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes web/.env.local from the Terraform outputs. Everything in it is a public identifier: the API checks
-# the signed-in user, not a shared key. Usage: AWS_PROFILE=development sh scripts/write-config.sh
+# the signed-in user, not a shared key. Usage: AWS_PROFILE=your-profile sh scripts/write-config.sh
 set -eu
 cd "$(dirname "$0")/../../splat/infra"
 OUT="../../web/.env.local"
