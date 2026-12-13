@@ -1,6 +1,6 @@
 import type { ScanStatusDetail } from "./types";
 
-// Mirrors SplatStudio/src/features/Scans/timeline.ts so the web and the phone show the same timeline.
+// Mirrors app/src/features/Scans/timeline.ts so the web and the phone show the same timeline.
 
 export type TimelineRow = {
     key: string;

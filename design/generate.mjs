@@ -75,7 +75,7 @@ ${DAISY.map((name) => `        "${name}": "${hex(c[name])}",`).join("\n")}
 
 const outputs = [
     [join(root, "web/src/theme.css"), css],
-    [join(root, "SplatStudio/src/theme.tokens.ts"), ts],
+    [join(root, "app/src/theme.tokens.ts"), ts],
     // The same values for the web client's /design page, which shows the phone's colours beside the web's.
     [join(root, "web/src/design/tokens.generated.ts"), ts],
 ];
