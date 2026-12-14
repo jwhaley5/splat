@@ -1,0 +1,12 @@
+{
+  "name": "splat-studio",
+  "private": true,
+  "scripts": {
+    "openspec": "openspec",
+    "spec:list": "openspec list",
+    "spec:validate": "openspec validate --all --strict"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  }
+}

@@ -30,7 +30,7 @@ PLANNED (2026-12-07). Answer the open questions in design.md first.
 
 - [x] 2.3 DONE 2026-12-07 23:38: first cloud floor plan (scan `1000000000000-945c2282`) shown on the web scan page; the job found `input/room.json` and wrote `floorplan.svg`.
 - [ ] 2.4 Plan quality (owner, 2026-12-07: "the initial room scan has some clear errors about the layout"; ask which). Measured: RoomPlan gave 4 high-confidence walls closing within 1-2 degrees of square but opposite walls differ (4.90 vs 4.69 m, 4.25 vs 4.16 m), so a non-box room may have been flattened; 6 of 10 objects low/medium confidence (bed low); one television about 0.3 m outside the walls; overlaps storage/television 0.27 m², sofa/storage 0.21 m², bed/table 0.12 m². Our code only rotates and draws. Options: (a) capture: RoomPlan coaching on with its hints shown, or a short dedicated floor-plan pass in the same ARSession; (b) drawing: low-confidence objects faint or dashed, objects outside the walls flagged, wall confidence shown; (c) check RoomPlan's walls against the splat's points (same frame) and flag disagreements.
-  - [x] 2.4 FINDING 2026-12-08: running RoomPlan during the splat recording gives essentially the same room as a room-only guided scan. The same room was scanned twice on the owner's iPhone 16 Pro Max, about 80 minutes apart:
+  - [x] FINDING 2026-12-08: running RoomPlan during the splat recording gives essentially the same room as a room-only guided scan. The same room was scanned twice on the owner's iPhone 16 Pro Max, about 80 minutes apart:
 
     | | A: silent RoomPlan during the splat walk | B: room-only guided pass (RoomCaptureView, coaching on) |
     |---|---|---|

@@ -25,10 +25,11 @@
     "ios": "nitro-ui ios",
     "android": "nitro-ui android",
     "pretypecheck": "sh scripts/ensure-config.sh",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p db",
     "config:write": "sh scripts/write-config.sh"
   },
   "devDependencies": {
+    "@types/bun": "1.3.13",
     "@types/react": "19.3.0",
     "typescript": "7.0.2"
   }

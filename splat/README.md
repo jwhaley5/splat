@@ -9,10 +9,11 @@ app  --presigned PUT-->  S3 scans/<id>/input/scan.mov
                          AWS Batch (Spot GPU)  ->  container in pipeline/
                               1. sharp frames (ffmpeg + OpenCV)
                               2. COLMAP (pycolmap, exhaustive matching)
-                              3. Brush training (Vulkan on the GPU)
+                              3. gsplat training (CUDA on the GPU)
                               v
                          S3 scans/<id>/output/scene.ply, summary.json, status.json
 app  <--GET /scans/<id>--  API (Lambda) reads status.json, presigns the splat
+web  <--GET /scans, /scans/<id>/details--  the same API, with signed download links
 ```
 
 | Folder | What |
@@ -83,7 +84,7 @@ It only creates rows where none exist, so running it twice, or after another use
 
 ## Tuning
 
-Job settings are environment variables on the job: `TARGET_FRAMES` (default 240), `TOTAL_STEPS` (Brush steps, default 15000), `MIN_REGISTERED_RATIO` (default 0.4). The job fails with a plain-language message when too few frames line up.
+Job settings are environment variables on the job: `TARGET_FRAMES` (default 240), `TOTAL_STEPS` (training steps, default 15000), `MIN_REGISTERED_RATIO` (default 0.4). The job fails with a plain-language message when too few frames line up.
 
 `FOCAL_PRIOR` (default `1`) starts COLMAP from the lens's real focal length instead of its guess of 1.2 x the image's long side, which only suits the 1x lens. The focal length comes from `input/lens.json`, which the app sends for Camera-source scans, or from the ARKit intrinsics in `input/poses.jsonl`. COLMAP still refines it. `0` turns it off. `summary.json` records `focal_prior_px`, `focal_final_px` and `fov_final_deg`.
 
