@@ -2,12 +2,12 @@
   "dependencies": {
     "app-camera": "workspace:*",
     "app-splatview": "workspace:*",
-    "nitro-sqlite": "11.0.0-alpha.1",
-    "nitro-ui-cli": "0.3.0",
-    "nitro-ui-core": "0.3.0",
-    "nitro-ui-glass": "0.3.0",
-    "nitro-ui-navigation": "0.3.0",
-    "nitro-ui-renderer": "0.3.0",
+    "nitro-sqlite": "11.0.0-alpha.2",
+    "nitro-ui-cli": "0.6.1",
+    "nitro-ui-core": "0.6.1",
+    "nitro-ui-glass": "0.6.1",
+    "nitro-ui-navigation": "0.6.1",
+    "nitro-ui-renderer": "0.6.1",
     "react": "19.3.0",
     "app-auth": "workspace:*",
     "app-ui": "workspace:*"
