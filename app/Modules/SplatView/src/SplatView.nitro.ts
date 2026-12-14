@@ -10,7 +10,7 @@ export declare class SplatView extends View {
   onStateChange?: (event: string) => void
   /** Downloads a splat PLY from an HTTPS link, keeps it in the cache under cacheKey, and shows it. A key is `<scanId>_<version>`; saving a new version removes the scan's older ones. */
   load(url: string, cacheKey: string): void
-  /** Shows a colourful scene generated in code (no download), for the opening page. Colours change each call. */
+  /** Shows a small studio room generated in code (no download), for the opening page. The same room every time. */
   showSample(): void
   /** Background behind the splat as `#RRGGBB`. Defaults to black. */
   sceneBackground: string

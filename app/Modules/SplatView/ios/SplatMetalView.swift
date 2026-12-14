@@ -407,7 +407,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     didSet { updateSpin() }
   }
 
-  /// Shows the generated showcase scene. It is built off the main thread, like a parsed file.
+  /// Shows the studio room generated in code. It is built off the main thread, like a parsed file.
   func showSample() {
     lastRequest = { [weak self] in self?.showSample() }
     loadToken += 1
@@ -420,7 +420,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     }
     emit(["type": "loading"])
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      let cloud = SplatShowcase.make()
+      let cloud = SplatStudioRoom.make()
       DispatchQueue.main.async {
         guard let self, token == self.loadToken, let renderer = self.renderer else { return }
         do {

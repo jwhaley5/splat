@@ -27,7 +27,7 @@ export const MenuScreen = () => {
         screen.width > screen.height
             ? Math.max(200, screen.height - insets.bottom - 56)
             : insets.top + 340;
-    // A live, slowly turning splat generated on the device: nothing to download, new colours each launch.
+    // A live, slowly turning splat of a little studio room, generated on the device: nothing to download.
     const [showcase] = useState(() => {
         const view = new SplatView();
         view.autoRotate = true;
