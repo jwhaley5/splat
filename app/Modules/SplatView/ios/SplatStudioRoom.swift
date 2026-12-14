@@ -1,34 +1,44 @@
 internal import Foundation
 internal import simd
 
-/// A small studio built from Gaussians in code, for the opening page: a dollhouse corner with a wood floor, two walls
-/// and a window, a desk with a monitor, an office chair, a bookshelf, a floor lamp, a plant, a poster and a rug. About
-/// 90,000 Gaussians. Nothing is downloaded or bundled, and the same seed always builds the same room.
+/// A small studio built from Gaussians in code, for the opening page: a closed room with four walls, a ceiling, a wood
+/// floor and a window. A desk with a monitor sits under the window, a bookshelf and floor lamp along one wall, a sofa
+/// with a canvas above it and a coffee table along the opposite wall, and a door and sideboard on the fourth. Nothing
+/// is downloaded or bundled, and the same seed always builds the same room.
 ///
 /// Lighting is baked into each Gaussian's colour: soft ambient light, sun through the window (with shadows cast by the
 /// furniture), a warm pool from the lamp, darker corners, and contact shadows under the furniture.
 ///
 /// The room is designed in metres with +Y up and converted to the viewer's convention (world up is -Y) as each
-/// Gaussian is written. The walls stand on the far side from where the camera starts, so the room opens toward it.
+/// Gaussian is written. The camera stands inside, near the middle at eye height, and turns in place.
 enum SplatStudioRoom {
   static func make(seed: UInt64 = 0x5EED_57D1_0000_0001) -> SplatCloud {
     var builder = Builder(seed: seed)
+    // The room shell, window, door, ceiling, lamp and rug are placed in room coordinates. Each wall's furniture is laid
+    // out against a 1.5 m half-width and moved out to its wall by `offset`, which writing and lighting both apply.
+    let out = Room.half - 1.5
     builder.buildRoom()
     builder.buildWindow()
-    builder.buildDesk()
-    builder.buildChair()
-    builder.buildBookshelf()
+    builder.buildDoor()
+    builder.buildCeiling()
     builder.buildLamp()
-    builder.buildPlant()
-    builder.buildPoster()
+    builder.place(SIMD3(0, 0, out)) { $0.buildDesk(); $0.buildChair() }
+    builder.place(SIMD3(out, 0, 0)) { $0.buildBookshelf() }
+    builder.place(SIMD3(-out, 0, out)) { $0.buildPlant() }
+    builder.place(SIMD3(-out, 0, 0)) { $0.buildPoster(); $0.buildSofa(); $0.buildCoffeeTable() }
+    builder.place(SIMD3(-out, 0, -out)) { $0.buildSideboard() }
     builder.buildRug()
     builder.buildSunbeam()
 
-    // Framed explicitly instead of from the Gaussians' spread: the middle of the room at desk height, seen from outside
-    // the open corner and a little above, so the whole room fits while it turns.
-    var cloud = SplatCloud(splats: builder.splats, center: Builder.toViewer(SIMD3(0.1, 0.85, 0.1)), radius: 2.0)
-    cloud.startDistance = 2.7
-    cloud.startPitch = 0.45
+    // Framed explicitly instead of from the Gaussians' spread. The orbit target is a standing eye height near the
+    // middle of the room, and the camera circles it only 25 cm away, so auto-rotate turns the view in place like
+    // someone looking around the room.
+    // OrbitCamera always starts at the same yaw; turning the finished room a quarter turn makes that first view the
+    // desk under the window, with the plant, the poster and the end of the sofa.
+    var cloud = SplatCloud(splats: builder.splats.map(Builder.quarterTurn), center: Builder.quarterTurn(Builder.toViewer(Room.eye)),
+                           radius: 2.0)
+    cloud.startDistance = 0.25 / 2.0
+    cloud.startPitch = 0.2
     return cloud
   }
 }
@@ -36,9 +46,9 @@ enum SplatStudioRoom {
 // MARK: - Layout
 
 /// Room dimensions in metres, +Y up. The room spans x and z from -half to +half; the walls' inner faces are the planes
-/// x = +half and z = +half.
+/// x = ±half and z = ±half, and the ceiling is at wallHeight.
 private enum Room {
-  static let half: Float = 1.5
+  static let half: Float = 2.0
   static let wallHeight: Float = 2.4
   static let wallThickness: Float = 0.1
   static let slabThickness: Float = 0.12
@@ -47,7 +57,14 @@ private enum Room {
   static let windowX: ClosedRange<Float> = -0.5...0.6
   static let windowY: ClosedRange<Float> = 0.95...2.0
 
-  static let lampLight = SIMD3<Float>(1.2, 1.52, 1.2)
+  /// Where the camera looks from: standing eye height, a little off the middle so the coffee table isn't underfoot.
+  static let eye = SIMD3<Float>(0.05, 1.5, -0.15)
+
+  /// The door in the z = -half wall.
+  static let doorX: ClosedRange<Float> = 0.3...1.12
+  static let doorHeight: Float = 2.05
+
+  static let lampLight = SIMD3<Float>(1.7, 1.52, 1.7)
   /// Points toward the sun, which is outside the window wall and high up.
   static let sunDirection = simd_normalize(SIMD3<Float>(-0.3, 0.8, 1.0))
 }
@@ -61,6 +78,9 @@ private struct Occluder {
 /// Colours, as display sRGB.
 private enum Palette {
   static let wall = SIMD3<Float>(0.93, 0.90, 0.85)
+  static let ceiling = SIMD3<Float>(0.96, 0.95, 0.93)
+  static let sofa = SIMD3<Float>(0.62, 0.58, 0.52)
+  static let door = SIMD3<Float>(0.56, 0.64, 0.57)
   static let wallOutside = SIMD3<Float>(0.80, 0.78, 0.75)
   static let trim = SIMD3<Float>(0.97, 0.96, 0.94)
   static let oak = SIMD3<Float>(0.74, 0.55, 0.36)
@@ -89,6 +109,12 @@ private struct Builder {
   /// Furniture is built before anything it shadows is shaded, because every surface is shaded when it is added; the
   /// floor and rug are lit against the full list by building them through `deferred`.
   var occluders: [Occluder] = []
+  /// Regions behind things hung on walls (the door, pictures, the bookshelf's back). Surfaces built with `cut` leave
+  /// these out: two layers a centimetre apart would otherwise shuffle together, because Gaussians are drawn in order
+  /// of their centres' depth and a large wall Gaussian's centre is often nearer the camera than a small picture one's.
+  var cutouts: [Occluder] = []
+  /// Added to every position written and lit, so a piece of furniture laid out for one wall can be moved to another.
+  var offset = SIMD3<Float>.zero
   private var deferred: [(inout Builder) -> Void] = []
 
   init(seed: UInt64) {
@@ -97,6 +123,42 @@ private struct Builder {
   }
 
   static func toViewer(_ p: SIMD3<Float>) -> SIMD3<Float> { SIMD3(p.x, -p.y, p.z) }
+
+  /// Turns a point a quarter turn about the vertical axis: x becomes z and z becomes -x.
+  static func quarterTurn(_ p: SIMD3<Float>) -> SIMD3<Float> { SIMD3(p.z, p.y, -p.x) }
+
+  /// Turns a Gaussian a quarter turn about the vertical axis, moving its centre and rotating its covariance to match.
+  static func quarterTurn(_ s: GPUSplat) -> GPUSplat {
+    let c = s.centerOpacity, a = s.covA, b = s.covB  // a: xx, xy, xz, yy; b: yz, zz
+    return GPUSplat(
+      centerOpacity: SIMD4(c.z, c.y, -c.x, c.w),
+      color: s.color,
+      covA: SIMD4(b.y, b.x, -a.z, a.w),
+      covB: SIMD4(-a.y, a.x, 0, 0)
+    )
+  }
+
+  /// Builds with every position moved by `by`.
+  mutating func place(_ by: SIMD3<Float>, _ build: (inout Builder) -> Void) {
+    offset = by
+    build(&self)
+    offset = .zero
+  }
+
+  /// Registers a region that `cut` surfaces leave out, in the same moved coordinates as the Gaussians.
+  mutating func addCutout(_ lo: SIMD3<Float>, _ hi: SIMD3<Float>) {
+    cutouts.append(Occluder(min: lo + offset, max: hi + offset))
+  }
+
+  private func isCut(_ point: SIMD3<Float>) -> Bool {
+    let p = point + offset
+    return cutouts.contains { p.x >= $0.min.x && p.x <= $0.max.x && p.y >= $0.min.y && p.y <= $0.max.y && p.z >= $0.min.z && p.z <= $0.max.z }
+  }
+
+  /// Registers a sunlight and contact-shadow blocker, in the same moved coordinates as the Gaussians.
+  mutating func addOccluder(_ lo: SIMD3<Float>, _ hi: SIMD3<Float>) {
+    occluders.append(Occluder(min: lo + offset, max: hi + offset))
+  }
 
   // MARK: Writing Gaussians
 
@@ -107,7 +169,7 @@ private struct Builder {
     let c = m * m.transpose
     // Flipping Y for the viewer is the reflection F = diag(1, -1, 1); the covariance becomes F C F, which only
     // changes the sign of the terms that mix Y with another axis.
-    let p = Self.toViewer(position)
+    let p = Self.toViewer(position + offset)
     let rgb = simd_clamp(colour, SIMD3(repeating: 0), SIMD3(repeating: 1))
     splats.append(GPUSplat(
       centerOpacity: SIMD4(p.x, p.y, p.z, min(max(opacity, 0.004), 0.995)),
@@ -126,7 +188,7 @@ private struct Builder {
   /// base colour at a point; `emissive` skips lighting (screens, the sky, the lamp shade).
   mutating func face(
     origin: SIMD3<Float>, u: SIMD3<Float>, v: SIMD3<Float>, spacing: Float,
-    opacity: Float = 0.97, emissive: Bool = false, interior: Bool = true,
+    opacity: Float = 0.97, emissive: Bool = false, interior: Bool = true, cut: Bool = false,
     albedo: (SIMD3<Float>, Float, Float) -> SIMD3<Float>
   ) {
     let lengthU = simd_length(u), lengthV = simd_length(v)
@@ -137,13 +199,14 @@ private struct Builder {
     let countV = max(1, Int((lengthV / spacing).rounded(.up)))
     let stepU = lengthU / Float(countU), stepV = lengthV / Float(countV)
     let axes = simd_float3x3(columns: (du, dv, normal))
-    let scale = SIMD3(stepU * 0.62, stepV * 0.62, max(min(stepU, stepV) * 0.12, 0.0015))
+    let scale = SIMD3(stepU * 0.62, stepV * 0.62, max(min(stepU, stepV) * 0.04, 0.0012))
     for i in 0..<countU {
       for j in 0..<countV {
         let a = (Float(i) + 0.5 + (random.next() - 0.5) * 0.3) / Float(countU)
         let b = (Float(j) + 0.5 + (random.next() - 0.5) * 0.3) / Float(countV)
         let point = origin + u * a + v * b
-        let base = albedo(point, a, b) * (1 + random.gaussian() * 0.025)
+        if cut, isCut(point) { continue }
+        let base = albedo(point, a, b) * (1 + random.gaussian() * 0.012)
         let colour = emissive ? base : shade(base, at: point, normal: normal, interior: interior)
         emit(point, axes: axes, scale: scale, colour: colour, opacity: opacity)
       }
@@ -153,28 +216,28 @@ private struct Builder {
   /// Fills the six faces of an axis-aligned box. `skip` names faces to leave out by their outward normal.
   mutating func box(
     _ lo: SIMD3<Float>, _ hi: SIMD3<Float>, spacing: Float = 0.02, colour: SIMD3<Float>,
-    skip: Set<Side> = [], occludes: Bool = false, interior: Bool = true
+    skip: Set<Side> = [], occludes: Bool = false, interior: Bool = true, cut: Bool = false
   ) {
-    box(lo, hi, spacing: spacing, skip: skip, occludes: occludes, interior: interior) { _, _, _ in colour }
+    box(lo, hi, spacing: spacing, skip: skip, occludes: occludes, interior: interior, cut: cut) { _, _, _ in colour }
   }
 
   enum Side { case left, right, bottom, top, back, front }
 
   mutating func box(
     _ lo: SIMD3<Float>, _ hi: SIMD3<Float>, spacing: Float = 0.02,
-    skip: Set<Side> = [], occludes: Bool = false, interior: Bool = true,
+    skip: Set<Side> = [], occludes: Bool = false, interior: Bool = true, cut: Bool = false,
     albedo: (SIMD3<Float>, Float, Float) -> SIMD3<Float>
   ) {
     let size = hi - lo
     let x = SIMD3<Float>(size.x, 0, 0), y = SIMD3<Float>(0, size.y, 0), z = SIMD3<Float>(0, 0, size.z)
     // Each face is listed so that u × v points outward.
-    if !skip.contains(.top) { face(origin: SIMD3(lo.x, hi.y, lo.z), u: z, v: x, spacing: spacing, interior: interior, albedo: albedo) }
-    if !skip.contains(.bottom) { face(origin: lo, u: x, v: z, spacing: spacing, interior: interior, albedo: albedo) }
-    if !skip.contains(.left) { face(origin: lo, u: z, v: y, spacing: spacing, interior: interior, albedo: albedo) }
-    if !skip.contains(.right) { face(origin: SIMD3(hi.x, lo.y, lo.z), u: y, v: z, spacing: spacing, interior: interior, albedo: albedo) }
-    if !skip.contains(.back) { face(origin: lo, u: y, v: x, spacing: spacing, interior: interior, albedo: albedo) }
-    if !skip.contains(.front) { face(origin: SIMD3(lo.x, lo.y, hi.z), u: x, v: y, spacing: spacing, interior: interior, albedo: albedo) }
-    if occludes { occluders.append(Occluder(min: lo, max: hi)) }
+    if !skip.contains(.top) { face(origin: SIMD3(lo.x, hi.y, lo.z), u: z, v: x, spacing: spacing, interior: interior, cut: cut, albedo: albedo) }
+    if !skip.contains(.bottom) { face(origin: lo, u: x, v: z, spacing: spacing, interior: interior, cut: cut, albedo: albedo) }
+    if !skip.contains(.left) { face(origin: lo, u: z, v: y, spacing: spacing, interior: interior, cut: cut, albedo: albedo) }
+    if !skip.contains(.right) { face(origin: SIMD3(hi.x, lo.y, lo.z), u: y, v: z, spacing: spacing, interior: interior, cut: cut, albedo: albedo) }
+    if !skip.contains(.back) { face(origin: lo, u: y, v: x, spacing: spacing, interior: interior, cut: cut, albedo: albedo) }
+    if !skip.contains(.front) { face(origin: SIMD3(lo.x, lo.y, hi.z), u: x, v: y, spacing: spacing, interior: interior, cut: cut, albedo: albedo) }
+    if occludes { addOccluder(lo, hi) }
   }
 
   /// Fills the side of a vertical cylinder or truncated cone, plus its top cap when asked.
@@ -228,7 +291,8 @@ private struct Builder {
 
   /// Lights a surface colour at a point. `interior` surfaces get corner darkening and contact shadows; the walls'
   /// outsides and the slab's edges only get soft ambient light.
-  func shade(_ albedo: SIMD3<Float>, at p: SIMD3<Float>, normal n: SIMD3<Float>, interior: Bool = true) -> SIMD3<Float> {
+  func shade(_ albedo: SIMD3<Float>, at local: SIMD3<Float>, normal n: SIMD3<Float>, interior: Bool = true) -> SIMD3<Float> {
+    let p = local + offset
     if !interior {
       let sky = 0.70 + 0.18 * max(0, n.y)
       return albedo * sky
@@ -287,9 +351,10 @@ private struct Builder {
     return true
   }
 
-  /// Darkens corners where two surfaces meet, and the floor under and around furniture.
+  /// Darkens corners where two surfaces meet (walls, floor and ceiling), and the floor under and around furniture.
   func occlusion(at p: SIMD3<Float>) -> Float {
-    let distances = [max(p.y, 0), max(Room.half - p.x, 0), max(Room.half - p.z, 0)].sorted()
+    let h = Room.half
+    let distances = [p.y, Room.wallHeight - p.y, h - p.x, h + p.x, h - p.z, h + p.z].map { max($0, 0) }.sorted()
     var factor = 1 - 0.30 * exp(-distances[1] / 0.22)
 
     // Contact shadows: strongest right under a piece of furniture, fading with distance from its footprint and with
@@ -310,45 +375,63 @@ private struct Builder {
 
   mutating func buildRoom() {
     let h = Room.half, wt = Room.wallThickness, wh = Room.wallHeight
+    let outer = h + wt
+    let wall: (SIMD3<Float>, Float, Float) -> SIMD3<Float> = { _, _, _ in Palette.wall }
+    let outside: (SIMD3<Float>, Float, Float) -> SIMD3<Float> = { _, _, _ in Palette.wallOutside }
 
     // The wood floor is built last so it is shaded against every piece of furniture's shadow.
     deferred.append { builder in
-      builder.face(origin: SIMD3(-h, 0, -h), u: SIMD3(0, 0, 2 * h + wt), v: SIMD3(2 * h + wt, 0, 0), spacing: 0.028) { p, _, _ in
+      builder.face(origin: SIMD3(-h, 0, -h), u: SIMD3(0, 0, 2 * h), v: SIMD3(2 * h, 0, 0), spacing: 0.032) { p, _, _ in
         Builder.floorBoards(at: p)
       }
     }
 
-    // The slab's edges and underside.
-    let slabLo = SIMD3<Float>(-h, -Room.slabThickness, -h), slabHi = SIMD3<Float>(h + wt, 0, h + wt)
-    box(slabLo, slabHi, spacing: 0.05, colour: Palette.oakDark, skip: [.top], interior: false)
-
-    // The wall at x = +half: the inner face (facing -x), then the outside, top and both ends as one box.
-    face(origin: SIMD3(h, 0, -h), u: SIMD3(0, 0, 2 * h), v: SIMD3(0, wh, 0), spacing: 0.035) { _, _, _ in Palette.wall }
-    box(SIMD3(h, 0, -h), SIMD3(h + wt, wh, h + wt), spacing: 0.05, colour: Palette.wallOutside, skip: [.left, .bottom], interior: false)
-
-    // The wall at z = +half, in four pieces around the window opening.
-    let wx = Room.windowX, wy = Room.windowY
-    let pieces: [(SIMD2<Float>, SIMD2<Float>)] = [
-      (SIMD2(-h, 0), SIMD2(wx.lowerBound, wh)),  // left of the window
-      (SIMD2(wx.upperBound, 0), SIMD2(h, wh)),  // right of the window
-      (SIMD2(wx.lowerBound, 0), SIMD2(wx.upperBound, wy.lowerBound)),  // below
-      (SIMD2(wx.lowerBound, wy.upperBound), SIMD2(wx.upperBound, wh)),  // above
-    ]
-    for (lo, hi) in pieces {
-      // Inner face (facing -z), then the outside face (facing +z).
-      face(origin: SIMD3(lo.x, lo.y, h), u: SIMD3(0, hi.y - lo.y, 0), v: SIMD3(hi.x - lo.x, 0, 0), spacing: 0.035) { _, _, _ in
-        Palette.wall
+    // Inner wall faces, each facing into the room, built last so they can leave out the regions behind things hung
+    // on them. The window wall (z = +half) is built in pieces around the opening.
+    deferred.append { builder in
+      builder.face(origin: SIMD3(h, 0, -h), u: SIMD3(0, 0, 2 * h), v: SIMD3(0, wh, 0), spacing: 0.042, cut: true, albedo: wall)
+      builder.face(origin: SIMD3(-h, 0, -h), u: SIMD3(0, wh, 0), v: SIMD3(0, 0, 2 * h), spacing: 0.042, cut: true, albedo: wall)
+      builder.face(origin: SIMD3(-h, 0, -h), u: SIMD3(2 * h, 0, 0), v: SIMD3(0, wh, 0), spacing: 0.042, cut: true, albedo: wall)
+      for (lo, hi) in Self.aroundWindow(left: -h, right: h, bottom: 0, top: wh) {
+        builder.face(origin: SIMD3(lo.x, lo.y, h), u: SIMD3(0, hi.y - lo.y, 0), v: SIMD3(hi.x - lo.x, 0, 0), spacing: 0.042, cut: true,
+                     albedo: wall)
       }
-      face(origin: SIMD3(lo.x, lo.y, h + wt), u: SIMD3(hi.x - lo.x, 0, 0), v: SIMD3(0, hi.y - lo.y, 0), spacing: 0.05,
-           interior: false) { _, _, _ in Palette.wallOutside }
     }
-    // The top of this wall and its open end, so it reads as solid from outside.
-    face(origin: SIMD3(-h, wh, h), u: SIMD3(0, 0, wt), v: SIMD3(2 * h, 0, 0), spacing: 0.04, interior: false) { _, _, _ in Palette.wallOutside }
-    face(origin: SIMD3(-h, 0, h), u: SIMD3(0, 0, wt), v: SIMD3(0, wh, 0), spacing: 0.04, interior: false) { _, _, _ in Palette.wallOutside }
 
-    // Skirting boards.
-    box(SIMD3(h - 0.015, 0, -h), SIMD3(h, 0.09, h), spacing: 0.015, colour: Palette.trim, skip: [.right, .bottom])
-    box(SIMD3(-h, 0, h - 0.015), SIMD3(h, 0.09, h), spacing: 0.015, colour: Palette.trim, skip: [.front, .bottom])
+    // The outside of the box, coarser since it only shows if someone zooms out of the room: four walls, the roof and
+    // the floor slab's edges and underside.
+    let lift = wh + wt
+    face(origin: SIMD3(outer, 0, -outer), u: SIMD3(0, lift, 0), v: SIMD3(0, 0, 2 * outer), spacing: 0.09, interior: false, albedo: outside)
+    face(origin: SIMD3(-outer, 0, -outer), u: SIMD3(0, 0, 2 * outer), v: SIMD3(0, lift, 0), spacing: 0.09, interior: false, albedo: outside)
+    face(origin: SIMD3(-outer, 0, -outer), u: SIMD3(0, lift, 0), v: SIMD3(2 * outer, 0, 0), spacing: 0.09, interior: false, albedo: outside)
+    for (lo, hi) in Self.aroundWindow(left: -outer, right: outer, bottom: 0, top: lift) {
+      face(origin: SIMD3(lo.x, lo.y, outer), u: SIMD3(hi.x - lo.x, 0, 0), v: SIMD3(0, hi.y - lo.y, 0), spacing: 0.07,
+           interior: false, albedo: outside)
+    }
+    face(origin: SIMD3(-outer, lift, -outer), u: SIMD3(0, 0, 2 * outer), v: SIMD3(2 * outer, 0, 0), spacing: 0.09, interior: false,
+         albedo: outside)
+    box(SIMD3(-outer, -Room.slabThickness, -outer), SIMD3(outer, 0, outer), spacing: 0.09, colour: Palette.oakDark, skip: [.top],
+        interior: false)
+
+    // Skirting boards along every wall, with a gap for the door.
+    let board: Float = 0.015, boardHeight: Float = 0.09
+    box(SIMD3(h - board, 0, -h), SIMD3(h, boardHeight, h), spacing: 0.015, colour: Palette.trim, skip: [.right, .bottom])
+    box(SIMD3(-h, 0, -h), SIMD3(-h + board, boardHeight, h), spacing: 0.015, colour: Palette.trim, skip: [.left, .bottom])
+    box(SIMD3(-h, 0, h - board), SIMD3(h, boardHeight, h), spacing: 0.015, colour: Palette.trim, skip: [.front, .bottom])
+    let doorGap = (Room.doorX.lowerBound - 0.07)...(Room.doorX.upperBound + 0.07)
+    box(SIMD3(-h, 0, -h), SIMD3(doorGap.lowerBound, boardHeight, -h + board), spacing: 0.015, colour: Palette.trim, skip: [.back, .bottom])
+    box(SIMD3(doorGap.upperBound, 0, -h), SIMD3(h, boardHeight, -h + board), spacing: 0.015, colour: Palette.trim, skip: [.back, .bottom])
+  }
+
+  /// The four rectangles (as lower and upper corners in x and y) that make up the window wall around the opening.
+  static func aroundWindow(left: Float, right: Float, bottom: Float, top: Float) -> [(SIMD2<Float>, SIMD2<Float>)] {
+    let wx = Room.windowX, wy = Room.windowY
+    return [
+      (SIMD2(left, bottom), SIMD2(wx.lowerBound, top)),  // left of the window
+      (SIMD2(wx.upperBound, bottom), SIMD2(right, top)),  // right of the window
+      (SIMD2(wx.lowerBound, bottom), SIMD2(wx.upperBound, wy.lowerBound)),  // below
+      (SIMD2(wx.lowerBound, wy.upperBound), SIMD2(wx.upperBound, top)),  // above
+    ]
   }
 
   /// Oak boards running along x, about 14 cm wide, with staggered ends and a darker seam between them.
@@ -442,7 +525,7 @@ private struct Builder {
     box(screenLo, screenHi, spacing: 0.012, colour: Palette.charcoal, skip: [.back], occludes: true)
     let bezel: Float = 0.012
     let screenW = screenHi.x - screenLo.x - 2 * bezel, screenH = screenHi.y - screenLo.y - 2 * bezel
-    face(origin: SIMD3(screenLo.x + bezel, screenLo.y + bezel, screenLo.z - 0.005), u: SIMD3(0, screenH, 0), v: SIMD3(screenW, 0, 0),
+    face(origin: SIMD3(screenLo.x + bezel, screenLo.y + bezel, screenLo.z - 0.006), u: SIMD3(0, screenH, 0), v: SIMD3(screenW, 0, 0),
          spacing: 0.008, emissive: true) { _, a, b in Builder.screen(across: b, up: a) }
 
     // Keyboard and mouse.
@@ -486,7 +569,8 @@ private struct Builder {
   // MARK: Chair
 
   mutating func buildChair() {
-    let cx: Float = 0.05, cz: Float = 0.42
+    // Tucked in toward the desk, so it doesn't fill the foreground when the camera faces the window.
+    let cx: Float = 0.05, cz: Float = 0.6
     let seatY: Float = 0.47
 
     // Five-star base on casters.
@@ -506,7 +590,7 @@ private struct Builder {
     }
     // Gas lift.
     cylinder(centre: SIMD3(cx, 0.07, cz), radius: 0.022, height: seatY - 0.12, spacing: 0.008, colour: Palette.steel)
-    occluders.append(Occluder(min: SIMD3(cx - 0.28, 0, cz - 0.28), max: SIMD3(cx + 0.28, 0.09, cz + 0.28)))
+    addOccluder(SIMD3(cx - 0.28, 0, cz - 0.28), SIMD3(cx + 0.28, 0.09, cz + 0.28))
 
     // Seat and back in a soft blue fabric. The chair faces the desk (+z), so the back is on the -z side.
     box(SIMD3(cx - 0.24, seatY - 0.07, cz - 0.23), SIMD3(cx + 0.24, seatY, cz + 0.23), spacing: 0.014, colour: Palette.chair, occludes: true)
@@ -537,8 +621,10 @@ private struct Builder {
     for y in shelves {
       box(SIMD3(x0, y - panel, z0 + panel), SIMD3(x1, y, z1 - panel), spacing: 0.02, colour: Palette.walnut, skip: [.right, .back, .front])
     }
-    occluders.append(Occluder(min: SIMD3(x0, 0, z0), max: SIMD3(x1, top, z1)))
-    // A dark back panel, so the gaps between books read as shadow rather than bright wall.
+    addOccluder(SIMD3(x0, 0, z0), SIMD3(x1, top, z1))
+    // A dark back panel, so the gaps between books read as shadow rather than bright wall. The wall behind it is left
+    // out so the two don't shuffle together.
+    addCutout(SIMD3(x1 - 0.004, 0.01, z0 + panel), SIMD3(1.5 + 0.05, top - 0.01, z1 - panel))
     face(origin: SIMD3(x1 - 0.006, 0, z0 + panel), u: SIMD3(0, 0, z1 - z0 - 2 * panel), v: SIMD3(0, top, 0), spacing: 0.025) { _, _, _ in
       Palette.walnut * 0.55
     }
@@ -614,7 +700,7 @@ private struct Builder {
     let base = SIMD3<Float>(Room.lampLight.x, 0, Room.lampLight.z)
     cylinder(centre: base, radius: 0.14, height: 0.025, spacing: 0.012, colour: Palette.charcoal, top: Palette.charcoal)
     cylinder(centre: base + SIMD3(0, 0.025, 0), radius: 0.012, height: 1.42, spacing: 0.008, colour: Palette.steel)
-    occluders.append(Occluder(min: base - SIMD3(0.14, 0, 0.14), max: base + SIMD3(0.14, 0.03, 0.14)))
+    addOccluder(base - SIMD3(0.14, 0, 0.14), base + SIMD3(0.14, 0.03, 0.14))
 
     // A drum shade lit from inside: its fabric glows warm, brightest near the bulb.
     let shadeBottom: Float = 1.42, shadeHeight: Float = 0.26
@@ -634,7 +720,7 @@ private struct Builder {
   mutating func buildPlant() {
     let centre = SIMD3<Float>(-1.12, 0, 1.12)
     cylinder(centre: centre, radius: 0.12, topRadius: 0.15, height: 0.30, spacing: 0.014, colour: Palette.terracotta, top: SIMD3(0.28, 0.20, 0.14))
-    occluders.append(Occluder(min: centre - SIMD3(0.15, 0, 0.15), max: centre + SIMD3(0.15, 0.3, 0.15)))
+    addOccluder(centre - SIMD3(0.15, 0, 0.15), centre + SIMD3(0.15, 0.3, 0.15))
     // A loose bush of long leaves on thin stems, arching out and drooping at the tips.
     for k in 0..<42 {
       let angle = Float(k) * 2.39996 + random.next() * 0.3
@@ -672,8 +758,9 @@ private struct Builder {
 
   mutating func buildPoster() {
     let x0: Float = -1.35, x1: Float = -0.80, y0: Float = 1.10, y1: Float = 1.78
-    let z = Room.half - 0.02
-    box(SIMD3(x0, y0, z), SIMD3(x1, y1, Room.half), spacing: 0.01, colour: Palette.charcoal, skip: [.front])
+    let z: Float = 1.5 - 0.02
+    addCutout(SIMD3(x0 + 0.015, y0 + 0.015, z - 0.004), SIMD3(x1 - 0.015, y1 - 0.015, 1.5 + 0.05))
+    box(SIMD3(x0, y0, z), SIMD3(x1, y1, 1.5), spacing: 0.01, colour: Palette.charcoal, skip: [.front], cut: true)
     let margin: Float = 0.025
     face(origin: SIMD3(x0 + margin, y0 + margin, z - 0.006), u: SIMD3(0, y1 - y0 - 2 * margin, 0), v: SIMD3(x1 - x0 - 2 * margin, 0, 0),
          spacing: 0.009) { _, a, b in
@@ -692,12 +779,193 @@ private struct Builder {
     }
   }
 
+  // MARK: Sofa
+
+  /// A three-seat sofa along the x = -half wall, with seat cushions, two throw pillows and a canvas above it.
+  mutating func buildSofa() {
+    let back: Float = -1.47, front: Float = -0.66, z0: Float = -0.95, z1: Float = 0.75
+    let arm: Float = 0.15, seatTop: Float = 0.42
+
+    // Short dark legs, then the frame, arms and backrest in one fabric.
+    for (lx, lz) in [(back + 0.04, z0 + 0.04), (back + 0.04, z1 - 0.07), (front - 0.07, z0 + 0.04), (front - 0.07, z1 - 0.07)] {
+      box(SIMD3(lx, 0, lz), SIMD3(lx + 0.03, 0.10, lz + 0.03), spacing: 0.01, colour: Palette.walnut, skip: [.bottom])
+    }
+    box(SIMD3(back, 0.10, z0), SIMD3(front, seatTop - 0.08, z1), spacing: 0.02, colour: Palette.sofa * 0.92, occludes: true)
+    box(SIMD3(back, seatTop - 0.08, z0), SIMD3(back + 0.2, 0.86, z1), spacing: 0.02, colour: Palette.sofa, skip: [.left], occludes: true)
+    box(SIMD3(back, seatTop - 0.08, z0), SIMD3(front, 0.62, z0 + arm), spacing: 0.02, colour: Palette.sofa, occludes: true)
+    box(SIMD3(back, seatTop - 0.08, z1 - arm), SIMD3(front, 0.62, z1), spacing: 0.02, colour: Palette.sofa, occludes: true)
+
+    // Three seat cushions with a small gap between them.
+    let seatZ0 = z0 + arm + 0.01, seatZ1 = z1 - arm - 0.01
+    let cushion = (seatZ1 - seatZ0) / 3
+    for index in 0..<3 {
+      let lo = seatZ0 + Float(index) * cushion + 0.006, hi = seatZ0 + Float(index + 1) * cushion - 0.006
+      box(SIMD3(back + 0.2, seatTop - 0.08, lo), SIMD3(front - 0.01, seatTop, hi), spacing: 0.016, colour: Palette.sofa * 1.04)
+    }
+
+    // Throw pillows leaning on the backrest.
+    box(SIMD3(back + 0.2, seatTop, z0 + arm + 0.05), SIMD3(back + 0.33, seatTop + 0.36, z0 + arm + 0.45), spacing: 0.014,
+        colour: SIMD3(0.88, 0.66, 0.28))
+    box(SIMD3(back + 0.2, seatTop, z1 - arm - 0.42), SIMD3(back + 0.32, seatTop + 0.34, z1 - arm - 0.05), spacing: 0.014,
+        colour: Palette.terracotta)
+
+    // A wide canvas above the sofa: a soft landscape of hills under a warm sky.
+    let canvasZ0: Float = -0.62, canvasZ1: Float = 0.42, canvasY0: Float = 1.18, canvasY1: Float = 1.78
+    let wallX: Float = -1.5
+    addCutout(SIMD3(wallX - 0.05, canvasY0 + 0.015, canvasZ0 + 0.015), SIMD3(wallX + 0.034, canvasY1 - 0.015, canvasZ1 - 0.015))
+    box(SIMD3(wallX, canvasY0, canvasZ0), SIMD3(wallX + 0.03, canvasY1, canvasZ1), spacing: 0.012, colour: Palette.oakDark, skip: [.left],
+        cut: true)
+    face(origin: SIMD3(wallX + 0.038, canvasY0 + 0.02, canvasZ0 + 0.02), u: SIMD3(0, canvasY1 - canvasY0 - 0.04, 0),
+         v: SIMD3(0, 0, canvasZ1 - canvasZ0 - 0.04), spacing: 0.01) { _, a, b in
+      Builder.landscape(across: b, up: a)
+    }
+  }
+
+  /// A simple painted landscape: sky fading to a warm horizon, a low sun, and two rolling hills.
+  static func landscape(across x: Float, up y: Float) -> SIMD3<Float> {
+    var colour = mix(SIMD3<Float>(0.98, 0.80, 0.62), SIMD3<Float>(0.62, 0.74, 0.88), t: min(1, max(0, (y - 0.35) * 1.6)))
+    let sun = exp(-pow((x - 0.68) / 0.07, 2) - pow((y - 0.55) / 0.09, 2))
+    colour = mix(colour, SIMD3<Float>(1.0, 0.93, 0.70), t: min(1, sun * 1.2))
+    let farHill = 0.38 + 0.08 * sin(x * 5.0 + 1.2)
+    let nearHill = 0.24 + 0.10 * sin(x * 3.2 + 3.5)
+    if y < farHill { colour = SIMD3(0.47, 0.60, 0.52) * (0.9 + 0.2 * y) }
+    if y < nearHill { colour = SIMD3(0.34, 0.47, 0.33) * (0.85 + 0.3 * y) }
+    return colour
+  }
+
+  // MARK: Coffee table
+
+  /// A low oak coffee table in front of the sofa, with a book and a small bowl on it.
+  mutating func buildCoffeeTable() {
+    let x0: Float = -0.5, x1: Float = -0.12, z0: Float = -0.5, z1: Float = 0.2, top: Float = 0.40
+    for (lx, lz) in [(x0 + 0.03, z0 + 0.03), (x0 + 0.03, z1 - 0.06), (x1 - 0.06, z0 + 0.03), (x1 - 0.06, z1 - 0.06)] {
+      box(SIMD3(lx, 0, lz), SIMD3(lx + 0.03, top - 0.03, lz + 0.03), spacing: 0.01, colour: Palette.charcoal, skip: [.bottom], occludes: true)
+    }
+    box(SIMD3(x0, top - 0.03, z0), SIMD3(x1, top, z1), spacing: 0.014, occludes: true) { p, _, _ in
+      Palette.oak * (1 + 0.04 * sin(p.z * 32 + sin(p.x * 11) * 2))
+    }
+    box(SIMD3(-0.42, top, -0.38), SIMD3(-0.24, top + 0.03, -0.12), spacing: 0.008, colour: Palette.books[5], skip: [.bottom])
+    cylinder(centre: SIMD3(-0.3, top, 0.05), radius: 0.07, topRadius: 0.09, height: 0.05, spacing: 0.009, colour: Palette.trim)
+    for k in 0..<3 {
+      blob(SIMD3(-0.3 + Float(k - 1) * 0.03, top + 0.05, 0.05 + Float(k % 2) * 0.02), size: 0.022,
+           colour: shade(SIMD3(0.95, 0.62, 0.22), at: SIMD3(-0.3, top + 0.05, 0.05), normal: SIMD3(0, 1, 0)), opacity: 0.97)
+    }
+  }
+
+  // MARK: Sideboard
+
+  /// A low oak sideboard against the z = -half wall, with flowers in a vase and three framed pictures above it.
+  mutating func buildSideboard() {
+    let x0: Float = -1.38, x1: Float = -0.15, back: Float = -1.5, front: Float = -1.1, top: Float = 0.66
+    for (lx, lz) in [(x0 + 0.04, back + 0.04), (x0 + 0.04, front - 0.06), (x1 - 0.06, back + 0.04), (x1 - 0.06, front - 0.06)] {
+      box(SIMD3(lx, 0, lz), SIMD3(lx + 0.025, 0.14, lz + 0.025), spacing: 0.01, colour: Palette.charcoal, skip: [.bottom])
+    }
+    box(SIMD3(x0, 0.14, back), SIMD3(x1, top, front), spacing: 0.018, skip: [.back], occludes: true) { p, _, _ in
+      // Three doors on the front, with seams between them and a short brass pull each.
+      let door = (p.x - x0) / (x1 - x0) * 3
+      let seam = min(fract(door), 1 - fract(door))
+      if p.z > front - 0.002, p.y < top - 0.005 {
+        if seam < 0.012 { return Palette.oakDark * 0.7 }
+        if abs(fract(door) - 0.5) < 0.04, abs(p.y - (top - 0.09)) < 0.03 { return SIMD3(0.80, 0.66, 0.36) }
+      }
+      return Palette.oak * (1 + 0.04 * sin(p.x * 30))
+    }
+
+    // A tall white vase with stems and a few blooms.
+    let vase = SIMD3<Float>(-1.1, top, -1.3)
+    cylinder(centre: vase, radius: 0.05, topRadius: 0.04, height: 0.22, spacing: 0.009, colour: Palette.trim, top: SIMD3(0.3, 0.32, 0.28))
+    for k in 0..<7 {
+      let angle = Float(k) * 2.4
+      let direction = simd_normalize(SIMD3(cos(angle) * 0.35, 1, sin(angle) * 0.35))
+      let length: Float = 0.22 + random.next() * 0.12
+      leaf(base: vase + SIMD3(0, 0.2, 0), direction: direction, length: length, width: 0.008, colour: SIMD3(0.36, 0.52, 0.30), droop: 0.15)
+      let bloom = vase + SIMD3(0, 0.2, 0) + direction * length - SIMD3(0, 0.15 * length * 0.6, 0)
+      let petal = [SIMD3<Float>(0.95, 0.55, 0.60), SIMD3<Float>(0.98, 0.85, 0.45), SIMD3<Float>(0.96, 0.95, 0.92)][k % 3]
+      for _ in 0..<10 {
+        let offset = simd_normalize(SIMD3(random.gaussian(), random.gaussian(), random.gaussian())) * 0.02
+        blob(bloom + offset, size: 0.014, colour: shade(petal, at: bloom, normal: SIMD3(0, 1, 0)), opacity: 0.95)
+      }
+    }
+    // A short stack of books lying flat.
+    box(SIMD3(-0.62, top, -1.42), SIMD3(-0.34, top + 0.035, -1.2), spacing: 0.008, colour: Palette.books[0], skip: [.bottom])
+    box(SIMD3(-0.6, top + 0.035, -1.41), SIMD3(-0.37, top + 0.065, -1.22), spacing: 0.008, colour: Palette.books[3], skip: [.bottom])
+
+    // Three framed pictures above the sideboard.
+    let frames: [(Float, Float, Float, Float, Int)] = [(-1.3, -1.0, 1.2, 1.6, 0), (-0.92, -0.6, 1.28, 1.52, 1), (-0.52, -0.25, 1.18, 1.62, 2)]
+    for (fx0, fx1, fy0, fy1, kind) in frames {
+      addCutout(SIMD3(fx0 + 0.015, fy0 + 0.015, back - 0.05), SIMD3(fx1 - 0.015, fy1 - 0.015, back + 0.022))
+      box(SIMD3(fx0, fy0, back), SIMD3(fx1, fy1, back + 0.02), spacing: 0.01, colour: Palette.charcoal, skip: [.back], cut: true)
+      face(origin: SIMD3(fx0 + 0.02, fy0 + 0.02, back + 0.026), u: SIMD3(fx1 - fx0 - 0.04, 0, 0), v: SIMD3(0, fy1 - fy0 - 0.04, 0),
+           spacing: 0.008) { _, a, b in Builder.picture(kind, across: a, up: b) }
+    }
+  }
+
+  /// Small framed pictures: a blue circle on cream, coloured stripes, and a green leaf shape.
+  static func picture(_ kind: Int, across x: Float, up y: Float) -> SIMD3<Float> {
+    let cream = SIMD3<Float>(0.95, 0.92, 0.85)
+    switch kind {
+    case 0:
+      let d = simd_length(SIMD2(x - 0.5, (y - 0.55) * 0.8))
+      return d < 0.26 ? SIMD3(0.24, 0.42, 0.70) : cream
+    case 1:
+      let band = Int(x * 5) % 5
+      return [SIMD3(0.92, 0.42, 0.32), cream, SIMD3(0.98, 0.78, 0.32), cream, SIMD3(0.30, 0.52, 0.42)][band]
+    default:
+      let u = (x - 0.5) * 2, v = (y - 0.5) * 2
+      let inside = u * u * 2.2 + (v - u * 0.3) * (v - u * 0.3) * 0.9 < 0.6
+      return inside ? SIMD3(0.36, 0.58, 0.38) : cream
+    }
+  }
+
+  // MARK: Door
+
+  /// A painted door with two recessed panels, white casing and a steel handle, in the z = -half wall.
+  mutating func buildDoor() {
+    let x0 = Room.doorX.lowerBound, x1 = Room.doorX.upperBound, top = Room.doorHeight
+    let wallZ = -Room.half
+    addCutout(SIMD3(x0, 0, wallZ - 0.05), SIMD3(x1, top, wallZ + 0.008))
+    face(origin: SIMD3(x0, 0, wallZ + 0.014), u: SIMD3(x1 - x0, 0, 0), v: SIMD3(0, top, 0), spacing: 0.016) { p, _, _ in
+      // Two recessed panels outlined by a darker line.
+      let inX = p.x > x0 + 0.1 && p.x < x1 - 0.1
+      let upper = p.y > 1.12 && p.y < top - 0.12
+      let lower = p.y > 0.14 && p.y < 0.98
+      if inX && (upper || lower) {
+        let edge = min(p.x - (x0 + 0.1), (x1 - 0.1) - p.x, upper ? min(p.y - 1.12, top - 0.12 - p.y) : min(p.y - 0.14, 0.98 - p.y))
+        return Palette.door * (edge < 0.012 ? 0.8 : 0.97)
+      }
+      return Palette.door
+    }
+    // Casing around the door.
+    let casing: Float = 0.06
+    box(SIMD3(x0 - casing, 0, wallZ), SIMD3(x0, top + casing, wallZ + 0.02), spacing: 0.012, colour: Palette.trim, skip: [.back])
+    box(SIMD3(x1, 0, wallZ), SIMD3(x1 + casing, top + casing, wallZ + 0.02), spacing: 0.012, colour: Palette.trim, skip: [.back])
+    box(SIMD3(x0, top, wallZ), SIMD3(x1, top + casing, wallZ + 0.02), spacing: 0.012, colour: Palette.trim, skip: [.back])
+    // Handle: a round rose and a lever.
+    let handle = SIMD3<Float>(x1 - 0.08, 1.0, wallZ + 0.014)
+    cylinder(centre: handle - SIMD3(0, 0.03, 0) + SIMD3(0, 0, 0.012), radius: 0.025, height: 0.06, spacing: 0.006, colour: Palette.steel)
+    box(SIMD3(handle.x - 0.11, handle.y - 0.008, handle.z + 0.045), SIMD3(handle.x, handle.y + 0.008, handle.z + 0.06), spacing: 0.006,
+        colour: Palette.steel)
+  }
+
+  // MARK: Ceiling
+
+  /// A plain ceiling with a flush round light in the middle (switched off; the room is lit by daylight and the lamp).
+  mutating func buildCeiling() {
+    let h = Room.half, wh = Room.wallHeight
+    face(origin: SIMD3(-h, wh, -h), u: SIMD3(2 * h, 0, 0), v: SIMD3(0, 0, 2 * h), spacing: 0.055) { _, _, _ in Palette.ceiling }
+    // The fixture: a shallow white drum, a little cooler than the ceiling so it reads against it.
+    let centre = SIMD3<Float>(0, wh - 0.06, 0)
+    cylinder(centre: centre, radius: 0.2, height: 0.06, spacing: 0.012, colour: SIMD3(0.90, 0.92, 0.95))
+    // Its underside, unlit so it doesn't pick up the floor-facing lighting meant for upward surfaces.
+    disc(centre: centre, radius: 0.2, spacing: 0.012, colour: SIMD3(0.86, 0.88, 0.91), emissive: true)
+  }
+
   // MARK: Rug
 
   mutating func buildRug() {
     // Built with the floor at the end, so the chair and desk shade it.
     deferred.append { builder in
-      let x0: Float = -0.95, x1: Float = 0.85, z0: Float = -0.55, z1: Float = 0.95
+      let x0: Float = -1.25, x1: Float = 0.95, z0: Float = -0.85, z1: Float = 1.25
       builder.face(origin: SIMD3(x0, 0.006, z0), u: SIMD3(0, 0, z1 - z0), v: SIMD3(x1 - x0, 0, 0), spacing: 0.022, opacity: 0.99) { p, _, _ in
         let edge = min(p.x - x0, x1 - p.x, p.z - z0, z1 - p.z)
         if edge < 0.06 { return Palette.rugBorder }
