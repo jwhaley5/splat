@@ -29,6 +29,7 @@ export const StatusPill = ({
                 fontSize={14}
                 fontWeight="semibold"
                 layout={{ flexShrink: 1 }}
+                iosRenderer="label"
             >
                 {label}
             </Text>

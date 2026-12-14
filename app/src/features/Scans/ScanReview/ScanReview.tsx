@@ -93,10 +93,20 @@ export const ScanReview = ({ id }: { id: string }) => {
             ) : (
                 <View {...styles.stage}>
                     {isLoading && (
-                        <Text color={colors.textMuted}>Loading scan…</Text>
+                        <Text
+                            color={colors.textMuted}
+                            numberOfLines={1}
+                            iosRenderer="core-text"
+                        >
+                            Loading scan…
+                        </Text>
                     )}
                     {isError && (
-                        <Text color={colors.textMuted} fontSize={16}>
+                        <Text
+                            color={colors.textMuted}
+                            fontSize={16}
+                            iosRenderer="label"
+                        >
                             {String(
                                 error instanceof Error ? error.message : error,
                             )}
@@ -287,6 +297,8 @@ const ReviewStage = ({
                     fontSize={20}
                     fontWeight="semibold"
                     layout={{ marginTop: 12 }}
+                    numberOfLines={1}
+                    iosRenderer="core-text"
                 >
                     {held
                         ? available
@@ -303,6 +315,7 @@ const ReviewStage = ({
                     fontSize={14}
                     lineHeight={20}
                     layout={{ marginTop: 8, marginBottom: 20 }}
+                    iosRenderer="label"
                 >
                     {held
                         ? available
@@ -385,6 +398,7 @@ const ReviewStage = ({
                                     fontSize={14}
                                     lineHeight={20}
                                     layout={{ marginBottom: 12 }}
+                                    iosRenderer="label"
                                 >
                                     Delete this recording from this phone?
                                     It cannot be recovered.
@@ -432,6 +446,7 @@ const ReviewStage = ({
                             fontSize={15}
                             fontWeight="semibold"
                             layout={{ marginBottom: 12 }}
+                            iosRenderer="label"
                         >
                             {remoteLabel(remote.state, remote.message)}
                         </Text>
@@ -457,6 +472,7 @@ const ReviewStage = ({
                                     fontSize={14}
                                     lineHeight={20}
                                     layout={{ marginBottom: 12 }}
+                                    iosRenderer="label"
                                 >
                                     {partialScanWarning(remote.registeredRatio)}
                                 </Text>
@@ -466,6 +482,8 @@ const ReviewStage = ({
                                 color={colors.textMuted}
                                 fontSize={14}
                                 layout={{ marginBottom: 12 }}
+                                numberOfLines={1}
+                                iosRenderer="core-text"
                             >
                                 {`Room size: ${dimensionsText}`}
                             </Text>
@@ -535,6 +553,7 @@ const ReviewStage = ({
                         color={colors.dangerText}
                         fontSize={13}
                         layout={{ marginTop: 8 }}
+                        iosRenderer="label"
                     >
                         {error}
                     </Text>
@@ -602,6 +621,8 @@ const RoomStage = ({
                 fontSize={20}
                 fontWeight="semibold"
                 layout={{ marginTop: 12 }}
+                numberOfLines={1}
+                iosRenderer="core-text"
             >
                 {available ? "Room scan saved" : "Room file missing"}
             </Text>
@@ -610,6 +631,7 @@ const RoomStage = ({
                 fontSize={14}
                 lineHeight={20}
                 layout={{ marginTop: 8, marginBottom: 20 }}
+                iosRenderer="label"
             >
                 {available
                     ? "Saved on this phone: the walls and objects RoomPlan mapped, with no walk or splat."
@@ -638,6 +660,7 @@ const RoomStage = ({
                     fontSize={13}
                     lineHeight={18}
                     layout={{ alignSelf: "stretch", marginBottom: 12 }}
+                    iosRenderer="label"
                 >
                     Room scans are not sent to the cloud yet, so there is nothing to send.
                 </Text>
@@ -649,6 +672,7 @@ const RoomStage = ({
                         fontSize={14}
                         lineHeight={20}
                         layout={{ marginBottom: 12 }}
+                        iosRenderer="label"
                     >
                         Delete this room scan from this phone? It cannot be recovered.
                     </Text>
@@ -681,6 +705,7 @@ const RoomStage = ({
                     color={colors.dangerText}
                     fontSize={13}
                     layout={{ marginTop: 8 }}
+                    iosRenderer="label"
                 >
                     {error}
                 </Text>
@@ -729,10 +754,21 @@ const useRoomSettled = (camera: Camera, relativePath: string, held: boolean) => 
 
 const SummaryRow = ({ label, value }: { label: string; value: string }) => (
     <View {...styles.factRow}>
-        <Text color={colors.textMuted} fontSize={14}>
+        <Text
+            color={colors.textMuted}
+            fontSize={14}
+            numberOfLines={1}
+            iosRenderer="core-text"
+        >
             {label}
         </Text>
-        <Text color={colors.text} fontSize={14} fontWeight="semibold">
+        <Text
+            color={colors.text}
+            fontSize={14}
+            fontWeight="semibold"
+            numberOfLines={1}
+            iosRenderer="core-text"
+        >
             {value}
         </Text>
     </View>
@@ -816,6 +852,8 @@ const ScanNameHeader = ({
                 fontSize={13}
                 fontWeight="semibold"
                 layout={{ marginBottom: 6 }}
+                numberOfLines={1}
+                iosRenderer="core-text"
             >
                 Name
             </Text>
@@ -828,6 +866,8 @@ const ScanNameHeader = ({
                 color={colors.textSubtle}
                 fontSize={13}
                 layout={{ marginTop: 8 }}
+                numberOfLines={1}
+                iosRenderer="core-text"
             >
                 {[
                     formatDate(scan.created_at),
@@ -841,6 +881,7 @@ const ScanNameHeader = ({
                     color={colors.textMuted}
                     fontSize={13}
                     layout={{ marginTop: 8 }}
+                    iosRenderer="label"
                 >
                     {notice}
                 </Text>
@@ -850,6 +891,7 @@ const ScanNameHeader = ({
                     color={colors.dangerText}
                     fontSize={13}
                     layout={{ marginTop: 8 }}
+                    iosRenderer="label"
                 >
                     {error}
                 </Text>

@@ -41,6 +41,8 @@
 
 **Explanations next to numbers.** Each quality figure carries one line saying what good looks like (for example reprojection error under 1 px, ARKit alignment within a few centimetres), from the thresholds the pipeline and the phone already use (`PARTIAL_SCAN_RATIO`, `MIN_REGISTERED_RATIO`).
 
+**A ready splat opens in SuperSplat, not in the page.** The editor link is the same one the phone builds (`scan-review` and `splat/scripts/view-splat.sh`): `https://superspl.at/editor?load=<signed object link>&filename=<name>.ply`. It encodes `load` twice because SuperSplat decodes it twice; a single decode would turn the signed link's `%2B` back into `+`, which S3 reads as a space and rejects. The scan bucket already allows cross-origin `GET`, so the editor fetches the file straight from S3 and the splat never passes through the web client.
+
 ## Risks / Trade-offs
 
 - [Older scans lack fields] -> every section is optional; a missing value shows as "Not recorded", not as zero.

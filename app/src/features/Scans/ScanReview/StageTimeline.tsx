@@ -47,6 +47,8 @@ export const StageTimeline = ({ view }: { view: RemoteView }) => {
                         color={markColor(row.status)}
                         fontSize={14}
                         layout={{ width: 22 }}
+                        numberOfLines={1}
+                        iosRenderer="core-text"
                     >
                         {MARKS[row.status]}
                     </Text>
@@ -58,10 +60,17 @@ export const StageTimeline = ({ view }: { view: RemoteView }) => {
                         }
                         fontSize={14}
                         layout={{ flex: 1 }}
+                        numberOfLines={1}
+                        iosRenderer="core-text"
                     >
                         {row.label}
                     </Text>
-                    <Text color={colors.textMuted} fontSize={14}>
+                    <Text
+                        color={colors.textMuted}
+                        fontSize={14}
+                        numberOfLines={1}
+                        iosRenderer="core-text"
+                    >
                         {row.seconds === null ? "" : formatElapsed(row.seconds)}
                     </Text>
                 </View>
@@ -71,6 +80,8 @@ export const StageTimeline = ({ view }: { view: RemoteView }) => {
                     color={colors.textMuted}
                     fontSize={13}
                     layout={{ marginTop: 8 }}
+                    numberOfLines={1}
+                    iosRenderer="core-text"
                 >
                     {`Total ${formatElapsed(total)} since upload`}
                 </Text>
@@ -80,6 +91,8 @@ export const StageTimeline = ({ view }: { view: RemoteView }) => {
                     color={colors.textMuted}
                     fontSize={13}
                     layout={{ marginTop: 4 }}
+                    numberOfLines={1}
+                    iosRenderer="core-text"
                 >
                     {formatCost(cost)}
                 </Text>

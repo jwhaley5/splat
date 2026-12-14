@@ -116,6 +116,8 @@ export const SplatViewer = () => {
                             color={colors.text}
                             fontSize={15}
                             fontWeight="semibold"
+                            numberOfLines={1}
+                            iosRenderer="core-text"
                         >
                             ✕
                         </Text>
@@ -129,6 +131,7 @@ export const SplatViewer = () => {
                             fontSize={14}
                             fontWeight="semibold"
                             numberOfLines={1}
+                            iosRenderer="core-text"
                         >
                             {title}
                         </Text>
@@ -137,6 +140,7 @@ export const SplatViewer = () => {
                                 color={colors.textMuted}
                                 fontSize={12}
                                 numberOfLines={1}
+                                iosRenderer="core-text"
                             >
                                 {size}
                             </Text>
@@ -165,7 +169,11 @@ export const SplatViewer = () => {
                         alignItems: "flex-end",
                     }}
                 >
-                    <Text color={colors.dangerText} fontSize={13}>
+                    <Text
+                        color={colors.dangerText}
+                        fontSize={13}
+                        iosRenderer="label"
+                    >
                         {saveError}
                     </Text>
                 </View>
@@ -186,6 +194,7 @@ export const SplatViewer = () => {
                             fontSize={14}
                             lineHeight={20}
                             layout={{ marginBottom: 12 }}
+                            iosRenderer="label"
                         >
                             {state.message}
                         </Text>
@@ -209,7 +218,11 @@ export const SplatViewer = () => {
                     }}
                 >
                     <View {...styles.hint}>
-                        <Text color={colors.textMuted} fontSize={12}>
+                        <Text
+                            color={colors.textMuted}
+                            fontSize={12}
+                            iosRenderer="label"
+                        >
                             Drag to orbit · two fingers to move, pinch and turn
                         </Text>
                     </View>
@@ -228,7 +241,13 @@ const ChromeButton = ({
     onPress: () => void;
 }) => (
     <Pressable onPress={onPress} {...styles.chromeButton}>
-        <Text color={colors.text} fontSize={13} fontWeight="semibold">
+        <Text
+            color={colors.text}
+            fontSize={13}
+            fontWeight="semibold"
+            numberOfLines={1}
+            iosRenderer="core-text"
+        >
             {title}
         </Text>
     </Pressable>

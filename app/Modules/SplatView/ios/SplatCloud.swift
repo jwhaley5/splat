@@ -32,7 +32,7 @@ struct SplatCloud {
   /// How far most of the scene reaches from `center`.
   var radius: Float
   /// Where the camera starts, as a fraction of `radius` and a downward tilt. Scans are viewed from inside the room;
-  /// generated showcase scenes from outside.
+  /// the generated studio room sets a tiny distance so the camera turns in place at eye height.
   var startDistance: Float = OrbitCamera.startDistance
   var startPitch: Float = 0.25
   /// View-dependent colour: spherical-harmonic coefficients beyond the base colour, per Gaussian and in the same

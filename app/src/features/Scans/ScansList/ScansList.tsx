@@ -21,10 +21,18 @@ export const ScansList = () => {
                 }}
             >
                 {isLoading && (
-                    <Text color={colors.textMuted}>Loading scans…</Text>
+                    <Text
+                        color={colors.textMuted}
+                        numberOfLines={1}
+                        iosRenderer="core-text"
+                    >
+                        Loading scans…
+                    </Text>
                 )}
                 {isError && (
-                    <Text color={colors.dangerText}>{String(error)}</Text>
+                    <Text color={colors.dangerText} iosRenderer="label">
+                        {String(error)}
+                    </Text>
                 )}
                 {data?.length === 0 && (
                     <EmptyState
@@ -37,6 +45,8 @@ export const ScansList = () => {
                         color={colors.textMuted}
                         fontSize={13}
                         layout={{ marginBottom: 12, marginLeft: 4 }}
+                        numberOfLines={1}
+                        iosRenderer="core-text"
                     >
                         {listSummary(data)}
                         {syncing ? "  ·  Refreshing…" : ""}
@@ -47,6 +57,7 @@ export const ScansList = () => {
                         color={colors.dangerText}
                         fontSize={13}
                         layout={{ marginBottom: 12, marginLeft: 4 }}
+                        iosRenderer="label"
                     >
                         Couldn't refresh from the cloud. Showing what is saved
                         on this device.

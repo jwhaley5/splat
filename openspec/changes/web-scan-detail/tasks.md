@@ -13,6 +13,7 @@ IN PROGRESS (2026-12-07). Changes 2 and 3 of the owner's sequence are `scan-revi
 - [x] 2.1 DONE (unit tests). Path routing hook (`/` and `/scans/<id>`), cards link to the detail page. Verify with unit tests on path parsing; Back and reload by hand.
 - [x] 2.2 DONE: `tsc`, 22 vitest tests and `npm run build` pass. Detail page: preview, state and timeline, quality with explanations, camera, room, training, settings, downloads; missing figures as not recorded. Verify with unit tests on the formatting of each section and `npm run build`.
 - [x] 2.3 DONE: seen by the owner on real scans. Training curve chart (inline SVG, `dataviz` skill). Verify with a build and by eye on a real scan.
+- [x] 2.4 DONE 2026-12-13: `web/src/scans/supersplat.ts` builds `https://superspl.at/editor?load=<signed splat link>&filename=<scan name>.ply`, encoding `load` twice because SuperSplat decodes it twice (one decode would turn the signature's `%2B` back into `+`, which S3 reads as a space). A ready scan's page shows it as **Open in SuperSplat**, in a new tab; scans without a splat do not. No infrastructure change: the scan bucket already allows cross-origin `GET`, so the editor fetches the file straight from S3. Verify with 2 vitest tests (editor address, filename, one decode leaves the signed link intact), `tsc --noEmit`, `npm test` (50 tests) and `npm run build`. Not deployed; not opened against the real editor yet.
 
 ## 3. Check it for real
 

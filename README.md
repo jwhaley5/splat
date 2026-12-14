@@ -2,7 +2,9 @@
 
 iPhone scan in, Gaussian splat out. The phone records silent video (optionally
 with ARKit poses), uploads it to S3, an AWS Batch GPU job turns it into a
-`scene.ply`, and the app polls for the result.
+`scene.ply`, and the app polls for the result. The web client signs in with the
+same account, lists the scans, shows what the pipeline recorded about each one,
+and opens a ready splat in SuperSplat.
 
 - **Current state and next steps:** [docs/status-2026-12-06.md](docs/status-2026-12-06.md)
 - **Design and decisions:** [docs/cloud-splat-pipeline-plan.md](docs/cloud-splat-pipeline-plan.md)
@@ -18,9 +20,9 @@ with ARKit poses), uploads it to S3, an AWS Batch GPU job turns it into a
 | `splat/api/` | Lambda handler: presigned upload URLs and scan status. |
 | `splat/scripts/` | `build-image.sh` (CodeBuild) and `view-splat.sh` (browser link for a finished scan). |
 | `app/` | The iOS app (Nitro UI, bun, Xcode). Independent toolchain. |
-| `web/` | Web viewer. Still the old Image Studio UI; being replaced with a splat viewer. |
+| `web/` | Web client (Vite, React, TanStack Router, Tailwind, daisyUI): scan library, scan detail with downloads, Open in SuperSplat. Local only so far. |
 | `scripts/reconstruct_scan.py` | Local video to COLMAP reconstruction (standalone `uv` script). |
-| `openspec/` | Specs and the open `cloud-splat-pipeline` change. |
+| `openspec/` | Specs and the in-progress changes. |
 
 ## Example output
 
@@ -58,6 +60,23 @@ bun run config:write   # writes the gitignored src/config.local.ts from Terrafor
 bun run start          # then run ios/SplatStudio.xcodeproj on a physical iPhone
 ```
 
+## Web
+
+```sh
+cd web
+npm install
+AWS_PROFILE=your-profile npm run config:write   # writes the gitignored .env.local from Terraform output
+npm run dev                                     # http://localhost:5173
+npm test                                        # design tokens in sync, unit tests
+```
+
+Sign in with Google using the same account as the phone. The library lists that
+user's scans; each card opens a detail page at `/scans/<id>` with the pipeline's
+figures, download links for the recording, poses and splat, and **Open in
+SuperSplat** to view a ready splat in the browser. The page's origin must be in
+`web_origins` in `splat/infra` — localhost is already allowed; any other host
+must be added there and the API applied before sign-in and requests will work.
+
 ## View a finished splat
 
 ```sh
@@ -66,7 +85,8 @@ AWS_PROFILE=your-profile splat/scripts/view-splat.sh <scan-id> --open
 
 This presigns `scans/<id>/output/scene.ply` and opens it in the
 [SuperSplat editor](https://superspl.at/editor). Add `--download` to save the PLY
-locally for `brush --with-viewer`.
+locally for `brush --with-viewer`. A ready scan's page in the web client offers
+the same link as **Open in SuperSplat**.
 
 ## Local reconstruction
 

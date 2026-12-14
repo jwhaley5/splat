@@ -40,6 +40,8 @@ export const SegmentedControl = <T extends string>({
                             color={selected ? colors.onAccent : colors.text}
                             fontSize={compact ? 12 : 14}
                             fontWeight="semibold"
+                            numberOfLines={1}
+                            iosRenderer="core-text"
                         >
                             {option.label}
                         </Text>

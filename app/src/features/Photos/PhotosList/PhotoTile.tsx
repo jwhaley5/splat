@@ -73,7 +73,9 @@ export const PhotoTile = ({
                         alignItems: "center",
                     }}
                 >
-                    <Text color={colors.textMuted}>Preview unavailable</Text>
+                    <Text color={colors.textMuted} iosRenderer="label">
+                        Preview unavailable
+                    </Text>
                 </View>
             ) : (
                 <Image
@@ -82,7 +84,13 @@ export const PhotoTile = ({
                     layout={{ width: "100%", height: 160 }}
                 />
             )}
-            <Text color={colors.text} fontSize={14} layout={{ padding: 12 }}>
+            <Text
+                color={colors.text}
+                fontSize={14}
+                layout={{ padding: 12 }}
+                numberOfLines={1}
+                iosRenderer="core-text"
+            >
                 {`Photo ${index}`}
             </Text>
         </Pressable>

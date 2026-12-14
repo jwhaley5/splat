@@ -233,6 +233,8 @@ export const ScanCamera = () => {
                                                 color={colors.text}
                                                 fontSize={13}
                                                 fontWeight="semibold"
+                                                numberOfLines={1}
+                                                iosRenderer="core-text"
                                             >
                                                 i
                                             </Text>
@@ -248,6 +250,7 @@ export const ScanCamera = () => {
                                                 color={colors.textMuted}
                                                 fontSize={12}
                                                 lineHeight={16}
+                                                iosRenderer="label"
                                             >
                                                 {floorPlan
                                                     ? FLOOR_PLAN_NOTE.on
@@ -273,6 +276,7 @@ export const ScanCamera = () => {
                                     color={colors.dangerText}
                                     fontSize={14}
                                     lineHeight={20}
+                                    iosRenderer="label"
                                 >
                                     {problem}
                                 </Text>
@@ -311,6 +315,7 @@ export const ScanCamera = () => {
                             fontSize={16}
                             lineHeight={22}
                             fontWeight="semibold"
+                            iosRenderer="label"
                         >
                             Scan saved. Map the floor plan now? About 30-60 s.
                         </Text>
@@ -320,6 +325,7 @@ export const ScanCamera = () => {
                                 fontSize={13}
                                 lineHeight={18}
                                 layout={{ marginTop: 8 }}
+                                iosRenderer="label"
                             >
                                 {offerError}
                             </Text>

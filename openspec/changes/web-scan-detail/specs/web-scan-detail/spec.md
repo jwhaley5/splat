@@ -35,3 +35,18 @@ The web client SHALL open a scan's detail page from its card in the library, at 
 #### Scenario: Download the recording
 - **WHEN** the user chooses to download the recording
 - **THEN** the browser saves the original video under the scan's name
+
+### Requirement: Open a ready splat in the SuperSplat editor
+The scan detail page SHALL offer, once a scan is ready and the splat exists, a link that opens the scan's splat in the SuperSplat editor in a new tab. The editor SHALL load the file from the scan's signed object link, so the splat does not pass through the web client.
+
+#### Scenario: Ready scan
+- **WHEN** the user opens the details of a ready scan that has `output/scene.ply`
+- **THEN** the page shows Open in SuperSplat, and choosing it opens the editor loading that scan's splat under the scan's readable file name
+
+#### Scenario: Scan without a splat
+- **WHEN** the scan is still processing or failed, or its splat is missing
+- **THEN** the page does not offer Open in SuperSplat
+
+#### Scenario: Link left open
+- **WHEN** the page's links are older than the hour the signed links last
+- **THEN** reloading the page fetches fresh links, as the downloads require too

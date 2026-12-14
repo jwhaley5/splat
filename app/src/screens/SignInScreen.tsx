@@ -30,6 +30,7 @@ export const SignInScreen = () => {
                     fontSize={30}
                     fontWeight="bold"
                     layout={{ marginTop: 16 }}
+                    iosRenderer="label"
                 >
                     Sign in to continue.
                 </Text>
@@ -38,6 +39,7 @@ export const SignInScreen = () => {
                     fontSize={16}
                     lineHeight={24}
                     layout={{ marginTop: 12, marginBottom: 28 }}
+                    iosRenderer="label"
                 >
                     Your scans follow your account, so the same splats show up
                     on every device you sign in on.
@@ -53,6 +55,7 @@ export const SignInScreen = () => {
                         fontSize={14}
                         lineHeight={20}
                         layout={{ marginTop: 16 }}
+                        iosRenderer="label"
                     >
                         This build has placeholder settings, so it cannot reach
                         the service. On the Mac, run `bun run config:write` in
@@ -65,6 +68,7 @@ export const SignInScreen = () => {
                         fontSize={14}
                         lineHeight={20}
                         layout={{ marginTop: 16 }}
+                        iosRenderer="label"
                     >
                         {error}
                     </Text>

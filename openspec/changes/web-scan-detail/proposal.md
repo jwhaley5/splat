@@ -13,7 +13,7 @@ This is the first of three changes the owner sequenced on 2026-12-07:
 ## What Changes
 
 - A new API route `GET /scans/{id}/details` returns, for a scan the user owns, its row (name, dates, length), its status with the stage timeline, its `summary.json`, and the files it has (recording, poses, lens report, splat, preview), each with its size and a one-hour download link that saves under a readable file name.
-- The web library's cards open a detail page at `/scans/<id>`. The page shows the preview, the state and stage timeline, quality (frames placed, reprojection error, ARKit alignment error, held-out PSNR, Gaussian count), camera (focal prior source and value, final focal length and field of view), room size, training (steps run, early stop, curve of PSNR and loss), processing settings, and a download list. Back returns to the library.
+- The web library's cards open a detail page at `/scans/<id>`. The page shows the preview, the state and stage timeline, quality (frames placed, reprojection error, ARKit alignment error, held-out PSNR, Gaussian count), camera (focal prior source and value, final focal length and field of view), room size, training (steps run, early stop, curve of PSNR and loss), processing settings, and a download list. A ready scan also offers **Open in SuperSplat**, which loads the splat in the SuperSplat editor from its signed link. Back returns to the library.
 - The response is shaped so that change 3 can add a `runs` list and change 2 a `revisions` list without changing what this change returns.
 
 ## Capabilities
@@ -28,4 +28,4 @@ This is the first of three changes the owner sequenced on 2026-12-07:
 
 - `splat/api/handler.py` and its tests, `splat/infra/api.tf` (one new route), `web/src` (routing, detail page, API client).
 - One Terraform apply: one route added to the HTTP API and a new Lambda version. Nothing else changes.
-- Out of scope: viewing the splat in 3D in the page, uploads, re-running, cost (change `scan-cost-tracking` adds measured cost; this page shows it once the status carries it).
+- Out of scope: viewing the splat in 3D in the page (a ready splat opens in the SuperSplat editor through a link instead), uploads, re-running, cost (change `scan-cost-tracking` adds measured cost; this page shows it once the status carries it).
