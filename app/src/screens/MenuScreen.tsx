@@ -64,6 +64,8 @@ export const MenuScreen = () => {
                         color={colors.text}
                         fontSize={34}
                         fontWeight="bold"
+                        // Fits on one line on most phones but wraps on narrow ones, so it keeps the wrapping renderer.
+                        iosRenderer="label"
                         layout={{ marginTop: 16 }}
                     >
                         Capture your world.
@@ -73,6 +75,7 @@ export const MenuScreen = () => {
                         fontSize={16}
                         lineHeight={24}
                         layout={{ marginTop: 12, marginBottom: 28 }}
+                        iosRenderer="label"
                     >
                         Record a slow scan or take photos as you move around
                         your subject.
@@ -101,7 +104,7 @@ export const MenuScreen = () => {
                             </View>
                         </>
                     ) : (
-                        <Text color={colors.textMuted}>
+                        <Text color={colors.textMuted} iosRenderer="label">
                             Camera capture is currently available on iOS.
                         </Text>
                     )}
@@ -110,6 +113,7 @@ export const MenuScreen = () => {
                             color={colors.dangerText}
                             fontSize={13}
                             layout={{ marginTop: 16 }}
+                            iosRenderer="label"
                         >
                             {error}
                         </Text>
@@ -129,6 +133,7 @@ export const MenuScreen = () => {
                                 fontSize={13}
                                 layout={{ flex: 1, marginRight: 12 }}
                                 numberOfLines={1}
+                                iosRenderer="core-text"
                             >
                                 {`Signed in as ${email}`}
                             </Text>

@@ -62,6 +62,7 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                     fontSize={17}
                     fontWeight="semibold"
                     numberOfLines={1}
+                    iosRenderer="core-text"
                 >
                     {displayName(scan)}
                 </Text>
@@ -69,6 +70,7 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                     color={colors.textMuted}
                     fontSize={13}
                     layout={{ marginTop: 3, marginBottom: 8 }}
+                    iosRenderer="label"
                 >
                     {detail}
                 </Text>
@@ -87,6 +89,7 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                         lineHeight={17}
                         numberOfLines={2}
                         layout={{ marginTop: 8 }}
+                        iosRenderer="label"
                     >
                         {note}
                     </Text>
@@ -97,6 +100,8 @@ export const ScanCard = ({ scan }: { scan: ScanListing }) => {
                     color={colors.textSubtle}
                     fontSize={26}
                     layout={{ marginLeft: 8 }}
+                    numberOfLines={1}
+                    iosRenderer="core-text"
                 >
                     ›
                 </Text>

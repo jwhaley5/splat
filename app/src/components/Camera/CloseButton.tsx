@@ -8,7 +8,13 @@ const { colors } = theme;
 export const CloseButton = ({ onPress }: { onPress: () => void }) => {
     return (
         <Pressable onPress={onPress} {...styles.button}>
-            <Text color={colors.text} fontSize={20} fontWeight="semibold">
+            <Text
+                color={colors.text}
+                fontSize={20}
+                fontWeight="semibold"
+                numberOfLines={1}
+                iosRenderer="core-text"
+            >
                 ✕
             </Text>
         </Pressable>

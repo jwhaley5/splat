@@ -36,7 +36,13 @@ export const StatusChip = ({
                 style={{ background: palette.dot, cornerRadius: 4 }}
                 layout={{ width: 8, height: 8, marginRight: 7 }}
             />
-            <Text color={palette.text} fontSize={13} fontWeight="semibold">
+            <Text
+                color={palette.text}
+                fontSize={13}
+                fontWeight="semibold"
+                numberOfLines={1}
+                iosRenderer="core-text"
+            >
                 {label}
             </Text>
         </View>

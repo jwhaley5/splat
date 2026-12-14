@@ -55,11 +55,19 @@ export const Wordmark = ({
                 color={colors.text}
                 fontSize={size}
                 fontWeight="bold"
+                numberOfLines={1}
+                iosRenderer="core-text"
                 layout={{ marginLeft: showMark ? 8 : 0 }}
             >
                 Splat
             </Text>
-            <Text color={colors.accent} fontSize={size} fontWeight="bold">
+            <Text
+                color={colors.accent}
+                fontSize={size}
+                fontWeight="bold"
+                numberOfLines={1}
+                iosRenderer="core-text"
+            >
                 Studio
             </Text>
         </View>
@@ -81,6 +89,8 @@ export const EmptyState = ({
                 fontSize={18}
                 fontWeight="semibold"
                 layout={{ marginTop: 8 }}
+                numberOfLines={1}
+                iosRenderer="core-text"
             >
                 {title}
             </Text>
@@ -90,6 +100,7 @@ export const EmptyState = ({
                     fontSize={14}
                     lineHeight={20}
                     layout={{ marginTop: 6 }}
+                    iosRenderer="label"
                 >
                     {hint}
                 </Text>

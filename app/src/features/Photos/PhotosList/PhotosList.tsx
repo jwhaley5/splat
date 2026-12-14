@@ -22,18 +22,29 @@ export const PhotosList = () => {
                     color={colors.textMuted}
                     fontSize={15}
                     layout={{ marginBottom: 18 }}
+                    iosRenderer="label"
                 >
                     Open a photo to view it or share it using the iOS share
                     button.
                 </Text>
                 {isError && (
-                    <Text color={colors.dangerText}>{String(error)}</Text>
+                    <Text color={colors.dangerText} iosRenderer="label">
+                        {String(error)}
+                    </Text>
                 )}
                 {openError !== "" && (
-                    <Text color={colors.dangerText}>{openError}</Text>
+                    <Text color={colors.dangerText} iosRenderer="label">
+                        {openError}
+                    </Text>
                 )}
                 {isLoading && (
-                    <Text color={colors.textMuted}>Loading photos…</Text>
+                    <Text
+                        color={colors.textMuted}
+                        numberOfLines={1}
+                        iosRenderer="core-text"
+                    >
+                        Loading photos…
+                    </Text>
                 )}
                 {data?.length === 0 && (
                     <EmptyState

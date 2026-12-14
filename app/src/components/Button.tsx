@@ -46,6 +46,8 @@ export const Button = ({
             <Text
                 fontWeight="semibold"
                 fontSize={16}
+                numberOfLines={1}
+                iosRenderer="core-text"
                 color={
                     danger
                         ? colors.onDanger
