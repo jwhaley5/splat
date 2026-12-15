@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { createAuthFetch, SignedOutError } from '../src/auth/authFetch'
+import { createAuthFetch, type FetchLike, type RequestOptions, SignedOutError } from '../src/auth/authFetch'
 
+// Typed as the real FetchLike, not cast, so a change to the request shape breaks this test at compile time.
 const recorder = () => {
-  const calls: { url: string; init: { method?: string; headers?: Record<string, string> } }[] = []
-  const fetchImpl = (async (url: string, init: { method?: string; headers?: Record<string, string> }) => {
+  const calls: { url: string; init: RequestOptions }[] = []
+  const fetchImpl: FetchLike = async (url, init = {}) => {
     calls.push({ url, init })
     return new Response('{}', { status: 200 })
-  }) as never
+  }
   return { calls, fetchImpl }
 }
 

@@ -3,8 +3,18 @@ export type AuthPort = {
     accessToken(): Promise<string | undefined>;
 };
 
+/** The request methods `fetch` takes. A closed union, so the runtime's `fetch` accepts the request as it is. */
+export type HttpMethod =
+    | "GET"
+    | "HEAD"
+    | "POST"
+    | "PUT"
+    | "PATCH"
+    | "DELETE"
+    | "OPTIONS";
+
 export type RequestOptions = {
-    method?: string;
+    method?: HttpMethod;
     headers?: Record<string, string>;
     body?: string;
 };
@@ -35,7 +45,7 @@ export const createAuthFetch = ({
     getAuth,
     baseUrl,
     onSignedOut,
-    fetchImpl = fetch as unknown as FetchLike,
+    fetchImpl = fetch,
 }: {
     /** Called per request, so an auth module created later is picked up. */
     getAuth: () => AuthPort;

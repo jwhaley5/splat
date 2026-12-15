@@ -1,6 +1,6 @@
 import { useAsync } from "@/api/useAsync";
 import { useCamera } from "@/cameras";
-import { cloudOnlyScan } from "../library";
+import { cloudOnlyScan, parseDimensions } from "../library";
 import type { ScanDetails } from "../types";
 import { accountReady } from "./accountScope";
 import { getScanStore } from "./getScanStore";
@@ -21,7 +21,7 @@ export const useScan = (id: string) => {
                     local.status === "complete" &&
                     scanFileExists(camera, local.kind, local.relative_path),
                 cloudOnly: false,
-                dimensions_json: cloud?.dimensions ?? null,
+                dimensions: parseDimensions(cloud?.dimensions ?? null),
             };
         }
         if (!cloud) {
@@ -31,7 +31,7 @@ export const useScan = (id: string) => {
             scan: { ...cloudOnlyScan(cloud), name: pending ?? cloudOnlyScan(cloud).name },
             available: false,
             cloudOnly: true,
-            dimensions_json: cloud.dimensions,
+            dimensions: parseDimensions(cloud.dimensions),
         };
     }, [camera, id]);
 };

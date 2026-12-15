@@ -24,6 +24,51 @@ const toRemoteState = (state: string): RemoteState =>
         ? (state as RemoteState)
         : "queued";
 
+const isFiniteNumber = (value: unknown): value is number =>
+    typeof value === "number" && Number.isFinite(value);
+
+/**
+ * The room's size as the cloud job reported it. Undefined unless the value is one of the two shapes: metric rooms
+ * carry four measurements in metres, other rooms carry a unit and its extents. An empty or partial object is
+ * rejected rather than handed to a screen that would read `undefined` off it. Applied where the service's answer
+ * enters the app, so every later reader can trust the type.
+ */
+export const toRoomDimensions = (value: unknown): RoomDimensions | undefined => {
+    if (typeof value !== "object" || value === null) {
+        return undefined;
+    }
+    const record = value as Record<string, unknown>;
+    if (record.metric === true) {
+        const { unit, width_m, depth_m, height_m, footprint_m2 } = record;
+        if (
+            unit !== "m" ||
+            !isFiniteNumber(width_m) ||
+            !isFiniteNumber(depth_m) ||
+            !isFiniteNumber(height_m) ||
+            !isFiniteNumber(footprint_m2)
+        ) {
+            return undefined;
+        }
+        return { metric: true, unit, width_m, depth_m, height_m, footprint_m2 };
+    }
+    if (record.metric === false) {
+        const { unit, extents } = record;
+        if (typeof unit !== "string" || !Array.isArray(extents)) {
+            return undefined;
+        }
+        const numbers: number[] = [];
+        for (const extent of extents) {
+            if (!isFiniteNumber(extent)) {
+                return undefined;
+            }
+            numbers.push(extent);
+        }
+        return { metric: false, unit, extents: numbers };
+    }
+    return undefined;
+};
+
+/** The room's size from the JSON text saved with the cloud list. Undefined when it is missing or not valid. */
 export const parseDimensions = (
     text: string | null,
 ): RoomDimensions | undefined => {
@@ -31,7 +76,7 @@ export const parseDimensions = (
         return undefined;
     }
     try {
-        return JSON.parse(text) as RoomDimensions;
+        return toRoomDimensions(JSON.parse(text));
     } catch {
         return undefined;
     }
@@ -56,7 +101,7 @@ export const mergeLibrary = (
         const row = scan.send_state === "held" ? undefined : byId.get(scan.id);
         const name = pendingNames.get(scan.id) ?? (row?.name || scan.name);
         if (!row) {
-            return { ...scan, name, cloudOnly: false, dimensions_json: null };
+            return { ...scan, name, cloudOnly: false };
         }
         const remote = toRemoteState(row.state);
         const adopt =
@@ -68,7 +113,6 @@ export const mergeLibrary = (
             remote_state: adopt ? remote : scan.remote_state,
             remote_stage: adopt ? row.stage : scan.remote_stage,
             cloudOnly: false,
-            dimensions_json: row.dimensions,
             thumb_url: row.thumb_url ?? null,
             thumb_version: row.updated_at,
         };
@@ -100,7 +144,6 @@ export const cloudOnlyScan = (row: CloudScanRow): ScanListing => ({
     remote_message: null,
     available: false,
     cloudOnly: true,
-    dimensions_json: row.dimensions,
     thumb_url: row.thumb_url ?? null,
     thumb_version: row.updated_at,
 });

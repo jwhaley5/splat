@@ -1,4 +1,6 @@
+import type { HttpMethod } from "@/auth/authFetch";
 import { authedFetch } from "@/auth/authedApi";
+import { toRoomDimensions } from "../library";
 import type { CloudScanSummary, RoomDimensions } from "../types";
 
 export type StageTiming = {
@@ -26,8 +28,7 @@ export type RemoteStatus = {
     previewUrl?: string;
 };
 
-// roomUrl is absent from an API deployed before floor plans; the app then simply does not send the room.
-type UploadUrls = { videoUrl: string; posesUrl: string; roomUrl?: string };
+type UploadUrls = { videoUrl: string; posesUrl: string; roomUrl: string };
 
 export type UploadDetails = {
     name: string;
@@ -50,7 +51,7 @@ export class ApiError extends Error {
 
 const call = async <T>(
     path: string,
-    method: "GET" | "POST" | "PATCH" = "GET",
+    method: HttpMethod = "GET",
     body?: unknown,
 ): Promise<T> => {
     const response = await authedFetch(path, {
@@ -71,12 +72,24 @@ const call = async <T>(
 export const requestUploadUrls = (id: string, details: UploadDetails) =>
     call<UploadUrls>(`/scans/${id}/upload`, "POST", details);
 
-export const fetchRemoteStatus = (id: string) =>
-    call<RemoteStatus>(`/scans/${id}`);
+// The service's JSON is cast, not checked. The room size is checked here because screens read its fields directly,
+// and it is cached from here, so a malformed one never reaches the store or a screen.
+
+export const fetchRemoteStatus = async (id: string): Promise<RemoteStatus> => {
+    const status = await call<RemoteStatus>(`/scans/${id}`);
+    return { ...status, dimensions: toRoomDimensions(status.dimensions) ?? null };
+};
 
 /** The signed-in user's scans, including ones recorded on other devices. */
-export const fetchCloudScans = () =>
-    call<{ scans: CloudScanSummary[] }>("/scans");
+export const fetchCloudScans = async (): Promise<{ scans: CloudScanSummary[] }> => {
+    const { scans } = await call<{ scans: CloudScanSummary[] }>("/scans");
+    return {
+        scans: scans.map((scan) => ({
+            ...scan,
+            dimensions: toRoomDimensions(scan.dimensions) ?? null,
+        })),
+    };
+};
 
 export const renameCloudScan = (id: string, name: string) =>
     call<{ id: string; name: string }>(`/scans/${id}`, "PATCH", { name });

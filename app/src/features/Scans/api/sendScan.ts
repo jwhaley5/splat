@@ -66,10 +66,7 @@ export const sendScan = async (camera: Camera, scan: Scan) => {
     }
     // Before the video, which starts the job, so the job finds the room as it does the poses. A floor-plan pass that is
     // still running is waited for first.
-    if (
-      urls.roomUrl &&
-      (await roomToSend(camera, scan.id, scan.relative_path))
-    ) {
+    if (await roomToSend(camera, scan.id, scan.relative_path)) {
       await camera.uploadRoom(scan.relative_path, urls.roomUrl);
     }
     await camera.uploadScanFile(scan.relative_path, false, urls.videoUrl);

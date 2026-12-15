@@ -194,7 +194,7 @@ describe('discarding a held scan', () => {
 describe('library with a held scan', () => {
   test('a held scan never adopts a cloud state, even when the cloud list has the same id', () => {
     const [merged] = mergeLibrary([heldLocal], [cloudRow('ready')])
-    expect(merged).toMatchObject({ remote_state: 'not_uploaded', cloudOnly: false, dimensions_json: null })
+    expect(merged).toMatchObject({ remote_state: 'not_uploaded', cloudOnly: false })
   })
 
   test('a sent scan still adopts its cloud state', () => {

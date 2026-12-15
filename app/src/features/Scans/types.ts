@@ -76,8 +76,6 @@ export type ScanListing = Scan & {
     available: boolean;
     /** Recorded on another device: no recording here, only what is in the cloud. */
     cloudOnly: boolean;
-    /** The cloud's room size as JSON text, or null. Read it with `parseDimensions`. */
-    dimensions_json: string | null;
     /** A picture of the splat from the last cloud list, and the cloud version it belongs to (for caching). */
     thumb_url?: string | null;
     thumb_version?: string | null;
@@ -87,7 +85,8 @@ export type ScanDetails = {
     scan: Scan;
     available: boolean;
     cloudOnly: boolean;
-    dimensions_json: string | null;
+    /** The room's size from the last cloud list, already checked. */
+    dimensions: RoomDimensions | undefined;
 };
 
 export type CaptureKind = "photo" | "scan" | "room";

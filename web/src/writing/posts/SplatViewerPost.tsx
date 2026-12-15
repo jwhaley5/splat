@@ -1,4 +1,6 @@
+import { Link } from "@tanstack/react-router";
 import { Panel, StatTile } from "../../ui/parts";
+import { POST_SLUG } from "../slugs";
 import { OneGaussianFigure, OrderFigure, ProjectionFigure, SortTimer } from "./SplatViewerFigures";
 
 // Post: how the phone draws a trained splat, from the PLY's bytes to blended pixels. The figures run the viewer's
@@ -334,7 +336,11 @@ export const SplatViewerPost = () => (
     <div className="space-y-4">
         <div className="max-w-3xl space-y-3">
             <p>
-                The previous post put a scan into real metres. This one is the other end of the pipeline: the file training writes, and how the phone turns half a million fuzzy ellipsoids
+                The{" "}
+                <Link to="/writing/$slug" params={{ slug: POST_SLUG.umeyama }} className="link link-secondary">
+                    previous post
+                </Link>{" "}
+                put a scan into real metres. This one is the other end of the pipeline: the file training writes, and how the phone turns half a million fuzzy ellipsoids
                 into a room you can walk around in. There is no mesh and no texture, only Gaussians, each drawn as a soft ellipse and blended over the ones behind it.
             </p>
             <p>

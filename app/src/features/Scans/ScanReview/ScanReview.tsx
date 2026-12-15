@@ -30,7 +30,6 @@ import { waitForRoom } from "../api/roomToSend";
 import { canMapFloorPlan, onFloorPlanEnd } from "../api/floorPlan";
 import { parseRoomCounts } from "../room";
 import { useScan } from "../api/useScan";
-import { parseDimensions } from "../library";
 import {
     formatBytes,
     formatDate,
@@ -138,8 +137,7 @@ const ReviewStage = ({
         !cloudOnly && scan.status === "complete" && sendState === "held";
     const inCloud = (available && !held) || cloudOnly;
     const remote = useRemoteStatus(scan);
-    const dimensions =
-        remote.dimensions ?? parseDimensions(details.dimensions_json);
+    const dimensions = remote.dimensions ?? details.dimensions;
     const dimensionsText = formatDimensions(dimensions);
     // The cloud job's picture of the splat, with the artwork until it arrives or when there is none.
     const preview = useRemoteImage(
