@@ -1,4 +1,5 @@
 import { postPath } from "../writing/posts";
+import { POST_SLUG } from "../writing/slugs";
 import { formatDimensions, formatDuration, PARTIAL_SCAN_RATIO } from "./format";
 import type { FileKind, PipelineSummary, ScanDetails } from "./types";
 
@@ -73,7 +74,7 @@ const alignmentFact = (summary: PipelineSummary): Fact => {
         label: "ARKit alignment",
         value: `${(summary.align_rmse_m * 100).toFixed(1)} cm${frames}`,
         note: "Typical distance between COLMAP's camera path, once scaled, and ARKit's. The splat takes its real-world scale and its up direction from this fit.",
-        learnMore: { label: "How this works", href: postPath("umeyama") },
+        learnMore: { label: "How this works", href: postPath(POST_SLUG.umeyama) },
     };
 };
 

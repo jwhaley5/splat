@@ -2,12 +2,13 @@ import { SplatViewerCover } from "./posts/SplatViewerFigures";
 import { SplatViewerPost } from "./posts/SplatViewerPost";
 import { UmeyamaCover } from "./posts/UmeyamaFigures";
 import { UmeyamaPost } from "./posts/UmeyamaPost";
+import { POST_SLUG, type PostSlug } from "./slugs";
 
 // Splat Studio's engineering write-ups: how a part of the pipeline works, built from the code it runs and the numbers
-// real scans produced. Newest first. Adding a post: a component in posts/ and an entry here.
+// real scans produced. Newest first. Adding a post: a component in posts/, a slug in slugs.ts, and an entry here.
 
 export type Post = {
-    slug: string;
+    slug: PostSlug;
     title: string;
     /** Who wrote it, shown with the date on the index and the post. */
     author: string;
@@ -26,7 +27,7 @@ const AUTHOR = "John Whaley";
 
 export const POSTS: Post[] = [
     {
-        slug: "splat-viewer",
+        slug: POST_SLUG.splatViewer,
         title: "How a phone draws half a million Gaussians",
         author: AUTHOR,
         summary: "From the 59 numbers training stores per Gaussian to blended pixels: decoding, projecting each ellipsoid to a screen ellipse, shading it, and sorting 515,394 of them by depth without stalling a frame.",
@@ -37,7 +38,7 @@ export const POSTS: Post[] = [
         Cover: SplatViewerCover,
     },
     {
-        slug: "umeyama",
+        slug: POST_SLUG.umeyama,
         title: "Putting a scan into real metres",
         author: AUTHOR,
         summary: "COLMAP knows the shape of the room but not its size or which way is up. Lining its camera path up with ARKit's fixes both; here is the fit that does it, step by step.",
@@ -51,4 +52,4 @@ export const POSTS: Post[] = [
 
 export const postBySlug = (slug: string) => POSTS.find((post) => post.slug === slug);
 
-export const postPath = (slug: string) => `/writing/${slug}`;
+export const postPath = (slug: PostSlug) => `/writing/${slug}`;

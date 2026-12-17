@@ -81,33 +81,24 @@ def make_floor_plan(s3, bucket: str, prefix: str, work: Path) -> dict | None:
     return plan
 
 
-def preview_only(s3, bucket: str, prefix: str, caches: tuple[str, str], work: Path, scan_id: str) -> int:
+def preview_only(s3, bucket: str, prefix: str, cache_key: str, work: Path, scan_id: str) -> int:
     """Adds preview pictures to a finished scan from its saved splat and camera positions, without retraining."""
     from . import train
     from .preview import render_preview
 
-    saved = next((key for key in caches if object_exists(s3, bucket, key)), None)
-    if not saved or not object_exists(s3, bucket, f"{prefix}/output/scene.ply"):
+    if not object_exists(s3, bucket, cache_key) or not object_exists(s3, bucket, f"{prefix}/output/scene.ply"):
         print(f"{scan_id}: no saved dataset or splat; nothing to render", file=sys.stderr)
         return 3
     archive = work / "dataset.tar"
-    s3.download_file(bucket, saved, str(archive))
+    s3.download_file(bucket, cache_key, str(archive))
     unpack(archive, work / "dataset")
     splat_file = work / "scene.ply"
     s3.download_file(bucket, f"{prefix}/output/scene.ply", str(splat_file))
     splats = train.load_ply(splat_file, "cuda")
     scene = train.load_scene(work / "dataset", train.MAX_SIDE)
     views = train.to_device(scene.val or scene.train, "cuda")
-    # Datasets saved before alignment.json existed still have the alignment in the job's summary.
     frame = work / "dataset" / "sparse" / "alignment.json"
-    if frame.exists():
-        metric = bool(json.loads(frame.read_text()).get("metric_scale"))
-    else:
-        try:
-            saved_summary = json.loads(s3.get_object(Bucket=bucket, Key=f"{prefix}/output/summary.json")["Body"].read())
-            metric = bool(saved_summary.get("metric_scale") or saved_summary.get("aligned_to_arkit"))
-        except ClientError:
-            metric = False
+    metric = bool(json.loads(frame.read_text()).get("metric_scale"))
     if not render_preview(train.render, splats, views, work / "out", train.SH_DEGREE, metric):
         return 1
     if not upload_preview(s3, bucket, prefix, work / "out"):
@@ -136,8 +127,8 @@ def main() -> int:
         print(f"Unexpected key: {args.key}", file=sys.stderr)
         return 2
     prefix = f"scans/{match.group(1)}"
-    cache_key = f"work/{match.group(1)}/dataset.tar"  # its own prefix so a lifecycle rule can expire it
-    legacy_cache_key = f"{prefix}/work/dataset.tar"
+    # Its own prefix so a lifecycle rule can expire it once retention is decided (none is set while tuning).
+    cache_key = f"work/{match.group(1)}/dataset.tar"
 
     s3 = boto3.client("s3")
     status = Status(s3, args.bucket, prefix, ScanRecord.from_environment(match.group(1)))
@@ -152,7 +143,7 @@ def main() -> int:
     work.mkdir(parents=True)
     if os.environ.get("PREVIEW_ONLY") == "1":
         try:
-            return preview_only(s3, args.bucket, prefix, (cache_key, legacy_cache_key), work, match.group(1))
+            return preview_only(s3, args.bucket, prefix, cache_key, work, match.group(1))
         finally:
             shutil.rmtree(work, ignore_errors=True)
     started = time.time()
@@ -160,20 +151,14 @@ def main() -> int:
 
     try:
         dataset = work / "dataset"
-        saved = next(
-            (key for key in (cache_key, legacy_cache_key) if reuse and object_exists(s3, args.bucket, key)),
-            None,
-        )
-        if saved:
+        if reuse and object_exists(s3, args.bucket, cache_key):
             status.update("processing", "download", "Using the saved camera positions.")
             archive = work / "dataset.tar"
-            s3.download_file(args.bucket, saved, str(archive))
+            s3.download_file(args.bucket, cache_key, str(archive))
             unpack(archive, dataset)
             archive.unlink()
             summary["reused_dataset"] = True
-            frame = dataset / "sparse" / "alignment.json"  # missing from datasets saved before it existed
-            if frame.exists():
-                summary.update(json.loads(frame.read_text()))
+            summary.update(json.loads((dataset / "sparse" / "alignment.json").read_text()))
         else:
             status.update("processing", "download", "Downloading the video.")
             video = work / "scan.mov"
