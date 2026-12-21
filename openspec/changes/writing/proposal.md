@@ -33,6 +33,7 @@ The owner wants parts of Splat Studio written up as technical demos of how thing
 9. **Colour that changes with angle**: spherical harmonics, degree 0 to 3 (`rgb_to_sh`).
 10. **From a walk to a floor plan**: RoomPlan on the shared ARSession and the plan in the splat's frame (`floor-plan`; needs the owner's approval to show their layout).
 11. ~~**Signing in without a secret**: the PKCE flow and refresh rotation in the web client.~~ Dropped 2026-12-08: auth is plumbing, not splatting (see the rules above).
+12. **Hill climbing the training settings**: why a public splat has more detail than ours, a search over `TrainConfig` scored on held-out PSNR and SSIM, and whether the gain held at full length (`search.py`, `hillclimb.py`; data from the run's export). Planned in `openspec/changes/hill-climb/`; written after the run, in the style of the existing posts.
 
 Done: **Putting a scan into real metres** (Umeyama's fit, `align.py`), 2026-12-07. Drafted: **How a phone draws half a million Gaussians** (the viewer, `SplatStudio/Modules/SplatView/ios`), 2026-12-08; it covers part of item 1 and touches item 9.
 

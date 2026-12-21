@@ -105,10 +105,13 @@ Training settings live in `splat_pipeline/config.py` (`TrainConfig`). Each can b
 
 ```sh
 AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py submit <run name> <scan id>,<scan id> [--steps 6000] [--budget-minutes 75] [--max-gaussians 2000000]
-AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py report <run name>
+AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py report <run name> [--log]
+AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py export <run name>
 ```
 
-State is saved to `work/hillclimb/<run>/state.json` after every trial; submitting the same run name resumes it. A trial of 6,000 steps takes a few minutes per scan, so a 75-minute search tries 15 to 30 settings.
+State is saved to `work/hillclimb/<run>/state.json` after every trial; submitting the same run name resumes it. The file is also the record of the run: the search rules, the setting bounds, GPU and library versions, each scan's view and point counts, a timestamped log of every step (`report --log`) and every trial with its pass, step size, score, PSNR, SSIM, Gaussians and time. `result.json` adds the baseline against the winner and why the search ended. A trial of 6,000 steps takes a few minutes per scan, so a 75-minute search tries 15 to 30 settings.
+
+`export` writes that record as numbers only (scans become "scan A", "scan B") to `web/src/writing/data/hillclimb-<run>.json`, which is the data for a `/writing` post. The steps from picking scans to the post, and what the post must and must not claim, are in `openspec/changes/hill-climb/`.
 
 What it cannot tell you: held-out frames come from the same video, so the score measures fit to the camera path, not how the splat looks from elsewhere, and floaters seen only from off-path views do not lower it. Look at the winner in a viewer before adopting it. `--max-gaussians` bounds the file size the search may buy quality with.
 

@@ -1,7 +1,8 @@
 """Submit a training-settings hill climb to Batch and read its results.
 
   AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py submit <run> <scan id>[,<scan id>...] [--steps 6000] [--budget-minutes 75]
-  AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py report <run>
+  AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py report <run> [--log]
+  AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py export <run> [--out web/src/writing/data/hillclimb-<run>.json]
 
 `submit` runs splat_pipeline.hillclimb as one GPU job. Every scan needs a saved dataset (it has been
 through the pipeline once). Submitting an existing run name resumes it from its saved state, which is
@@ -9,7 +10,12 @@ also how to continue after the budget ran out. Two or three scans of different r
 from tuning itself to one room. Nothing about the scans changes; results live under work/hillclimb/<run>/.
 
 `report` prints every trial so far, the best settings so far and, once the job has finished, the
-confirmation runs at full length. Apply a winner by setting the printed variables on the job.
+confirmation runs at full length. Apply a winner by setting the printed variables on the job. `--log` adds the
+run's timestamped step log.
+
+`export` writes the run's record (search rules, environment, every trial, the log, the confirmation runs) as one JSON
+file for a write-up in web/src/writing/. Numbers only: scan ids become "scan A", "scan B", and no frame, render or
+splat leaves S3. The confirmation splat stays there until the owner has approved showing it.
 """
 
 import argparse
@@ -76,6 +82,10 @@ def report(args) -> int:
             f"{trial['n']:>3} {trial['val_psnr']:>7.2f} {trial['val_ssim']:>7.4f} {trial['score']:>8.3f} "
             f"{trial['gaussians']:>9,} {trial['train_seconds']:>5}  {trial['label']}{mark}"
         )
+    if args.log:
+        print("\nLog:")
+        for event in state.get("events", []):
+            print(f"  {event['at']}  {event['kind']:<13} {event['message']}")
     result = load(s3, bucket, f"{prefix}/result.json")
     if result is None:
         print("\nThe job has not finished: no confirmation runs yet.")
@@ -93,6 +103,24 @@ def report(args) -> int:
     return 0
 
 
+def export(args) -> int:
+    bucket = output("bucket")
+    s3 = boto3.client("s3", region_name=REGION)
+    prefix = f"work/hillclimb/{args.run}"
+    state, result = load(s3, bucket, f"{prefix}/state.json"), load(s3, bucket, f"{prefix}/result.json")
+    if state is None or result is None:
+        print(f"{args.run}: the job has not finished, so there is nothing to export yet", file=sys.stderr)
+        return 1
+    text = json.dumps({"state": state, "result": result}, indent=2)
+    for number, scan_id in enumerate(state["scans"]):
+        text = text.replace(scan_id, f"scan {chr(ord('A') + number)}")
+    out = Path(args.out or f"web/src/writing/data/hillclimb-{args.run}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text + "\n")
+    print(f"wrote {out}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -107,7 +135,12 @@ def main() -> int:
     send.set_defaults(handler=submit)
     show = commands.add_parser("report")
     show.add_argument("run")
+    show.add_argument("--log", action="store_true", help="Also print the run's step log.")
     show.set_defaults(handler=report)
+    save = commands.add_parser("export")
+    save.add_argument("run")
+    save.add_argument("--out", help="Default: web/src/writing/data/hillclimb-<run>.json")
+    save.set_defaults(handler=export)
     args = parser.parse_args()
     return args.handler(args)
 
