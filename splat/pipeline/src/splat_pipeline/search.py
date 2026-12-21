@@ -4,6 +4,9 @@ A pass tries every knob one step up and one step down from the best settings so 
 and moves to a neighbour as soon as it scores better than the best by more than `margin`. When a full
 pass finds nothing, the step size halves; the search ends when it falls below `min_delta`.
 
+The margin should come from measured noise: `start` takes several scores of the starting settings, sets the
+best score to their mean and the margin to twice their spread, so a move has to beat run-to-run variation.
+
 Numeric knobs move in a normalised coordinate (log or linear between low and high), so one `delta`
 means a comparable change for a learning rate and for a Gaussian count.
 """
@@ -52,6 +55,8 @@ class Knob:
 
 # Training settings worth searching. Defaults match TrainConfig, so the first trial is today's behaviour.
 # Bounds are wide enough to find a different regime, tight enough to stay clear of settings that diverge.
+# Not searched: refine_stop (growth stops at the Gaussian cap long before it) and reset_every (a no-op in
+# gsplat 1.5.3); smoke-1 spent 5 trials on them and accepted a change to reset_every on noise.
 KNOBS = (
     Knob("max_gaussians", 500_000, 200_000, 4_000_000, "log", integer=True),
     Knob("max_side", 960, 640, 1440, "linear", integer=True),
@@ -59,8 +64,6 @@ KNOBS = (
     Knob("grow_grad2d", 0.0002, 0.00005, 0.001, "log"),
     Knob("prune_opa", 0.005, 0.001, 0.02, "log"),
     Knob("grow_scale3d", 0.01, 0.003, 0.05, "log"),
-    Knob("refine_stop", 15_000, 5_000, 25_000, "linear", integer=True),
-    Knob("reset_every", 3_000, 1_500, 10_000, "log", integer=True),
     Knob("means_lr", 1.6e-4, 4e-5, 6.4e-4, "log"),
     Knob("scales_lr", 5e-3, 1.25e-3, 2e-2, "log"),
     Knob("opacities_lr", 5e-2, 1.25e-2, 2e-1, "log"),
@@ -104,10 +107,12 @@ class HillClimber:
         state: dict | None = None,
     ):
         self.knobs = {knob.name: knob for knob in knobs}
-        self.margin = margin
         self.min_delta = min_delta
         self.rng = random.Random(seed)
         saved = state or {}
+        self.margin: float = saved.get("margin", margin)
+        if saved.get("rng") is not None:
+            self.rng.setstate(_rng_state(saved["rng"]))
         self.delta: float = saved.get("delta", delta)
         self.best: Config | None = saved.get("best")
         best_score = saved.get("best_score")
@@ -156,6 +161,27 @@ class HillClimber:
             return candidate, f"{name} {self.best[name]} -> {candidate[name]}"
         return None
 
+    def start(self, scores: list[float | None], details: list[dict], min_margin: float = 0.0) -> float | None:
+        """Record repeated runs of the starting settings and take the best score and margin from them.
+
+        Returns the margin, or None when a run failed (then the starting settings are not a usable base).
+        """
+        config = default_config()
+        for index, (score, detail) in enumerate(zip(scores, details)):
+            self.trials.append({
+                "n": len(self.trials), "label": f"start, run {index + 1} of {len(scores)}", "config": config,
+                "score": score, "accepted": False, "repeat": index, **detail,
+            })
+        if not scores or any(score is None for score in scores):
+            return None
+        mean = sum(scores) / len(scores)
+        spread = (sum((score - mean) ** 2 for score in scores) / (len(scores) - 1)) ** 0.5 if len(scores) > 1 else 0.0
+        self.margin = max(min_margin, 2 * spread)
+        self.best, self.best_score = dict(config), mean
+        self.scores[config_key(config)] = mean
+        self.trials[-1]["accepted"] = True
+        return self.margin
+
     def record(self, config: Config, label: str, score: float | None, detail: dict | None = None) -> bool:
         """Store a finished trial; `score` is None when it failed. True when it became the new best."""
         self.scores[config_key(config)] = float("-inf") if score is None else score
@@ -170,6 +196,8 @@ class HillClimber:
 
     def state(self) -> dict:
         return {
+            "margin": self.margin,
+            "rng": _rng_json(self.rng.getstate()),
             "delta": self.delta,
             "best": self.best,
             "best_score": None if self.best is None else self.best_score,
@@ -178,3 +206,13 @@ class HillClimber:
             "passes": self.passes,
             "trials": self.trials,
         }
+
+
+def _rng_json(state: tuple) -> list:
+    version, internal, gauss = state
+    return [version, list(internal), gauss]
+
+
+def _rng_state(saved: list) -> tuple:
+    version, internal, gauss = saved
+    return version, tuple(internal), gauss

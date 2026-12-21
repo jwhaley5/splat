@@ -6,7 +6,7 @@
 
 `submit` runs splat_pipeline.hillclimb as one GPU job. Every scan needs a saved dataset (it has been
 through the pipeline once). Submitting an existing run name resumes it from its saved state, which is
-also how to continue after the budget ran out. Two or three scans of different rooms keep the search
+also how to continue after the budget ran out; the job refuses a resume whose scans, steps, ceiling or seed differ. Two or three scans of different rooms keep the search
 from tuning itself to one room. Nothing about the scans changes; results live under work/hillclimb/<run>/.
 
 `report` prints every trial so far, the best settings so far and, once the job has finished, the
@@ -26,10 +26,12 @@ import sys
 from pathlib import Path
 
 import boto3
+from splat_pipeline.hillclimb import REPEATS, check_ceiling
 
 INFRA = Path(__file__).resolve().parents[1] / "infra"
 REGION = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
 CONFIRM_MINUTES = 40  # room after the search for the two full-length confirmation runs and the downloads
+# The budget covers the noise runs (--repeats trials of the starting settings) as well as the search.
 
 
 def output(name: str) -> str:
@@ -42,6 +44,7 @@ def submit(args) -> int:
         "python", "-m", "splat_pipeline.hillclimb", "--bucket", bucket, "--run", args.run, "--scans", args.scans,
         "--steps", str(args.steps), "--final-steps", str(args.final_steps), "--max-trials", str(args.max_trials),
         "--budget-minutes", str(args.budget_minutes), "--max-gaussians", str(args.max_gaussians),
+        "--repeats", str(args.repeats), "--seed", str(args.seed),
     ]
     job = boto3.client("batch", region_name=REGION).submit_job(
         jobName=f"hillclimb-{args.run}"[:128],
@@ -72,6 +75,9 @@ def report(args) -> int:
         return 1
     climber = state["climber"]
     print(f"{args.run}: scans {', '.join(state['scans'])}, {state['steps']} steps per trial, {len(climber['trials'])} trials, step size {climber['delta']}")
+    noise = state.get("noise")
+    if noise:
+        print(f"starting settings scored {noise['mean']:.3f} over {len(noise['scores'])} runs (spread {noise['spread']:.3f}); a move must win by {noise['margin']:.3f}")
     print(f"{'#':>3} {'psnr':>7} {'ssim':>7} {'score':>8} {'gauss':>9} {'sec':>5}  change")
     for trial in climber["trials"]:
         if trial["score"] is None:
@@ -131,7 +137,9 @@ def main() -> int:
     send.add_argument("--final-steps", type=int, default=15000)
     send.add_argument("--max-trials", type=int, default=60)
     send.add_argument("--budget-minutes", type=float, default=75)
-    send.add_argument("--max-gaussians", type=int, default=2_000_000)
+    send.add_argument("--max-gaussians", type=check_ceiling, default=2_000_000, help="0 for no ceiling")
+    send.add_argument("--repeats", type=int, default=REPEATS, help="Runs of the starting settings that measure the noise.")
+    send.add_argument("--seed", type=int, default=0)
     send.set_defaults(handler=submit)
     show = commands.add_parser("report")
     show.add_argument("run")

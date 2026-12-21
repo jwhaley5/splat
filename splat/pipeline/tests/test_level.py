@@ -70,3 +70,46 @@ def test_rotation_onto_is_a_proper_rotation_including_opposite_vectors():
         assert np.allclose(rotation @ source, target, atol=1e-9)
         assert np.allclose(rotation @ rotation.T, np.eye(3), atol=1e-9)
         assert abs(np.linalg.det(rotation) - 1.0) < 1e-9
+
+
+def _axis_rotation(axis: str, degrees: float) -> np.ndarray:
+    c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+    if axis == "x":
+        return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+
+
+def test_level_reconstruction_stands_a_tilted_model_upright():
+    import pycolmap
+
+    from splat_pipeline.align import level_reconstruction
+
+    # Cameras walk a loop, pitched 20 degrees down, in a world whose up is -Y (gravity +Y); then the whole model is tilted
+    # 21 degrees about X, as COLMAP's arbitrary frame was for room-test-1.
+    tilt = _axis_rotation("x", 21.0)
+    model = pycolmap.Reconstruction()
+    model.add_camera_with_trivial_rig(pycolmap.Camera.create_from_model_id(1, pycolmap.CameraModelId.PINHOLE, 500.0, 640, 480))
+    for index in range(12):
+        cam_from_world = _axis_rotation("x", -20.0) @ _axis_rotation("y", index * 30.0) @ tilt.T
+        center = tilt @ np.array([np.cos(index), 0.0, np.sin(index)])
+        image = pycolmap.Image(name=f"{index}.jpg", camera_id=1, image_id=index + 1)
+        model.add_image_with_trivial_frame(image, pycolmap.Rigid3d(pycolmap.Rotation3d(cam_from_world), -cam_from_world @ center))
+    point = model.add_point3D(tilt @ np.array([0.0, 2.0, 0.0]), pycolmap.Track(), np.zeros(3, dtype=np.uint8))
+
+    level = level_reconstruction(model)
+
+    assert level is not None
+    assert abs(level.tilt_deg - 21.0) < 0.5
+    for image in model.images.values():
+        rotation = image.cam_from_world().rotation.matrix()
+        assert abs(rotation[0][1]) < 1e-6  # image right is level
+        assert rotation[1][1] > 0  # image down points along +Y
+    np.testing.assert_allclose(model.points3D[point].xyz, [0.0, 2.0, 0.0], atol=1e-6)  # points turn with the cameras
+
+
+def test_level_reconstruction_leaves_a_model_with_no_posed_images_alone():
+    import pycolmap
+
+    from splat_pipeline.align import level_reconstruction
+
+    assert level_reconstruction(pycolmap.Reconstruction()) is None

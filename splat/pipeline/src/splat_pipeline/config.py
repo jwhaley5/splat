@@ -5,10 +5,39 @@ Every setting can be overridden on a job with an environment variable of the sam
 `MAX_GAUSSIANS` and `EARLY_STOP`.
 """
 
+import logging
+import math
 import os
 from dataclasses import dataclass, fields
 
+log = logging.getLogger(__name__)
+
 ENV_NAMES = {"max_side": "TRAIN_MAX_SIDE"}
+TRUE = {"1", "true", "yes", "on"}
+FALSE = {"", "0", "false", "no", "off"}
+
+
+def env_name(field_name: str) -> str:
+    return ENV_NAMES.get(field_name, field_name.upper())
+
+
+def parse_value(kind: type, raw: str):
+    """One environment value as `kind`. Raises ValueError when it cannot be read."""
+    text = raw.strip()
+    if kind is bool:
+        # An empty EARLY_STOP has always meant off (the job compared it with "1").
+        if text.lower() in TRUE | FALSE:
+            return text.lower() in TRUE
+        raise ValueError(f"not a yes/no value: {raw!r}")
+    if kind is int:
+        number = float(text)  # accepts "500000" and "5e5"
+        if not math.isfinite(number) or number != int(number):
+            raise ValueError(f"not a whole number: {raw!r}")
+        return int(number)
+    number = float(text)
+    if not math.isfinite(number):
+        raise ValueError(f"not a finite number: {raw!r}")
+    return number
 
 
 @dataclass(frozen=True)
@@ -24,7 +53,10 @@ class TrainConfig:
     prune_opa: float = 0.005  # Gaussians fainter than this are removed
     grow_scale3d: float = 0.01  # below this size (relative to the scene) a Gaussian is duplicated, above it split
     # The next three are steps on gsplat's 30,000-step schedule and are scaled to the job's step count.
+    # When the cap is reached, growth stops there instead (train.py), so refine_stop only matters uncapped.
     refine_stop: int = 15_000
+    # Has no effect in gsplat 1.5.3: its reset test, `step % reset_every == 0 & step > 0`, parses as
+    # `step % reset_every == (0 & step) > 0`, which is never true, so opacities are never reset.
     reset_every: int = 3_000
     refine_every: int = 100
     means_lr: float = 1.6e-4  # multiplied by the scene's size
@@ -36,18 +68,36 @@ class TrainConfig:
     scale_reg: float = 0.0  # pushes sizes down, which stops Gaussians swelling to cover gaps
     absgrad: bool = False  # AbsGS densification; wants a larger grow_grad2d, around 0.0008
     sh_degree: int = 3
-    seed: int = 42
+    # Seeds torch (the starting rotations) and the order frames are drawn in. None leaves torch unseeded and draws
+    # frames with seed 42, as jobs always have. GPU training is not bit-for-bit repeatable even with a seed.
+    seed: int | None = None
 
     @classmethod
     def from_env(cls, **overrides) -> "TrainConfig":
+        """Settings from the job's environment. A value that cannot be read is logged and the default kept,
+        so a typo in one variable never stops a scan from training."""
         values = {}
         for field in fields(cls):
-            raw = os.environ.get(ENV_NAMES.get(field.name, field.name.upper()))
-            if raw is None or raw == "":
+            raw = os.environ.get(env_name(field.name))
+            kind = int if field.name == "seed" else field.type
+            if raw is None or (raw.strip() == "" and kind is not bool):
                 continue
-            values[field.name] = raw == "1" if field.type is bool else field.type(raw)
+            try:
+                values[field.name] = parse_value(kind, raw)
+            except ValueError as error:
+                log.warning("Ignoring %s: %s", env_name(field.name), error)
         values.update(overrides)
         return cls(**values)
+
+    def env_overrides(self) -> dict[str, str]:
+        """The settings that differ from the defaults, as the environment variables that reproduce them."""
+        defaults = TrainConfig()
+        result = {}
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if value != getattr(defaults, field.name):
+                result[env_name(field.name)] = ("1" if value else "0") if isinstance(value, bool) else str(value)
+        return result
 
     def with_values(self, values: dict) -> "TrainConfig":
         known = {field.name for field in fields(self)}

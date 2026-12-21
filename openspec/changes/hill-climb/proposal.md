@@ -2,7 +2,7 @@
 
 ## Status
 
-IN PROGRESS (2026-12-21). The search, the Batch job and the submit, report and export script are built and unit-tested where torch is not needed; no run has been made on a GPU yet (see `tasks.md`). Branch `experimental/hill-climb`.
+IN PROGRESS (2026-12-21). Built, and run once on one scan (`smoke-1`, 38 trials, written up at `/writing/hill-climb`). A review of that run found the method too loose: run-to-run noise (0.42 between two trials differing only by rounding) was eight times the fixed 0.05 margin, two searched settings do nothing (`reset_every` is a no-op in gsplat 1.5.3; `refine_stop` is overridden by the Gaussian cap), and held-out frames were scored at each trial's `max_side`. Fixed the same day (section 6 of `tasks.md`); a three-scan run with the fixed method (`multi-1`) is the next record. Branch `experimental/hill-climb`.
 
 ## Why
 
@@ -11,8 +11,8 @@ A scan from the app has far less detail and more floaters than the best public s
 ## What Changes
 
 - **Settings in one place.** `splat_pipeline/config.py` holds `TrainConfig`: densification thresholds, learning rates, loss weights, regularizers, the Gaussian cap and the training resolution. Each can be set on a job with an environment variable. The defaults are today's behaviour, so nothing changes for a normal scan.
-- **A search.** `splat_pipeline/search.py` is a hill climb: try each setting one step up and down from the best so far, keep a change that wins by more than the noise margin, halve the step when a whole pass finds nothing. It is plain Python and tested without a GPU.
-- **A job.** `splat_pipeline/hillclimb.py` runs trials from the saved COLMAP datasets (no video, no COLMAP), scores held-out PSNR plus 10 x SSIM averaged over several scans, saves its state to S3 after every trial so a Spot reclaim resumes, and finishes by training the defaults and the winner at full length to check that a gain from short runs holds.
+- **A search.** `splat_pipeline/search.py` is a hill climb: try each setting one step up and down from the best so far, keep a change that wins by more than the noise margin, halve the step when a whole pass finds nothing. The margin is measured, not assumed: the starting settings train three times with different seeds, their mean is the score to beat and twice their spread is the margin (never below 0.05). It is plain Python and tested without a GPU.
+- **A job.** `splat_pipeline/hillclimb.py` runs trials from the saved COLMAP datasets (no video, no COLMAP), scores held-out PSNR plus 10 x SSIM averaged over several scans on the same held-out frames at 960 px whatever size a trial trains at, saves its state to S3 after every training run so a Spot reclaim resumes (and refuses a resume with different scans, steps, ceiling or seed), and finishes by training the defaults and the winner at full length to check that a gain from short runs holds.
 - **A record for the write-up.** `work/hillclimb/<run>/state.json` holds the search rules, the knob table with bounds, the GPU and library versions, each scan's training and held-out views and point count, a timestamped log of every step, and every trial with its pass, step size, score, PSNR, SSIM, Gaussians and time. `result.json` holds the baseline against the winner and the confirmation runs. `hillclimb.py export` turns both into one JSON file under `web/src/writing/data/` for the post.
 - **A post.** One entry in `/writing`, written from that file after the run (task 4). It follows the owner's rules for posts.
 
@@ -39,5 +39,5 @@ A scan from the app has far less detail and more floaters than the best public s
 - `splat/pipeline/src/splat_pipeline/`: new `config.py`, `search.py`, `hillclimb.py`; `train.py` takes a `TrainConfig`, reports held-out SSIM, and has a `quick` mode that trains and scores only.
 - `splat/scripts/hillclimb.py`: `submit`, `report`, `export`.
 - `splat/README.md`: how to run it. No Terraform change: the job writes under `work/`, which the job role already covers; a search runs as one Batch job with its own timeout.
-- Cost: about $1-2 for a 75-minute search on a g6 Spot instance, plus about 10 minutes for the two confirmation runs.
+- Cost: about $1.30 for `smoke-1` (75-minute search plus confirmation on a g5.2xlarge Spot instance); a 150-minute three-scan search is about $2-3.
 - The job image must be rebuilt (`splat/scripts/build-image.sh`) before the first run.

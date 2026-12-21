@@ -3,8 +3,8 @@ import { bestTrial, changed, heldGain, wins } from "../hillclimb";
 import { arrow, BEST, CONFIRM, HoldFigure, KNOBS, KnobTable, RUN, ScoreRunFigure, TRIALS } from "./HillClimbFigures";
 
 // Post: hill climbing the training settings on one scan, whether the gain held at full length, and the tilt it exposed.
-// Numbers come from the run's export (../data/hillclimb-smoke-1.json); the leveling numbers from running
-// align.level_reconstruction on the same scan's saved COLMAP model (openspec/changes/level-without-poses).
+// Numbers come from the run's export (../data/hillclimb-smoke-1.json); the leveling numbers from
+// `splat/scripts/level_model.py room-test-1`, which runs align.level_reconstruction on the scan's saved COLMAP model.
 
 const WINNER = bestTrial(TRIALS)!;
 const WINS = wins(TRIALS).slice(1);
@@ -12,8 +12,13 @@ const KEPT = heldGain({ baseline: TRIALS[0].val_psnr!, best: WINNER.val_psnr! },
 const SCAN = RUN.state.scan_info["scan A"];
 const SEARCH = RUN.state.search;
 const MEDIAN_SECONDS = [...TRIALS].map((t) => t.train_seconds ?? 0).sort((a, b) => a - b)[Math.floor(TRIALS.length / 2)];
-// From level_reconstruction on the scan's 176 placed frames, and the turn I set by hand in SuperSplat.
+// From level_model.py on the scan's 176 placed frames, and the turn I set by hand in SuperSplat.
 const LEVEL = { frames: 176, aboutX: -21.0, aboutZ: -0.5, byHand: -20, medianPitch: 22.8 };
+// Trials 14 and 33 differ only in prune_opa, 0.005 against 0.004999, so their gap is a reading of run-to-run noise.
+const twin = (n: number) => TRIALS.find((t) => t.n === n)!.score!;
+const NOISE = Math.abs(twin(14) - twin(33));
+const PASS2 = { tried: TRIALS.filter((t) => t.pass === 2).length, left: RUN.state.climber.pending.length };
+const CAPPED = { baseline: CONFIRM.baseline.capped_at_step, best: CONFIRM.best.capped_at_step };
 
 const M = ({ children, block = false }: { children: React.ReactNode; block?: boolean }) => (
     <math display={block ? "block" : "inline"} className={block ? "my-2 overflow-x-auto overflow-y-hidden py-1" : undefined}>
@@ -62,8 +67,8 @@ const TheQuestion = () => (
             <div className="grid grid-cols-2 gap-2 self-start">
                 <StatTile fact={{ label: "Trials", value: String(TRIALS.length), note: `Stopped by its ${SEARCH.budget_minutes}-minute budget, not by converging.` }} />
                 <StatTile fact={{ label: "Per trial", value: `${MEDIAN_SECONDS} s`, note: `${thousands(RUN.state.steps)} training steps on an ${RUN.state.environment.gpu}, median.` }} />
-                <StatTile fact={{ label: "Short-run gain", value: `+${KEPT.shortGain.toFixed(2)} dB`, note: "Held-out PSNR, winner against defaults, at the search's step count." }} />
-                <StatTile fact={{ label: "Held at full length", value: `+${KEPT.fullGain.toFixed(2)} dB`, note: `Both retrained for ${thousands(RUN.state.final_steps)} steps.` }} />
+                <StatTile fact={{ label: "Short-run gain", value: `+${KEPT.shortGain.toFixed(2)} dB`, note: "Held-out PSNR, winner against defaults, at the search's step count, on different-sized frames." }} />
+                <StatTile fact={{ label: "At full length", value: `+${KEPT.fullGain.toFixed(2)} dB`, note: `Both retrained once for ${thousands(RUN.state.final_steps)} steps, scored on different-sized frames (step 5).` }} />
             </div>
         </div>
     </Panel>
@@ -88,7 +93,8 @@ const StepScore = () => (
             <p>
                 PSNR is in decibels and rewards getting each pixel's colour right; SSIM runs from 0 to 1 and rewards getting local structure right, edges and texture, which is what reads
                 as detail. Ten times SSIM puts the two on similar footing: a change from 0.80 to 0.85 SSIM counts as much as half a decibel. A change only counts as a win if it beats the
-                best so far by more than {SEARCH.margin}, a guess at run-to-run noise that I have not measured yet.
+                best so far by more than {SEARCH.margin}, a guess at run-to-run noise. It was a bad guess: two trials that differed only in rounding scored {NOISE.toFixed(2)} apart
+                (step 8).
             </p>
         </div>
         <Callout>
@@ -102,8 +108,9 @@ const StepSpace = () => (
     <Step n={2} title="What it was allowed to change">
         <p className="max-w-3xl text-sm">
             Sixteen settings, each with bounds wide enough to find a different regime and tight enough to keep training from diverging. Rates and counts move on a log scale, so one step
-            means a similar relative change for a learning rate and for a Gaussian count. The search kept the Gaussian cap under {thousands(RUN.state.max_gaussians_ceiling)}, so it
-            could not buy quality with a bigger file. Highlighted values are where the winner ended up.
+            means a similar relative change for a learning rate and for a Gaussian count. The search kept the Gaussian cap under {thousands(RUN.state.max_gaussians_ceiling)}, four
+            times today's, so it could buy some quality with a bigger file but not an unlimited amount. Two of the sixteen turned out to do nothing (step 8). Highlighted values are
+            where the winner ended up.
         </p>
         <KnobTable />
     </Step>
@@ -172,8 +179,8 @@ const StepRun = () => (
     <Step n={4} title={`The run: ${TRIALS.length} trials in ${SEARCH.budget_minutes} minutes`}>
         <p className="max-w-3xl text-sm">
             Hover the chart for any trial. The first trial is today's defaults, so its {TRIALS[0].score!.toFixed(2)} is the line everything else had to beat. Pass 1 took{" "}
-            {TRIALS.filter((t) => t.pass === 1).length} trials and found {WINS.length} wins; pass 2 had found nothing more when the budget ran out, which suggests the climb was near a peak
-            at this step size.
+            {TRIALS.filter((t) => t.pass === 1).length} trials and found {WINS.length} wins. Pass 2 had tried {PASS2.tried} of its {PASS2.tried + PASS2.left} moves, none of them better,
+            when the budget ran out, which says nothing yet about whether the climb was near a peak.
         </p>
         <ScoreRunFigure />
         <div className="grid gap-4 lg:grid-cols-2">
@@ -183,6 +190,7 @@ const StepRun = () => (
                     {WINS.map((win) => (
                         <li key={win.n}>
                             <span className="font-mono text-xs">{arrow(win.label)}</span> <span className="text-base-content/70">+{win.gain.toFixed(2)}</span>
+                            {win.gain < NOISE && <span className="text-base-content/50"> (inside the noise)</span>}
                         </li>
                     ))}
                 </ol>
@@ -190,9 +198,14 @@ const StepRun = () => (
             <div className="min-w-0 space-y-2 text-sm">
                 <h3 className="text-base-content/60 text-xs font-semibold tracking-wide uppercase">What I read into it</h3>
                 <p>
-                    The biggest single jump was <Path>grow_scale3d</Path>: splitting Gaussians at a smaller size, so the trainer refines detail instead of copying blobs. The surprise was the
-                    cap. Cutting it from 500,000 to 281,171 scored higher, and putting it back to 500,001 later scored lower, so on this room the extra Gaussians were mostly fitting noise.
-                    AbsGS densification and a lower opacity learning rate helped too.
+                    Four wins are bigger than the {NOISE.toFixed(2)} that two identical settings differed by; the rest are not, and I would not trust them. The biggest was{" "}
+                    <Path>grow_scale3d</Path>: splitting Gaussians at a smaller size, so the trainer refines detail instead of copying blobs. A higher size learning rate and AbsGS
+                    densification also cleared the noise.
+                </p>
+                <p>
+                    So did cutting the cap from 500,000 to 281,171, which surprised me; putting it back to 500,001 later scored 0.52 lower. I first read that as the extra Gaussians fitting
+                    noise, but a lower cap also stops growth sooner (at full length, step {CAPPED.best} instead of {CAPPED.baseline}), which leaves more of a short run for refining what is
+                    there. It shows that short runs favour a smaller cap, not why.
                 </p>
                 <p>
                     The settings meant to thin floaters, <Path>opacity_reg</Path> and <Path>scale_reg</Path>, did not help the score. That fits the callout in step 1: floaters off the
@@ -208,12 +221,17 @@ const StepHold = () => (
         <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
             <div className="min-w-0 space-y-2 text-sm">
                 <p>
-                    Trials are short, {thousands(RUN.state.steps)} steps, so the job ends by training the defaults and the winner for the production {thousands(RUN.state.final_steps)}. The
-                    gain shrank from {KEPT.shortGain.toFixed(2)} dB to {KEPT.fullGain.toFixed(2)} dB, about {Math.round((KEPT.share ?? 0) * 100)}% of it.
+                    Trials are short, {thousands(RUN.state.steps)} steps, so the job ends by training the defaults and the winner for {thousands(RUN.state.final_steps)}, with early stopping
+                    off so both run every step. The gain shrank from {KEPT.shortGain.toFixed(2)} dB to {KEPT.fullGain.toFixed(2)} dB, about {Math.round((KEPT.share ?? 0) * 100)}% of it.
                 </p>
                 <p>
                     The chart shows why. Given 2.5 times the steps, the defaults climbed almost 2 dB; the winner did not move. Most of what the search found was settings that get there
-                    faster. Short trials reward converging fast, and that is not the same thing as converging higher. The part that stayed is real, though, and it came with a smaller file.
+                    faster. Short trials reward converging fast, and that is not the same thing as converging higher.
+                </p>
+                <p>
+                    Even the {KEPT.fullGain.toFixed(2)} dB that stayed is looser than it looks. The winner trains at {CONFIRM.best.train_max_side} px, and the job scored each splat on
+                    held-out frames at its own size, so the two numbers come from different pictures. Each ran once, and I have no noise measurement at this length. The smaller file is
+                    solid; the decibel is a hint.
                 </p>
             </div>
             <HoldFigure />
@@ -287,8 +305,9 @@ const StepUpright = () => (
             <StatTile fact={{ label: "Scale", value: "Unchanged", note: "Leveling only rotates. Without poses the scan is still in COLMAP's units, not metres." }} />
         </div>
         <p className="max-w-3xl text-sm">
-            The pipeline now does this for any scan without poses (<Path>align.level_reconstruction</Path>), and skips it when the frames disagree about which way is down. Scans with ARKit
-            poses were already upright and in metres, as the post on Umeyama's fit explains.
+            The pipeline now does this when it solves a scan without poses (<Path>align.level_reconstruction</Path>), and skips it when the frames disagree about which way is down.
+            Datasets solved before the change, like the ones the hill climb reuses, keep their old frame until they go through COLMAP again. Scans with ARKit poses were already upright
+            and in metres, as the post on Umeyama's fit explains.
         </p>
     </Step>
 );
@@ -315,12 +334,23 @@ const StepLimits = () => (
     <Step n={8} title="What this run does not show">
         <ul className="max-w-3xl list-disc space-y-1.5 pl-5 text-sm">
             <li>
-                <span className="font-medium">One room.</span> The winner's {changed(KNOBS, BEST).length} changed settings may be tuned to this room. The next run searches two or three
-                rooms at once.
+                <span className="font-medium">One room.</span> The winner's {changed(KNOBS, BEST).length} changed settings may be tuned to this room. The next run searches three scans at
+                once.
             </li>
             <li>
-                <span className="font-medium">Noise I have not measured.</span> The {SEARCH.margin} margin is assumed, and each trial ran once with one seed. Gains of +0.1 could be luck;
-                the large ones are well clear of any plausible noise.
+                <span className="font-medium">Noise bigger than the margin.</span> Two trials whose settings differed only by 0.005 against 0.004999 in <Path>prune_opa</Path> scored{" "}
+                {NOISE.toFixed(2)} apart, eight times the {SEARCH.margin} margin. Five of the {WINS.length} wins are smaller than that, and the four larger ones were measured once each.
+                The job now trains the starting settings three times with different seeds, takes their mean as the score to beat and twice their spread as the margin.
+            </li>
+            <li>
+                <span className="font-medium">Two settings that do nothing.</span> In gsplat 1.5.3 the opacity reset never runs: its test,{" "}
+                <Path>step % reset_every == 0 &amp; step &gt; 0</Path>, parses as <Path>step % reset_every == (0 &amp; step) &gt; 0</Path>, which is never true. So the kept change to{" "}
+                <Path>reset_every</Path>, +0.09, was noise by construction. <Path>refine_stop</Path> does nothing under a cap either, because growth stops at the cap long before it: three
+                trials differing only in it scored 30.06, 29.93 and 29.96. Neither is searched any more.
+            </li>
+            <li>
+                <span className="font-medium">Scores at different sizes.</span> Held-out frames were loaded at each trial's <Path>max_side</Path>, so the +0.30 for training at 1,160 px
+                compared PSNR on bigger pictures with PSNR on smaller ones. Every trial is now scored on the same held-out frames at 960 px.
             </li>
             <li>
                 <span className="font-medium">Same-video frames.</span> The score cannot see off-path floaters (step 1).
@@ -331,10 +361,11 @@ const StepLimits = () => (
             </li>
             <li>
                 <span className="font-medium">The cap is not a ceiling.</span> The winner ended with {thousands(CONFIRM.best.gaussians)} Gaussians under a cap of{" "}
-                {thousands(CONFIRM.best.gaussian_cap)}. I have not looked into why yet.
+                {thousands(CONFIRM.best.gaussian_cap)}. Growth stops after the refinement step that crosses the cap, and one refinement can split or copy tens of thousands of
+                Gaussians at once.
             </li>
             <li>
-                <span className="font-medium">Not converged.</span> The budget ended the search in pass 2 at step size {SEARCH.start_step}. Resuming would try smaller steps.
+                <span className="font-medium">Not converged.</span> The budget ended the search in pass 2 at step size {SEARCH.start_step}, with {PASS2.left} of its moves untried.
             </li>
         </ul>
     </Step>
@@ -349,8 +380,9 @@ export const HillClimbPost = () => (
                 are my training settings any good? I let a hill climb answer it on one room, then checked whether its answer held up.
             </p>
             <p>
-                The short version: the search found about 3 dB on short runs, about 1.3 dB of that survived at full length, the file got 28% smaller, and opening the result exposed a tilt
-                that had nothing to do with training.
+                The short version: the search found about 3 dB on short runs, and at full length the winner scored 1.3 dB higher with a file 28% smaller. Checking the method afterwards
+                loosened that: run-to-run noise was eight times the margin I had guessed, two of the settings do nothing, and the winner was scored on bigger frames. Step 8 has what I
+                changed. Opening the result also exposed a tilt that had nothing to do with training.
             </p>
         </div>
 

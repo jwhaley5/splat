@@ -3,7 +3,8 @@
 
 export type Scale = "linear" | "log" | "bool";
 
-export type Knob = { name: string; default: number | boolean; low?: number; high?: number; scale: Scale };
+/** `integer` is search.py's flag: counts and pixel sizes round to whole numbers, everything else keeps four figures. */
+export type Knob = { name: string; default: number | boolean; low?: number; high?: number; scale: Scale; integer?: boolean };
 
 export type Trial = {
     n: number;
@@ -19,7 +20,16 @@ export type Trial = {
     step_size?: number;
 };
 
-export type ConfirmRun = { val_psnr: number; val_ssim: number; gaussians: number; gaussian_cap: number; train_seconds: number; splat_bytes: number };
+export type ConfirmRun = {
+    val_psnr: number;
+    val_ssim: number;
+    gaussians: number;
+    gaussian_cap: number;
+    capped_at_step: number | null;
+    train_max_side: number;
+    train_seconds: number;
+    splat_bytes: number;
+};
 
 /** What the search maximises: held-out PSNR in dB plus `weight` times held-out SSIM (0 to 1). */
 export const objective = (psnr: number, ssim: number, weight = 10) => psnr + weight * ssim;
@@ -39,10 +49,10 @@ export const fromUnit = (knob: Knob, unit: number, integer: boolean) => {
 };
 
 /** One step of `delta` (a share of the range) up or down; a switch flips. */
-export const move = (knob: Knob, value: number | boolean, direction: 1 | -1, delta: number, integer = Number.isInteger(knob.default)): number | boolean => {
+export const move = (knob: Knob, value: number | boolean, direction: 1 | -1, delta: number): number | boolean => {
     if (knob.scale === "bool" || typeof value === "boolean") return !value;
     if (value <= 0 && knob.scale === "log") return value;
-    return fromUnit(knob, toUnit(knob, value) + direction * delta, integer);
+    return fromUnit(knob, toUnit(knob, value) + direction * delta, knob.integer ?? false);
 };
 
 /** The best score so far after each trial. A failed trial (null score) carries the best forward. */

@@ -16,6 +16,12 @@ describe("hill climb step rule", () => {
         expect(move(knob("absgrad"), false, 1, 0.25)).toBe(true);
     });
 
+    it("rounds only the settings the search marks as whole numbers", () => {
+        // opacity_reg starts at 0, a whole number, but is a rate: the job moved it to 0.005, not 0.
+        expect(move(knob("opacity_reg"), 0, 1, 0.25)).toBe(0.005);
+        expect(knob("opacity_reg").integer).toBe(false);
+    });
+
     it("clamps at the bounds and leaves a log setting at zero alone", () => {
         expect(move(knob("max_side"), 1440, 1, 0.25)).toBe(1440);
         expect(move({ name: "r", default: 0, low: 0.001, high: 1, scale: "log" }, 0, 1, 0.25)).toBe(0);

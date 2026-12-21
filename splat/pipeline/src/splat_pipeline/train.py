@@ -130,8 +130,8 @@ def to_device(views, device: str) -> list[dict]:
 
 
 @torch.no_grad()
-def evaluate_all(splats, views: list[dict], sh_degree: int = SH_DEGREE) -> tuple[float, float] | None:
-    """Mean PSNR (dB) and SSIM over held-out views."""
+def evaluate_all(splats, views: list[dict], sh_degree: int = SH_DEGREE, with_ssim: bool = True) -> tuple[float, float | None] | None:
+    """Mean PSNR (dB) and SSIM over held-out views; SSIM is None when `with_ssim` is off."""
     if not views:
         return None
     psnrs, ssims = [], []
@@ -141,12 +141,14 @@ def evaluate_all(splats, views: list[dict], sh_degree: int = SH_DEGREE) -> tuple
         target = view["image"].float()[None] / 255.0
         mse = F.mse_loss(image, target)
         psnrs.append(float(-10.0 * torch.log10(mse.clamp_min(1e-10))))
-        ssims.append(float(ssim(image.permute(0, 3, 1, 2), target.permute(0, 3, 1, 2))))
-    return sum(psnrs) / len(psnrs), sum(ssims) / len(ssims)
+        if with_ssim:
+            ssims.append(float(ssim(image.permute(0, 3, 1, 2), target.permute(0, 3, 1, 2))))
+    return sum(psnrs) / len(psnrs), (sum(ssims) / len(ssims) if ssims else None)
 
 
 def evaluate(splats, views: list[dict], sh_degree: int = SH_DEGREE) -> float | None:
-    result = evaluate_all(splats, views, sh_degree)
+    """Mean held-out PSNR alone: the early-stop check runs it every EVAL_EVERY steps, so it skips SSIM."""
+    result = evaluate_all(splats, views, sh_degree, with_ssim=False)
     return None if result is None else result[0]
 
 
@@ -202,12 +204,15 @@ def train(
     config: TrainConfig | None = None,
     scene: Scene | None = None,
     quick: bool = False,
+    score_views: list | None = None,
 ) -> dict:
     """Train a Gaussian splat from the COLMAP dataset and write output/scene.ply.
 
     `metric` says the dataset was aligned to ARKit, so the scene is in metres with up along -Y.
     `config` defaults to the job's environment. `scene` is a dataset already loaded at `config.max_side`,
     which lets a search reuse it. `quick` trains and scores only: no PLY, preview or room size, for trials.
+    `score_views` are the held-out frames to score the final splat on, when they should not depend on
+    `config.max_side` (the search scores every trial at one resolution); by default the scene's own.
     """
     if not torch.cuda.is_available():
         raise PipelineError("No GPU is available for training.")
@@ -215,7 +220,8 @@ def train(
     device = "cuda"
     started = time.time()
     scene = scene or load_scene(dataset, config.max_side)
-    torch.manual_seed(config.seed)
+    if config.seed is not None:
+        torch.manual_seed(config.seed)
     train_views = to_device(scene.train, device)
     val_views = to_device(scene.val, device)
     splats, optimizers = build_splats(scene, device, config)
@@ -238,7 +244,7 @@ def train(
         optimizers["means"], gamma=0.01 ** (1.0 / steps)
     )
     sh_interval = max(1, int(1000 * factor))
-    generator = np.random.default_rng(config.seed)
+    generator = np.random.default_rng(42 if config.seed is None else config.seed)
     loss_value = float("nan")
     curve: list[dict] = []
     scores: list[float] = []
@@ -301,10 +307,12 @@ def train(
     except torch.cuda.OutOfMemoryError:
         raise PipelineError("The scene was too large to train. Try a shorter scan.") from None
 
-    held_out = evaluate_all(splats, val_views, config.sh_degree)
+    scored = val_views if score_views is None else to_device(score_views, device)
+    held_out = evaluate_all(splats, scored, config.sh_degree)
     psnr, structure_score = (None, None) if held_out is None else held_out
     if quick:
         return {
+            "capped_at_step": capped_at,
             "val_psnr": None if psnr is None else round(psnr, 3),
             "val_ssim": None if structure_score is None else round(structure_score, 4),
             "gaussians": int(splats["means"].shape[0]),

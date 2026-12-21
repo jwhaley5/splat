@@ -22,112 +22,128 @@
         "default": 500000,
         "low": 200000,
         "high": 2000000,
-        "scale": "log"
+        "scale": "log",
+        "integer": true
       },
       {
         "name": "max_side",
         "default": 960,
         "low": 640,
         "high": 1440,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": true
       },
       {
         "name": "ssim_lambda",
         "default": 0.2,
         "low": 0.0,
         "high": 0.5,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": false
       },
       {
         "name": "grow_grad2d",
         "default": 0.0002,
         "low": 5e-05,
         "high": 0.001,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "prune_opa",
         "default": 0.005,
         "low": 0.001,
         "high": 0.02,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "grow_scale3d",
         "default": 0.01,
         "low": 0.003,
         "high": 0.05,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "refine_stop",
         "default": 15000,
         "low": 5000,
         "high": 25000,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": true
       },
       {
         "name": "reset_every",
         "default": 3000,
         "low": 1500,
         "high": 10000,
-        "scale": "log"
+        "scale": "log",
+        "integer": true
       },
       {
         "name": "means_lr",
         "default": 0.00016,
         "low": 4e-05,
         "high": 0.00064,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "scales_lr",
         "default": 0.005,
         "low": 0.00125,
         "high": 0.02,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "opacities_lr",
         "default": 0.05,
         "low": 0.0125,
         "high": 0.2,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "sh0_lr",
         "default": 0.0025,
         "low": 0.0006,
         "high": 0.01,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "init_opacity",
         "default": 0.1,
         "low": 0.03,
         "high": 0.5,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "opacity_reg",
         "default": 0.0,
         "low": 0.0,
         "high": 0.02,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": false
       },
       {
         "name": "scale_reg",
         "default": 0.0,
         "low": 0.0,
         "high": 0.02,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": false
       },
       {
         "name": "absgrad",
         "default": false,
         "low": 0.0,
         "high": 1.0,
-        "scale": "bool"
+        "scale": "bool",
+        "integer": false
       }
     ],
     "held_out_every": 8,
@@ -1912,112 +1928,128 @@
         "default": 500000,
         "low": 200000,
         "high": 2000000,
-        "scale": "log"
+        "scale": "log",
+        "integer": true
       },
       {
         "name": "max_side",
         "default": 960,
         "low": 640,
         "high": 1440,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": true
       },
       {
         "name": "ssim_lambda",
         "default": 0.2,
         "low": 0.0,
         "high": 0.5,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": false
       },
       {
         "name": "grow_grad2d",
         "default": 0.0002,
         "low": 5e-05,
         "high": 0.001,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "prune_opa",
         "default": 0.005,
         "low": 0.001,
         "high": 0.02,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "grow_scale3d",
         "default": 0.01,
         "low": 0.003,
         "high": 0.05,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "refine_stop",
         "default": 15000,
         "low": 5000,
         "high": 25000,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": true
       },
       {
         "name": "reset_every",
         "default": 3000,
         "low": 1500,
         "high": 10000,
-        "scale": "log"
+        "scale": "log",
+        "integer": true
       },
       {
         "name": "means_lr",
         "default": 0.00016,
         "low": 4e-05,
         "high": 0.00064,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "scales_lr",
         "default": 0.005,
         "low": 0.00125,
         "high": 0.02,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "opacities_lr",
         "default": 0.05,
         "low": 0.0125,
         "high": 0.2,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "sh0_lr",
         "default": 0.0025,
         "low": 0.0006,
         "high": 0.01,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "init_opacity",
         "default": 0.1,
         "low": 0.03,
         "high": 0.5,
-        "scale": "log"
+        "scale": "log",
+        "integer": false
       },
       {
         "name": "opacity_reg",
         "default": 0.0,
         "low": 0.0,
         "high": 0.02,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": false
       },
       {
         "name": "scale_reg",
         "default": 0.0,
         "low": 0.0,
         "high": 0.02,
-        "scale": "linear"
+        "scale": "linear",
+        "integer": false
       },
       {
         "name": "absgrad",
         "default": false,
         "low": 0.0,
         "high": 1.0,
-        "scale": "bool"
+        "scale": "bool",
+        "integer": false
       }
     ],
     "held_out_every": 8,

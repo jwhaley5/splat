@@ -130,3 +130,22 @@ def test_train_config_reads_environment_overrides(monkeypatch):
 
 def test_with_values_ignores_unknown_keys():
     assert TrainConfig().with_values({"ssim_lambda": 0.3, "nope": 1}).ssim_lambda == 0.3
+
+
+def test_start_takes_the_mean_as_the_score_to_beat_and_twice_the_spread_as_the_margin():
+    climber = HillClimber(margin=0.05)
+    margin = climber.start([30.0, 30.4, 29.8], [{}, {}, {}], min_margin=0.05)
+    assert climber.best == default_config()
+    assert math.isclose(climber.best_score, 30.0666, rel_tol=1e-4)
+    assert math.isclose(margin, 2 * 0.3055, rel_tol=1e-3) and climber.margin == margin
+    assert [trial["accepted"] for trial in climber.trials] == [False, False, True]
+    moved, label = climber.next_trial()
+    assert not climber.record(moved, label, 30.5)  # +0.43 is inside the measured noise
+    resumed = HillClimber(state=json.loads(json.dumps(climber.state())))
+    assert resumed.margin == margin
+
+
+def test_start_with_a_failed_run_gives_no_base():
+    climber = HillClimber()
+    assert climber.start([30.0, None], [{}, {}]) is None
+    assert climber.best is None
