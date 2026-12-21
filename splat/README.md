@@ -97,6 +97,21 @@ AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/fo
 
 `--fov` supplies the lens for scans recorded before the app reported it. `--steps 0` compares COLMAP only, which is cheaper. The report compares the share of frames that lined up, the ARKit path error in metres (ARKit scans only) and the held-out PSNR of a short training run.
 
+## Hill climbing the training settings
+
+Training settings live in `splat_pipeline/config.py` (`TrainConfig`). Each can be set on a job with an environment variable of the same name in capitals, for example `GROW_GRAD2D=0.0004` or `OPACITY_REG=0.005`; the three older names `TRAIN_MAX_SIDE`, `MAX_GAUSSIANS` and `EARLY_STOP` still work.
+
+`splat_pipeline.hillclimb` searches those settings automatically. Each trial trains a short splat per scan from the saved dataset (no COLMAP) and scores held-out PSNR plus 10 x SSIM, averaged over the scans. It tries every setting one step up and down, keeps a change as soon as it beats the best by 0.05, and halves the step when a whole pass finds nothing. Afterwards it trains the defaults and the winner at full length on the first scan, to check that a gain from short runs holds.
+
+```sh
+AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py submit <run name> <scan id>,<scan id> [--steps 6000] [--budget-minutes 75] [--max-gaussians 2000000]
+AWS_PROFILE=your-profile uv run --project splat/pipeline python splat/scripts/hillclimb.py report <run name>
+```
+
+State is saved to `work/hillclimb/<run>/state.json` after every trial; submitting the same run name resumes it. A trial of 6,000 steps takes a few minutes per scan, so a 75-minute search tries 15 to 30 settings.
+
+What it cannot tell you: held-out frames come from the same video, so the score measures fit to the camera path, not how the splat looks from elsewhere, and floaters seen only from off-path views do not lower it. Look at the winner in a viewer before adopting it. `--max-gaussians` bounds the file size the search may buy quality with.
+
 ## Known limits
 
 - Access is per user (Cognito). There is no shared key.

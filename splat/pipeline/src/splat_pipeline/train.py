@@ -3,6 +3,7 @@ import math
 import os
 import time
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ from gsplat import export_splats
 from gsplat.rendering import rasterization
 from gsplat.strategy import DefaultStrategy
 
+from .config import TrainConfig
 from .dataset import Scene, load_scene
 from .dimensions import room_dimensions
 from .preview import render_preview
@@ -20,15 +22,10 @@ from .schedule import reached_cap, should_stop_early
 
 log = logging.getLogger(__name__)
 
-MAX_SIDE = int(os.environ.get("TRAIN_MAX_SIDE", "960"))
-MAX_GAUSSIANS = int(os.environ.get("MAX_GAUSSIANS", "500000"))  # 0 means no cap
-EARLY_STOP = os.environ.get("EARLY_STOP", "1") == "1"
+MAX_SIDE = TrainConfig.from_env().max_side
 DRAFT_STEPS = {int(item) for item in os.environ.get("DRAFT_STEPS", "").split(",") if item.strip()}
 EVAL_EVERY = int(os.environ.get("EVAL_EVERY", "1000"))
 SH_DEGREE = 3
-# Defaults chosen from the 2026-12-06 experiments (docs/status-2026-12-06.md): a 500k cap trained 11x faster
-# than uncapped, scored higher on held-out frames, and made a file 10x smaller.
-SSIM_LAMBDA = 0.2
 REFERENCE_STEPS = 30_000  # the schedule gsplat's defaults are tuned for
 C0 = 0.28209479177387814
 
@@ -69,20 +66,20 @@ def nearest_neighbor_scale(points: torch.Tensor) -> torch.Tensor:
     return torch.cat(chunks)
 
 
-def build_splats(scene: Scene, device: str):
+def build_splats(scene: Scene, device: str, config: TrainConfig):
     points = torch.from_numpy(scene.points).to(device)
     rgbs = torch.from_numpy(scene.colors.astype(np.float32) / 255.0).to(device)
     size = nearest_neighbor_scale(points).clamp_min(1e-6)
     count = len(points)
-    sh = torch.zeros((count, (SH_DEGREE + 1) ** 2, 3), device=device)
+    sh = torch.zeros((count, (config.sh_degree + 1) ** 2, 3), device=device)
     sh[:, 0, :] = rgb_to_sh(rgbs)
     parameters = {
-        "means": (points, 1.6e-4 * scene.scale),
-        "scales": (torch.log(size).unsqueeze(-1).repeat(1, 3), 5e-3),
+        "means": (points, config.means_lr * scene.scale),
+        "scales": (torch.log(size).unsqueeze(-1).repeat(1, 3), config.scales_lr),
         "quats": (torch.rand((count, 4), device=device), 1e-3),
-        "opacities": (torch.logit(torch.full((count,), 0.1, device=device)), 5e-2),
-        "sh0": (sh[:, :1, :], 2.5e-3),
-        "shN": (sh[:, 1:, :], 2.5e-3 / 20),
+        "opacities": (torch.logit(torch.full((count,), config.init_opacity, device=device)), config.opacities_lr),
+        "sh0": (sh[:, :1, :], config.sh0_lr),
+        "shN": (sh[:, 1:, :], config.sh0_lr / 20),
     }
     splats = torch.nn.ParameterDict(
         {name: torch.nn.Parameter(value.contiguous()) for name, (value, _) in parameters.items()}
@@ -96,7 +93,7 @@ def build_splats(scene: Scene, device: str):
     return splats, optimizers
 
 
-def render(splats, view: dict, sh_degree: int):
+def render(splats, view: dict, sh_degree: int, absgrad: bool = False):
     colors = torch.cat([splats["sh0"], splats["shN"]], 1)
     image, alpha, info = rasterization(
         means=splats["means"],
@@ -112,7 +109,7 @@ def render(splats, view: dict, sh_degree: int):
         near_plane=0.01,
         far_plane=1e10,
         packed=False,
-        absgrad=False,
+        absgrad=absgrad,
         rasterize_mode="classic",
         render_mode="RGB",
     )
@@ -133,16 +130,24 @@ def to_device(views, device: str) -> list[dict]:
 
 
 @torch.no_grad()
-def evaluate(splats, views: list[dict]) -> float | None:
+def evaluate_all(splats, views: list[dict], sh_degree: int = SH_DEGREE) -> tuple[float, float] | None:
+    """Mean PSNR (dB) and SSIM over held-out views."""
     if not views:
         return None
-    scores = []
+    psnrs, ssims = [], []
     for view in views:
-        image, _ = render(splats, view, SH_DEGREE)
+        image, _ = render(splats, view, sh_degree)
+        image = image.clamp(0, 1)
         target = view["image"].float()[None] / 255.0
-        mse = F.mse_loss(image.clamp(0, 1), target)
-        scores.append(float(-10.0 * torch.log10(mse.clamp_min(1e-10))))
-    return sum(scores) / len(scores)
+        mse = F.mse_loss(image, target)
+        psnrs.append(float(-10.0 * torch.log10(mse.clamp_min(1e-10))))
+        ssims.append(float(ssim(image.permute(0, 3, 1, 2), target.permute(0, 3, 1, 2))))
+    return sum(psnrs) / len(psnrs), sum(ssims) / len(ssims)
+
+
+def evaluate(splats, views: list[dict], sh_degree: int = SH_DEGREE) -> float | None:
+    result = evaluate_all(splats, views, sh_degree)
+    return None if result is None else result[0]
 
 
 def load_ply(path: Path, device: str) -> dict:
@@ -194,26 +199,37 @@ def train(
     progress: Callable[[int, int], None] | None = None,
     on_draft: Callable[[int, Path], None] | None = None,
     metric: bool = False,
+    config: TrainConfig | None = None,
+    scene: Scene | None = None,
+    quick: bool = False,
 ) -> dict:
     """Train a Gaussian splat from the COLMAP dataset and write output/scene.ply.
 
     `metric` says the dataset was aligned to ARKit, so the scene is in metres with up along -Y.
+    `config` defaults to the job's environment. `scene` is a dataset already loaded at `config.max_side`,
+    which lets a search reuse it. `quick` trains and scores only: no PLY, preview or room size, for trials.
     """
     if not torch.cuda.is_available():
         raise PipelineError("No GPU is available for training.")
+    config = config or TrainConfig.from_env()
     device = "cuda"
     started = time.time()
-    scene = load_scene(dataset, MAX_SIDE)
+    scene = scene or load_scene(dataset, config.max_side)
+    torch.manual_seed(config.seed)
     train_views = to_device(scene.train, device)
     val_views = to_device(scene.val, device)
-    splats, optimizers = build_splats(scene, device)
+    splats, optimizers = build_splats(scene, device, config)
 
     factor = steps / REFERENCE_STEPS
     strategy = DefaultStrategy(
+        prune_opa=config.prune_opa,
+        grow_grad2d=config.grow_grad2d,
+        grow_scale3d=config.grow_scale3d,
         refine_start_iter=max(1, int(500 * factor)),
-        refine_stop_iter=max(2, int(15_000 * factor)),
-        reset_every=max(10, int(3_000 * factor)),
-        refine_every=max(5, int(100 * factor)),
+        refine_stop_iter=max(2, int(config.refine_stop * factor)),
+        reset_every=max(10, int(config.reset_every * factor)),
+        refine_every=max(5, int(config.refine_every * factor)),
+        absgrad=config.absgrad,
         verbose=False,
     )
     strategy.check_sanity(splats, optimizers)
@@ -222,7 +238,7 @@ def train(
         optimizers["means"], gamma=0.01 ** (1.0 / steps)
     )
     sh_interval = max(1, int(1000 * factor))
-    generator = np.random.default_rng(42)
+    generator = np.random.default_rng(config.seed)
     loss_value = float("nan")
     curve: list[dict] = []
     scores: list[float] = []
@@ -234,13 +250,17 @@ def train(
         for step in range(steps):
             view = train_views[int(generator.integers(len(train_views)))]
             target = view["image"].float()[None] / 255.0
-            image, info = render(splats, view, min(step // sh_interval, SH_DEGREE))
+            image, info = render(splats, view, min(step // sh_interval, config.sh_degree), config.absgrad)
             strategy.step_pre_backward(
                 params=splats, optimizers=optimizers, state=state, step=step, info=info
             )
             l1 = F.l1_loss(image, target)
             structure = 1.0 - ssim(image.permute(0, 3, 1, 2), target.permute(0, 3, 1, 2))
-            loss = l1 * (1.0 - SSIM_LAMBDA) + structure * SSIM_LAMBDA
+            loss = l1 * (1.0 - config.ssim_lambda) + structure * config.ssim_lambda
+            if config.opacity_reg:
+                loss = loss + config.opacity_reg * torch.sigmoid(splats["opacities"]).mean()
+            if config.scale_reg:
+                loss = loss + config.scale_reg * torch.exp(splats["scales"]).mean()
             loss.backward()
             for optimizer in optimizers.values():
                 optimizer.step()
@@ -254,7 +274,7 @@ def train(
                 if not math.isfinite(loss_value):
                     raise PipelineError("Training diverged. Try a slower, steadier scan.")
             count = int(splats["means"].shape[0])
-            if reached_cap(count, MAX_GAUSSIANS) and strategy.refine_stop_iter > step:
+            if reached_cap(count, config.max_gaussians) and strategy.refine_stop_iter > step:
                 strategy.refine_stop_iter = step  # stop adding Gaussians; training continues
                 capped_at = step
             if step % 1000 == 0:
@@ -264,13 +284,13 @@ def train(
                     "gaussians": count,
                     "loss": round(loss_value, 4),
                 }
-                if EARLY_STOP and step > 0 and step % EVAL_EVERY == 0:
-                    scores.append(evaluate(splats, val_views) or 0.0)
+                if config.early_stop and step > 0 and step % EVAL_EVERY == 0:
+                    scores.append(evaluate(splats, val_views, config.sh_degree) or 0.0)
                     point["val_psnr"] = round(scores[-1], 2)
                 curve.append(point)
                 if progress:
                     progress(step, steps)
-                if EARLY_STOP and val_views and should_stop_early(scores, step, steps):
+                if config.early_stop and val_views and should_stop_early(scores, step, steps):
                     steps_run = step
                     stopped_early = True
                     break
@@ -281,10 +301,20 @@ def train(
     except torch.cuda.OutOfMemoryError:
         raise PipelineError("The scene was too large to train. Try a shorter scan.") from None
 
-    psnr = evaluate(splats, val_views)
+    held_out = evaluate_all(splats, val_views, config.sh_degree)
+    psnr, structure_score = (None, None) if held_out is None else held_out
+    if quick:
+        return {
+            "val_psnr": None if psnr is None else round(psnr, 3),
+            "val_ssim": None if structure_score is None else round(structure_score, 4),
+            "gaussians": int(splats["means"].shape[0]),
+            "steps_run": steps_run,
+            "train_seconds": round(time.time() - started),
+            "final_loss": round(loss_value, 4),
+        }
     write_ply(splats, output / "scene.ply")
     # Held-out views were never trained on, so the picture is an honest look at the splat.
-    has_preview = render_preview(render, splats, val_views or train_views, output, SH_DEGREE, metric)
+    has_preview = render_preview(render, splats, val_views or train_views, output, config.sh_degree, metric)
     try:
         dimensions = room_dimensions(
             splats["means"].detach().cpu().numpy(),
@@ -300,14 +330,16 @@ def train(
         "train_steps": steps,
         "steps_run": steps_run,
         "stopped_early": stopped_early,
-        "gaussian_cap": MAX_GAUSSIANS or None,
+        "gaussian_cap": config.max_gaussians or None,
         "capped_at_step": capped_at,
-        "train_max_side": MAX_SIDE,
+        "train_max_side": config.max_side,
+        "train_config": asdict(config),
         "curve": curve,
         "gaussians": int(splats["means"].shape[0]),
         "train_views": len(train_views),
         "val_views": len(val_views),
         "val_psnr": None if psnr is None else round(psnr, 2),
+        "val_ssim": None if structure_score is None else round(structure_score, 4),
         "final_loss": round(loss_value, 4),
         "train_seconds": round(time.time() - started),
         "splat_bytes": (output / "scene.ply").stat().st_size,
