@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pycolmap
 
-from .align import align_reconstruction
+from .align import align_reconstruction, level_reconstruction
 
 from .frames import PipelineError
 from .lens import FocalPrior
@@ -74,12 +74,23 @@ def reconstruct(
         except Exception as error:  # noqa: BLE001 - alignment is optional; never lose the reconstruction over it
             align_error = f"{type(error).__name__}: {error}"
 
+    # Without ARKit, COLMAP's frame is tilted however the first frames were held. Stand it upright from
+    # the cameras themselves; this fixes "up" but not the scale, which stays in model units.
+    level = None
+    level_error = None
+    if alignment is None:
+        try:
+            level = level_reconstruction(model)
+        except Exception as error:  # noqa: BLE001 - leveling is optional; never lose the reconstruction over it
+            level_error = f"{type(error).__name__}: {error}"
+
     sparse = work / "sparse" / "0"
     sparse.mkdir(parents=True)
     model.write(sparse)
     camera = next(iter(model.cameras.values()))
     focal = camera.mean_focal_length()
-    frame = {"metric_scale": alignment is not None, "up_axis": "-y" if alignment is not None else None}
+    upright = alignment is not None or level is not None
+    frame = {"metric_scale": alignment is not None, "up_axis": "-y" if upright else None}
     # Travels with the saved dataset, so a reused dataset still knows whether it is in metres.
     (work / "sparse" / "alignment.json").write_text(json.dumps(frame))
     return {
@@ -89,6 +100,10 @@ def reconstruct(
         "align_rmse_m": None if alignment is None else round(alignment.rmse, 3),
         "align_frames": None if alignment is None else alignment.inliers,
         "align_error": align_error,
+        "leveled_from_cameras": level is not None,
+        "level_method": None if level is None else level.method,
+        "level_tilt_deg": None if level is None else round(level.tilt_deg, 1),
+        "level_error": level_error,
         "registered_frames": registered,
         "total_frames": total,
         "registered_ratio": round(ratio, 3),

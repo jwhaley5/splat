@@ -101,6 +101,82 @@ def fit(source: np.ndarray, target: np.ndarray) -> Alignment | None:
     return Alignment(scale, rotation, translation, rmse, len(source), int(keep.sum()))
 
 
+@dataclass
+class Level:
+    rotation: np.ndarray  # 3 x 3, applied to the model
+    tilt_deg: float  # how far the model was turned to stand it upright
+    method: str  # "camera-right-axes" or "camera-down-mean"
+
+
+MIN_SIDEWAYS_SPREAD = 0.15  # second / first spread of the cameras' right axes: they must face several ways
+MAX_ROLL_SPREAD = 0.35  # third / second: the right axes must lie close to one (horizontal) plane
+MIN_DOWN_AGREEMENT = 0.3  # length of the mean image-down vector; shorter means no consistent "down"
+
+
+def estimate_down(rights: np.ndarray, downs: np.ndarray) -> tuple[np.ndarray, str] | None:
+    """Gravity in the model's frame, from each camera's right and image-down axes (unit rows, N x 3).
+
+    People film a room holding the phone level, so a frame's right edge is close to horizontal however
+    far the camera is pitched up or down. With cameras facing several ways around the room, the right
+    axes therefore lie in the horizontal plane, and its normal is the vertical. Pitch tilts each image's
+    down axis, so the mean of those is only used to pick which way the vertical points, or as the answer
+    when every camera faces roughly the same way.
+    """
+    if len(rights) < 3:
+        return None
+    mean_down = downs.mean(axis=0)
+    agreement = float(np.linalg.norm(mean_down))
+    if agreement < MIN_DOWN_AGREEMENT:
+        return None
+    mean_down /= agreement
+    _, spread, vt = np.linalg.svd(rights, full_matrices=False)
+    if spread[0] > 0 and spread[1] / spread[0] >= MIN_SIDEWAYS_SPREAD and spread[2] / spread[1] <= MAX_ROLL_SPREAD:
+        normal = vt[2]
+        return (normal if normal @ mean_down > 0 else -normal), "camera-right-axes"
+    return mean_down, "camera-down-mean"
+
+
+def rotation_onto(source: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """The smallest rotation taking unit vector `source` onto unit vector `target`."""
+    axis = np.cross(source, target)
+    sine, cosine = float(np.linalg.norm(axis)), float(source @ target)
+    if sine < 1e-12:
+        if cosine > 0:
+            return np.eye(3)
+        # Opposite: half a turn about any axis perpendicular to `source`.
+        helper = np.array([1.0, 0.0, 0.0]) if abs(source[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        axis = np.cross(source, helper)
+        axis /= np.linalg.norm(axis)
+        return 2.0 * np.outer(axis, axis) - np.eye(3)
+    axis /= sine
+    cross = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
+    return np.eye(3) + sine * cross + (1.0 - cosine) * cross @ cross
+
+
+def level_reconstruction(model: pycolmap.Reconstruction) -> Level | None:
+    """Stand a model with no ARKit poses upright: gravity along +Y, as viewers expect. No scale change.
+
+    Applied in place. Returns None, leaving the model as it is, when the cameras give no clear "down".
+    """
+    rights, downs = [], []
+    for image in model.images.values():
+        if not image.has_pose:
+            continue
+        world_to_camera = image.cam_from_world().rotation.matrix()
+        rights.append(world_to_camera[0])  # the camera's x axis (image right) in model coordinates
+        downs.append(world_to_camera[1])  # its y axis (image down)
+    if not rights:
+        return None
+    estimate = estimate_down(np.array(rights), np.array(downs))
+    if estimate is None:
+        return None
+    down, method = estimate
+    rotation = rotation_onto(down / np.linalg.norm(down), np.array([0.0, 1.0, 0.0]))
+    tilt = float(np.degrees(np.arccos(np.clip(down[1] / np.linalg.norm(down), -1.0, 1.0))))
+    model.transform(pycolmap.Sim3d(1.0, pycolmap.Rotation3d(rotation), np.zeros(3)))
+    return Level(rotation, tilt, method)
+
+
 def align_reconstruction(
     model: pycolmap.Reconstruction,
     frame_times: dict[str, float],
