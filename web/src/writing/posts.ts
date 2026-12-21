@@ -1,3 +1,5 @@
+import { HillClimbCover } from "./posts/HillClimbFigures";
+import { HillClimbPost } from "./posts/HillClimbPost";
 import { SplatViewerCover } from "./posts/SplatViewerFigures";
 import { SplatViewerPost } from "./posts/SplatViewerPost";
 import { UmeyamaCover } from "./posts/UmeyamaFigures";
@@ -26,6 +28,17 @@ export type Post = {
 const AUTHOR = "John Whaley";
 
 export const POSTS: Post[] = [
+    {
+        slug: POST_SLUG.hillClimb,
+        title: "Hill climbing the training settings",
+        author: AUTHOR,
+        summary: "A search over 16 training settings on one room found 3 dB on short runs. About 1.3 dB of it held at full length, with a file 28% smaller, and looking at the result exposed a 21° tilt.",
+        date: "2026-12-21",
+        minutes: 11,
+        tags: ["training", "search", "gsplat", "alignment"],
+        Body: HillClimbPost,
+        Cover: HillClimbCover,
+    },
     {
         slug: POST_SLUG.splatViewer,
         title: "How a phone draws half a million Gaussians",

@@ -2,6 +2,7 @@
 // which imports the post components, so a post can link to another without an import cycle.
 
 export const POST_SLUG = {
+    hillClimb: "hill-climb",
     splatViewer: "splat-viewer",
     umeyama: "umeyama",
 } as const;

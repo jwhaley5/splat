@@ -1,0 +1,2445 @@
+{
+  "state": {
+    "run": "smoke-1",
+    "scans": [
+      "scan A"
+    ],
+    "steps": 6000,
+    "final_steps": 15000,
+    "max_gaussians_ceiling": 2000000,
+    "search": {
+      "seed": 0,
+      "start_step": 0.25,
+      "min_step": 0.05,
+      "margin": 0.05,
+      "ssim_weight": 10.0,
+      "budget_minutes": 75.0,
+      "max_trials": 60
+    },
+    "knobs": [
+      {
+        "name": "max_gaussians",
+        "default": 500000,
+        "low": 200000,
+        "high": 2000000,
+        "scale": "log"
+      },
+      {
+        "name": "max_side",
+        "default": 960,
+        "low": 640,
+        "high": 1440,
+        "scale": "linear"
+      },
+      {
+        "name": "ssim_lambda",
+        "default": 0.2,
+        "low": 0.0,
+        "high": 0.5,
+        "scale": "linear"
+      },
+      {
+        "name": "grow_grad2d",
+        "default": 0.0002,
+        "low": 5e-05,
+        "high": 0.001,
+        "scale": "log"
+      },
+      {
+        "name": "prune_opa",
+        "default": 0.005,
+        "low": 0.001,
+        "high": 0.02,
+        "scale": "log"
+      },
+      {
+        "name": "grow_scale3d",
+        "default": 0.01,
+        "low": 0.003,
+        "high": 0.05,
+        "scale": "log"
+      },
+      {
+        "name": "refine_stop",
+        "default": 15000,
+        "low": 5000,
+        "high": 25000,
+        "scale": "linear"
+      },
+      {
+        "name": "reset_every",
+        "default": 3000,
+        "low": 1500,
+        "high": 10000,
+        "scale": "log"
+      },
+      {
+        "name": "means_lr",
+        "default": 0.00016,
+        "low": 4e-05,
+        "high": 0.00064,
+        "scale": "log"
+      },
+      {
+        "name": "scales_lr",
+        "default": 0.005,
+        "low": 0.00125,
+        "high": 0.02,
+        "scale": "log"
+      },
+      {
+        "name": "opacities_lr",
+        "default": 0.05,
+        "low": 0.0125,
+        "high": 0.2,
+        "scale": "log"
+      },
+      {
+        "name": "sh0_lr",
+        "default": 0.0025,
+        "low": 0.0006,
+        "high": 0.01,
+        "scale": "log"
+      },
+      {
+        "name": "init_opacity",
+        "default": 0.1,
+        "low": 0.03,
+        "high": 0.5,
+        "scale": "log"
+      },
+      {
+        "name": "opacity_reg",
+        "default": 0.0,
+        "low": 0.0,
+        "high": 0.02,
+        "scale": "linear"
+      },
+      {
+        "name": "scale_reg",
+        "default": 0.0,
+        "low": 0.0,
+        "high": 0.02,
+        "scale": "linear"
+      },
+      {
+        "name": "absgrad",
+        "default": false,
+        "low": 0.0,
+        "high": 1.0,
+        "scale": "bool"
+      }
+    ],
+    "held_out_every": 8,
+    "environment": {
+      "gpu": "NVIDIA A10G",
+      "torch": "2.4.1+cu124",
+      "gsplat": "1.5.3+pt24cu124"
+    },
+    "scan_info": {
+      "scan A": {
+        "train_views": 154,
+        "val_views": 22,
+        "points": 25192
+      }
+    },
+    "events": [
+      {
+        "at": "2026-12-21T19:21:52+00:00",
+        "kind": "start",
+        "message": "starting on scan A"
+      },
+      {
+        "at": "2026-12-21T19:23:49+00:00",
+        "kind": "trial",
+        "message": "1: start: psnr 18.191 ssim 0.7774 score 25.965  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:23:49+00:00",
+        "kind": "pass",
+        "message": "pass 1 at step size 0.25"
+      },
+      {
+        "at": "2026-12-21T19:26:13+00:00",
+        "kind": "trial",
+        "message": "2: max_side 960 -> 1160: psnr 18.361 ssim 0.7904 score 26.265  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:28:22+00:00",
+        "kind": "trial",
+        "message": "3: grow_scale3d 0.01 -> 0.004949: psnr 19.544 ssim 0.8173 score 27.717  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:30:34+00:00",
+        "kind": "trial",
+        "message": "4: scales_lr 0.005 -> 0.01: psnr 20.027 ssim 0.8358 score 28.385  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:32:47+00:00",
+        "kind": "trial",
+        "message": "5: means_lr 0.00016 -> 0.00032: psnr 19.723 ssim 0.8344 score 28.067"
+      },
+      {
+        "at": "2026-12-21T19:35:00+00:00",
+        "kind": "trial",
+        "message": "6: ssim_lambda 0.2 -> 0.325: psnr 20.072 ssim 0.8422 score 28.494  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:36:52+00:00",
+        "kind": "trial",
+        "message": "7: max_gaussians 500000 -> 281171: psnr 20.636 ssim 0.8498 score 29.134  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:38:39+00:00",
+        "kind": "trial",
+        "message": "8: grow_grad2d 0.0002 -> 0.0004229: psnr 20.682 ssim 0.8483 score 29.165"
+      },
+      {
+        "at": "2026-12-21T19:40:37+00:00",
+        "kind": "trial",
+        "message": "9: absgrad False -> True: psnr 21.126 ssim 0.8595 score 29.721  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:42:32+00:00",
+        "kind": "trial",
+        "message": "10: init_opacity 0.1 -> 0.2021: psnr 21.049 ssim 0.859 score 29.639"
+      },
+      {
+        "at": "2026-12-21T19:44:28+00:00",
+        "kind": "trial",
+        "message": "11: reset_every 3000 -> 1867: psnr 21.198 ssim 0.8612 score 29.810  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:46:24+00:00",
+        "kind": "trial",
+        "message": "12: opacities_lr 0.05 -> 0.1: psnr 20.838 ssim 0.8498 score 29.336"
+      },
+      {
+        "at": "2026-12-21T19:48:20+00:00",
+        "kind": "trial",
+        "message": "13: sh0_lr 0.0025 -> 0.001237: psnr 21.017 ssim 0.8545 score 29.562"
+      },
+      {
+        "at": "2026-12-21T19:50:00+00:00",
+        "kind": "trial",
+        "message": "14: max_side 1160 -> 960: psnr 20.754 ssim 0.844 score 29.194"
+      },
+      {
+        "at": "2026-12-21T19:52:05+00:00",
+        "kind": "trial",
+        "message": "15: opacities_lr 0.05 -> 0.025: psnr 21.33 ssim 0.8582 score 29.912  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:53:59+00:00",
+        "kind": "trial",
+        "message": "16: ssim_lambda 0.325 -> 0.2: psnr 21.095 ssim 0.8573 score 29.668"
+      },
+      {
+        "at": "2026-12-21T19:55:52+00:00",
+        "kind": "trial",
+        "message": "17: grow_grad2d 0.0002 -> 9.457e-05: psnr 21.105 ssim 0.85 score 29.605"
+      },
+      {
+        "at": "2026-12-21T19:57:49+00:00",
+        "kind": "trial",
+        "message": "18: scales_lr 0.01 -> 0.005: psnr 20.794 ssim 0.8482 score 29.276"
+      },
+      {
+        "at": "2026-12-21T19:59:52+00:00",
+        "kind": "trial",
+        "message": "19: grow_scale3d 0.004949 -> 0.01: psnr 21.13 ssim 0.8612 score 29.742"
+      },
+      {
+        "at": "2026-12-21T20:01:48+00:00",
+        "kind": "trial",
+        "message": "20: sh0_lr 0.0025 -> 0.005051: psnr 21.304 ssim 0.862 score 29.924"
+      },
+      {
+        "at": "2026-12-21T20:03:50+00:00",
+        "kind": "trial",
+        "message": "21: prune_opa 0.005 -> 0.01057: psnr 21.101 ssim 0.8599 score 29.700"
+      },
+      {
+        "at": "2026-12-21T20:05:42+00:00",
+        "kind": "trial",
+        "message": "22: scale_reg 0.0 -> 0.005: psnr 20.981 ssim 0.857 score 29.551"
+      },
+      {
+        "at": "2026-12-21T20:07:38+00:00",
+        "kind": "trial",
+        "message": "23: reset_every 1867 -> 3000: psnr 21.235 ssim 0.86 score 29.835"
+      },
+      {
+        "at": "2026-12-21T20:09:31+00:00",
+        "kind": "trial",
+        "message": "24: means_lr 0.00016 -> 8e-05: psnr 21.134 ssim 0.8608 score 29.742"
+      },
+      {
+        "at": "2026-12-21T20:11:24+00:00",
+        "kind": "trial",
+        "message": "25: prune_opa 0.005 -> 0.002364: psnr 21.423 ssim 0.8635 score 30.058  <- new best"
+      },
+      {
+        "at": "2026-12-21T20:13:51+00:00",
+        "kind": "trial",
+        "message": "26: max_gaussians 281171 -> 500001: psnr 20.951 ssim 0.8583 score 29.534"
+      },
+      {
+        "at": "2026-12-21T20:15:43+00:00",
+        "kind": "trial",
+        "message": "27: refine_stop 15000 -> 20000: psnr 21.302 ssim 0.8631 score 29.933"
+      },
+      {
+        "at": "2026-12-21T20:17:37+00:00",
+        "kind": "trial",
+        "message": "28: init_opacity 0.1 -> 0.04949: psnr 21.214 ssim 0.8617 score 29.831"
+      },
+      {
+        "at": "2026-12-21T20:19:33+00:00",
+        "kind": "trial",
+        "message": "29: refine_stop 15000 -> 10000: psnr 21.321 ssim 0.8643 score 29.964"
+      },
+      {
+        "at": "2026-12-21T20:21:35+00:00",
+        "kind": "trial",
+        "message": "30: opacity_reg 0.0 -> 0.005: psnr 21.242 ssim 0.8614 score 29.856"
+      },
+      {
+        "at": "2026-12-21T20:21:35+00:00",
+        "kind": "pass",
+        "message": "pass 2 at step size 0.25"
+      },
+      {
+        "at": "2026-12-21T20:23:33+00:00",
+        "kind": "trial",
+        "message": "31: init_opacity 0.1 -> 0.2021: psnr 20.905 ssim 0.8595 score 29.500"
+      },
+      {
+        "at": "2026-12-21T20:25:27+00:00",
+        "kind": "trial",
+        "message": "32: ssim_lambda 0.325 -> 0.2: psnr 21.11 ssim 0.8598 score 29.708"
+      },
+      {
+        "at": "2026-12-21T20:27:53+00:00",
+        "kind": "trial",
+        "message": "33: max_side 1160 -> 1360: psnr 21.203 ssim 0.8666 score 29.869"
+      },
+      {
+        "at": "2026-12-21T20:29:57+00:00",
+        "kind": "trial",
+        "message": "34: prune_opa 0.002364 -> 0.004999: psnr 20.984 ssim 0.8509 score 29.493"
+      },
+      {
+        "at": "2026-12-21T20:31:51+00:00",
+        "kind": "trial",
+        "message": "35: opacities_lr 0.025 -> 0.05: psnr 20.875 ssim 0.8419 score 29.294"
+      },
+      {
+        "at": "2026-12-21T20:33:54+00:00",
+        "kind": "trial",
+        "message": "36: ssim_lambda 0.325 -> 0.45: psnr 21.028 ssim 0.8581 score 29.609"
+      },
+      {
+        "at": "2026-12-21T20:35:51+00:00",
+        "kind": "trial",
+        "message": "37: grow_grad2d 0.0002 -> 0.0004229: psnr 20.967 ssim 0.8587 score 29.554"
+      },
+      {
+        "at": "2026-12-21T20:37:46+00:00",
+        "kind": "trial",
+        "message": "38: scales_lr 0.01 -> 0.005: psnr 20.715 ssim 0.8555 score 29.270"
+      },
+      {
+        "at": "2026-12-21T20:37:46+00:00",
+        "kind": "search-ended",
+        "message": "the time budget ran out after 38 trials"
+      },
+      {
+        "at": "2026-12-21T20:37:46+00:00",
+        "kind": "confirm",
+        "message": "training the baseline settings for 15,000 steps on scan A"
+      },
+      {
+        "at": "2026-12-21T20:42:35+00:00",
+        "kind": "confirm",
+        "message": "training the best settings for 15,000 steps on scan A"
+      },
+      {
+        "at": "2026-12-21T20:47:51+00:00",
+        "kind": "done",
+        "message": "wrote result.json"
+      }
+    ],
+    "climber": {
+      "delta": 0.25,
+      "best": {
+        "max_gaussians": 281171,
+        "max_side": 1160,
+        "ssim_lambda": 0.325,
+        "grow_grad2d": 0.0002,
+        "prune_opa": 0.002364,
+        "grow_scale3d": 0.004949,
+        "refine_stop": 15000,
+        "reset_every": 1867,
+        "means_lr": 0.00016,
+        "scales_lr": 0.01,
+        "opacities_lr": 0.025,
+        "sh0_lr": 0.0025,
+        "init_opacity": 0.1,
+        "opacity_reg": 0.0,
+        "scale_reg": 0.0,
+        "absgrad": true
+      },
+      "best_score": 30.058,
+      "pending": [
+        [
+          "sh0_lr",
+          -1
+        ],
+        [
+          "scale_reg",
+          -1
+        ],
+        [
+          "sh0_lr",
+          1
+        ],
+        [
+          "scale_reg",
+          1
+        ],
+        [
+          "absgrad",
+          1
+        ],
+        [
+          "refine_stop",
+          -1
+        ],
+        [
+          "max_side",
+          -1
+        ],
+        [
+          "max_gaussians",
+          -1
+        ],
+        [
+          "init_opacity",
+          -1
+        ],
+        [
+          "max_gaussians",
+          1
+        ],
+        [
+          "prune_opa",
+          -1
+        ],
+        [
+          "means_lr",
+          -1
+        ],
+        [
+          "reset_every",
+          -1
+        ],
+        [
+          "reset_every",
+          1
+        ],
+        [
+          "means_lr",
+          1
+        ],
+        [
+          "grow_grad2d",
+          -1
+        ],
+        [
+          "opacities_lr",
+          -1
+        ],
+        [
+          "scales_lr",
+          1
+        ],
+        [
+          "grow_scale3d",
+          -1
+        ],
+        [
+          "refine_stop",
+          1
+        ],
+        [
+          "grow_scale3d",
+          1
+        ]
+      ],
+      "improved_in_pass": false,
+      "passes": 2,
+      "trials": [
+        {
+          "n": 0,
+          "label": "start",
+          "config": {
+            "max_gaussians": 500000,
+            "max_side": 960,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.01,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.005,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 25.965,
+          "accepted": true,
+          "val_psnr": 18.191,
+          "val_ssim": 0.7774,
+          "gaussians": 500337,
+          "train_seconds": 117,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 18.191,
+              "val_ssim": 0.7774
+            }
+          },
+          "pass": 0,
+          "step_size": 0.25,
+          "wall_seconds": 117
+        },
+        {
+          "n": 1,
+          "label": "max_side 960 -> 1160",
+          "config": {
+            "max_gaussians": 500000,
+            "max_side": 1160,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.01,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.005,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 26.265,
+          "accepted": true,
+          "val_psnr": 18.361,
+          "val_ssim": 0.7904,
+          "gaussians": 511469,
+          "train_seconds": 137,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 18.361,
+              "val_ssim": 0.7904
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 145
+        },
+        {
+          "n": 2,
+          "label": "grow_scale3d 0.01 -> 0.004949",
+          "config": {
+            "max_gaussians": 500000,
+            "max_side": 1160,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.005,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 27.717,
+          "accepted": true,
+          "val_psnr": 19.544,
+          "val_ssim": 0.8173,
+          "gaussians": 505262,
+          "train_seconds": 129,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 19.544,
+              "val_ssim": 0.8173
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 129
+        },
+        {
+          "n": 3,
+          "label": "scales_lr 0.005 -> 0.01",
+          "config": {
+            "max_gaussians": 500000,
+            "max_side": 1160,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 28.385,
+          "accepted": true,
+          "val_psnr": 20.027,
+          "val_ssim": 0.8358,
+          "gaussians": 504313,
+          "train_seconds": 132,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.027,
+              "val_ssim": 0.8358
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 132
+        },
+        {
+          "n": 4,
+          "label": "means_lr 0.00016 -> 0.00032",
+          "config": {
+            "max_gaussians": 500000,
+            "max_side": 1160,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00032,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 28.067,
+          "accepted": false,
+          "val_psnr": 19.723,
+          "val_ssim": 0.8344,
+          "gaussians": 508695,
+          "train_seconds": 132,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 19.723,
+              "val_ssim": 0.8344
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 133
+        },
+        {
+          "n": 5,
+          "label": "ssim_lambda 0.2 -> 0.325",
+          "config": {
+            "max_gaussians": 500000,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 28.494,
+          "accepted": true,
+          "val_psnr": 20.072,
+          "val_ssim": 0.8422,
+          "gaussians": 508544,
+          "train_seconds": 132,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.072,
+              "val_ssim": 0.8422
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 132
+        },
+        {
+          "n": 6,
+          "label": "max_gaussians 500000 -> 281171",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 29.134,
+          "accepted": true,
+          "val_psnr": 20.636,
+          "val_ssim": 0.8498,
+          "gaussians": 316739,
+          "train_seconds": 112,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.636,
+              "val_ssim": 0.8498
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 112
+        },
+        {
+          "n": 7,
+          "label": "grow_grad2d 0.0002 -> 0.0004229",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0004229,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": false
+          },
+          "score": 29.165,
+          "accepted": false,
+          "val_psnr": 20.682,
+          "val_ssim": 0.8483,
+          "gaussians": 282096,
+          "train_seconds": 107,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.682,
+              "val_ssim": 0.8483
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 107
+        },
+        {
+          "n": 8,
+          "label": "absgrad False -> True",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.721000000000004,
+          "accepted": true,
+          "val_psnr": 21.126,
+          "val_ssim": 0.8595,
+          "gaussians": 347377,
+          "train_seconds": 117,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.126,
+              "val_ssim": 0.8595
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 117
+        },
+        {
+          "n": 9,
+          "label": "init_opacity 0.1 -> 0.2021",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.2021,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.639,
+          "accepted": false,
+          "val_psnr": 21.049,
+          "val_ssim": 0.859,
+          "gaussians": 329537,
+          "train_seconds": 115,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.049,
+              "val_ssim": 0.859
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 115
+        },
+        {
+          "n": 10,
+          "label": "reset_every 3000 -> 1867",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.810000000000002,
+          "accepted": true,
+          "val_psnr": 21.198,
+          "val_ssim": 0.8612,
+          "gaussians": 337946,
+          "train_seconds": 117,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.198,
+              "val_ssim": 0.8612
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 117
+        },
+        {
+          "n": 11,
+          "label": "opacities_lr 0.05 -> 0.1",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.1,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.336,
+          "accepted": false,
+          "val_psnr": 20.838,
+          "val_ssim": 0.8498,
+          "gaussians": 349326,
+          "train_seconds": 115,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.838,
+              "val_ssim": 0.8498
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 115
+        },
+        {
+          "n": 12,
+          "label": "sh0_lr 0.0025 -> 0.001237",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.001237,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.561999999999998,
+          "accepted": false,
+          "val_psnr": 21.017,
+          "val_ssim": 0.8545,
+          "gaussians": 330949,
+          "train_seconds": 116,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.017,
+              "val_ssim": 0.8545
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 116
+        },
+        {
+          "n": 13,
+          "label": "max_side 1160 -> 960",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 960,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.194000000000003,
+          "accepted": false,
+          "val_psnr": 20.754,
+          "val_ssim": 0.844,
+          "gaussians": 333059,
+          "train_seconds": 95,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.754,
+              "val_ssim": 0.844
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 100
+        },
+        {
+          "n": 14,
+          "label": "opacities_lr 0.05 -> 0.025",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.912,
+          "accepted": true,
+          "val_psnr": 21.33,
+          "val_ssim": 0.8582,
+          "gaussians": 330734,
+          "train_seconds": 118,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.33,
+              "val_ssim": 0.8582
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 124
+        },
+        {
+          "n": 15,
+          "label": "ssim_lambda 0.325 -> 0.2",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.668,
+          "accepted": false,
+          "val_psnr": 21.095,
+          "val_ssim": 0.8573,
+          "gaussians": 308348,
+          "train_seconds": 114,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.095,
+              "val_ssim": 0.8573
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 114
+        },
+        {
+          "n": 16,
+          "label": "grow_grad2d 0.0002 -> 9.457e-05",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 9.457e-05,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.605,
+          "accepted": false,
+          "val_psnr": 21.105,
+          "val_ssim": 0.85,
+          "gaussians": 282359,
+          "train_seconds": 113,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.105,
+              "val_ssim": 0.85
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 113
+        },
+        {
+          "n": 17,
+          "label": "scales_lr 0.01 -> 0.005",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.005,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.276,
+          "accepted": false,
+          "val_psnr": 20.794,
+          "val_ssim": 0.8482,
+          "gaussians": 350904,
+          "train_seconds": 117,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.794,
+              "val_ssim": 0.8482
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 117
+        },
+        {
+          "n": 18,
+          "label": "grow_scale3d 0.004949 -> 0.01",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.01,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.741999999999997,
+          "accepted": false,
+          "val_psnr": 21.13,
+          "val_ssim": 0.8612,
+          "gaussians": 320165,
+          "train_seconds": 122,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.13,
+              "val_ssim": 0.8612
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 122
+        },
+        {
+          "n": 19,
+          "label": "sh0_lr 0.0025 -> 0.005051",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.005051,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.924,
+          "accepted": false,
+          "val_psnr": 21.304,
+          "val_ssim": 0.862,
+          "gaussians": 307497,
+          "train_seconds": 116,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.304,
+              "val_ssim": 0.862
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 116
+        },
+        {
+          "n": 20,
+          "label": "prune_opa 0.005 -> 0.01057",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.01057,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.7,
+          "accepted": false,
+          "val_psnr": 21.101,
+          "val_ssim": 0.8599,
+          "gaussians": 366815,
+          "train_seconds": 122,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.101,
+              "val_ssim": 0.8599
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 123
+        },
+        {
+          "n": 21,
+          "label": "scale_reg 0.0 -> 0.005",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.005,
+            "absgrad": true
+          },
+          "score": 29.551000000000002,
+          "accepted": false,
+          "val_psnr": 20.981,
+          "val_ssim": 0.857,
+          "gaussians": 288537,
+          "train_seconds": 111,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.981,
+              "val_ssim": 0.857
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 112
+        },
+        {
+          "n": 22,
+          "label": "reset_every 1867 -> 3000",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 3000,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.835,
+          "accepted": false,
+          "val_psnr": 21.235,
+          "val_ssim": 0.86,
+          "gaussians": 307182,
+          "train_seconds": 116,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.235,
+              "val_ssim": 0.86
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 116
+        },
+        {
+          "n": 23,
+          "label": "means_lr 0.00016 -> 8e-05",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.005,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 8e-05,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.742,
+          "accepted": false,
+          "val_psnr": 21.134,
+          "val_ssim": 0.8608,
+          "gaussians": 287262,
+          "train_seconds": 113,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.134,
+              "val_ssim": 0.8608
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 113
+        },
+        {
+          "n": 24,
+          "label": "prune_opa 0.005 -> 0.002364",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 30.058,
+          "accepted": true,
+          "val_psnr": 21.423,
+          "val_ssim": 0.8635,
+          "gaussians": 288967,
+          "train_seconds": 113,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.423,
+              "val_ssim": 0.8635
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 113
+        },
+        {
+          "n": 25,
+          "label": "max_gaussians 281171 -> 500001",
+          "config": {
+            "max_gaussians": 500001,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.534,
+          "accepted": false,
+          "val_psnr": 20.951,
+          "val_ssim": 0.8583,
+          "gaussians": 564735,
+          "train_seconds": 146,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.951,
+              "val_ssim": 0.8583
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 146
+        },
+        {
+          "n": 26,
+          "label": "refine_stop 15000 -> 20000",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 20000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.933,
+          "accepted": false,
+          "val_psnr": 21.302,
+          "val_ssim": 0.8631,
+          "gaussians": 286129,
+          "train_seconds": 112,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.302,
+              "val_ssim": 0.8631
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 112
+        },
+        {
+          "n": 27,
+          "label": "init_opacity 0.1 -> 0.04949",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.04949,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.831,
+          "accepted": false,
+          "val_psnr": 21.214,
+          "val_ssim": 0.8617,
+          "gaussians": 288473,
+          "train_seconds": 114,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.214,
+              "val_ssim": 0.8617
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 114
+        },
+        {
+          "n": 28,
+          "label": "refine_stop 15000 -> 10000",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 10000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.964,
+          "accepted": false,
+          "val_psnr": 21.321,
+          "val_ssim": 0.8643,
+          "gaussians": 311045,
+          "train_seconds": 116,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.321,
+              "val_ssim": 0.8643
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 116
+        },
+        {
+          "n": 29,
+          "label": "opacity_reg 0.0 -> 0.005",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.005,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.856,
+          "accepted": false,
+          "val_psnr": 21.242,
+          "val_ssim": 0.8614,
+          "gaussians": 329679,
+          "train_seconds": 121,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.242,
+              "val_ssim": 0.8614
+            }
+          },
+          "pass": 1,
+          "step_size": 0.25,
+          "wall_seconds": 122
+        },
+        {
+          "n": 30,
+          "label": "init_opacity 0.1 -> 0.2021",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.2021,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.5,
+          "accepted": false,
+          "val_psnr": 20.905,
+          "val_ssim": 0.8595,
+          "gaussians": 341660,
+          "train_seconds": 118,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.905,
+              "val_ssim": 0.8595
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 118
+        },
+        {
+          "n": 31,
+          "label": "ssim_lambda 0.325 -> 0.2",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.2,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.708,
+          "accepted": false,
+          "val_psnr": 21.11,
+          "val_ssim": 0.8598,
+          "gaussians": 306362,
+          "train_seconds": 114,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.11,
+              "val_ssim": 0.8598
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 114
+        },
+        {
+          "n": 32,
+          "label": "max_side 1160 -> 1360",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1360,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.869,
+          "accepted": false,
+          "val_psnr": 21.203,
+          "val_ssim": 0.8666,
+          "gaussians": 290153,
+          "train_seconds": 138,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.203,
+              "val_ssim": 0.8666
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 146
+        },
+        {
+          "n": 33,
+          "label": "prune_opa 0.002364 -> 0.004999",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.004999,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.493000000000002,
+          "accepted": false,
+          "val_psnr": 20.984,
+          "val_ssim": 0.8509,
+          "gaussians": 341458,
+          "train_seconds": 118,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.984,
+              "val_ssim": 0.8509
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 125
+        },
+        {
+          "n": 34,
+          "label": "opacities_lr 0.025 -> 0.05",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.05,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.294,
+          "accepted": false,
+          "val_psnr": 20.875,
+          "val_ssim": 0.8419,
+          "gaussians": 307422,
+          "train_seconds": 114,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.875,
+              "val_ssim": 0.8419
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 114
+        },
+        {
+          "n": 35,
+          "label": "ssim_lambda 0.325 -> 0.45",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.45,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.608999999999998,
+          "accepted": false,
+          "val_psnr": 21.028,
+          "val_ssim": 0.8581,
+          "gaussians": 357866,
+          "train_seconds": 122,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 21.028,
+              "val_ssim": 0.8581
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 122
+        },
+        {
+          "n": 36,
+          "label": "grow_grad2d 0.0002 -> 0.0004229",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0004229,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.01,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.554,
+          "accepted": false,
+          "val_psnr": 20.967,
+          "val_ssim": 0.8587,
+          "gaussians": 328534,
+          "train_seconds": 117,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.967,
+              "val_ssim": 0.8587
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 118
+        },
+        {
+          "n": 37,
+          "label": "scales_lr 0.01 -> 0.005",
+          "config": {
+            "max_gaussians": 281171,
+            "max_side": 1160,
+            "ssim_lambda": 0.325,
+            "grow_grad2d": 0.0002,
+            "prune_opa": 0.002364,
+            "grow_scale3d": 0.004949,
+            "refine_stop": 15000,
+            "reset_every": 1867,
+            "means_lr": 0.00016,
+            "scales_lr": 0.005,
+            "opacities_lr": 0.025,
+            "sh0_lr": 0.0025,
+            "init_opacity": 0.1,
+            "opacity_reg": 0.0,
+            "scale_reg": 0.0,
+            "absgrad": true
+          },
+          "score": 29.27,
+          "accepted": false,
+          "val_psnr": 20.715,
+          "val_ssim": 0.8555,
+          "gaussians": 321230,
+          "train_seconds": 115,
+          "per_scan": {
+            "scan A": {
+              "val_psnr": 20.715,
+              "val_ssim": 0.8555
+            }
+          },
+          "pass": 2,
+          "step_size": 0.25,
+          "wall_seconds": 115
+        }
+      ]
+    }
+  },
+  "result": {
+    "run": "smoke-1",
+    "scans": [
+      "scan A"
+    ],
+    "steps": 6000,
+    "final_steps": 15000,
+    "max_gaussians_ceiling": 2000000,
+    "search": {
+      "seed": 0,
+      "start_step": 0.25,
+      "min_step": 0.05,
+      "margin": 0.05,
+      "ssim_weight": 10.0,
+      "budget_minutes": 75.0,
+      "max_trials": 60
+    },
+    "knobs": [
+      {
+        "name": "max_gaussians",
+        "default": 500000,
+        "low": 200000,
+        "high": 2000000,
+        "scale": "log"
+      },
+      {
+        "name": "max_side",
+        "default": 960,
+        "low": 640,
+        "high": 1440,
+        "scale": "linear"
+      },
+      {
+        "name": "ssim_lambda",
+        "default": 0.2,
+        "low": 0.0,
+        "high": 0.5,
+        "scale": "linear"
+      },
+      {
+        "name": "grow_grad2d",
+        "default": 0.0002,
+        "low": 5e-05,
+        "high": 0.001,
+        "scale": "log"
+      },
+      {
+        "name": "prune_opa",
+        "default": 0.005,
+        "low": 0.001,
+        "high": 0.02,
+        "scale": "log"
+      },
+      {
+        "name": "grow_scale3d",
+        "default": 0.01,
+        "low": 0.003,
+        "high": 0.05,
+        "scale": "log"
+      },
+      {
+        "name": "refine_stop",
+        "default": 15000,
+        "low": 5000,
+        "high": 25000,
+        "scale": "linear"
+      },
+      {
+        "name": "reset_every",
+        "default": 3000,
+        "low": 1500,
+        "high": 10000,
+        "scale": "log"
+      },
+      {
+        "name": "means_lr",
+        "default": 0.00016,
+        "low": 4e-05,
+        "high": 0.00064,
+        "scale": "log"
+      },
+      {
+        "name": "scales_lr",
+        "default": 0.005,
+        "low": 0.00125,
+        "high": 0.02,
+        "scale": "log"
+      },
+      {
+        "name": "opacities_lr",
+        "default": 0.05,
+        "low": 0.0125,
+        "high": 0.2,
+        "scale": "log"
+      },
+      {
+        "name": "sh0_lr",
+        "default": 0.0025,
+        "low": 0.0006,
+        "high": 0.01,
+        "scale": "log"
+      },
+      {
+        "name": "init_opacity",
+        "default": 0.1,
+        "low": 0.03,
+        "high": 0.5,
+        "scale": "log"
+      },
+      {
+        "name": "opacity_reg",
+        "default": 0.0,
+        "low": 0.0,
+        "high": 0.02,
+        "scale": "linear"
+      },
+      {
+        "name": "scale_reg",
+        "default": 0.0,
+        "low": 0.0,
+        "high": 0.02,
+        "scale": "linear"
+      },
+      {
+        "name": "absgrad",
+        "default": false,
+        "low": 0.0,
+        "high": 1.0,
+        "scale": "bool"
+      }
+    ],
+    "held_out_every": 8,
+    "environment": {
+      "gpu": "NVIDIA A10G",
+      "torch": "2.4.1+cu124",
+      "gsplat": "1.5.3+pt24cu124"
+    },
+    "scan_info": {
+      "scan A": {
+        "train_views": 154,
+        "val_views": 22,
+        "points": 25192
+      }
+    },
+    "events": [
+      {
+        "at": "2026-12-21T19:21:52+00:00",
+        "kind": "start",
+        "message": "starting on scan A"
+      },
+      {
+        "at": "2026-12-21T19:23:49+00:00",
+        "kind": "trial",
+        "message": "1: start: psnr 18.191 ssim 0.7774 score 25.965  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:23:49+00:00",
+        "kind": "pass",
+        "message": "pass 1 at step size 0.25"
+      },
+      {
+        "at": "2026-12-21T19:26:13+00:00",
+        "kind": "trial",
+        "message": "2: max_side 960 -> 1160: psnr 18.361 ssim 0.7904 score 26.265  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:28:22+00:00",
+        "kind": "trial",
+        "message": "3: grow_scale3d 0.01 -> 0.004949: psnr 19.544 ssim 0.8173 score 27.717  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:30:34+00:00",
+        "kind": "trial",
+        "message": "4: scales_lr 0.005 -> 0.01: psnr 20.027 ssim 0.8358 score 28.385  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:32:47+00:00",
+        "kind": "trial",
+        "message": "5: means_lr 0.00016 -> 0.00032: psnr 19.723 ssim 0.8344 score 28.067"
+      },
+      {
+        "at": "2026-12-21T19:35:00+00:00",
+        "kind": "trial",
+        "message": "6: ssim_lambda 0.2 -> 0.325: psnr 20.072 ssim 0.8422 score 28.494  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:36:52+00:00",
+        "kind": "trial",
+        "message": "7: max_gaussians 500000 -> 281171: psnr 20.636 ssim 0.8498 score 29.134  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:38:39+00:00",
+        "kind": "trial",
+        "message": "8: grow_grad2d 0.0002 -> 0.0004229: psnr 20.682 ssim 0.8483 score 29.165"
+      },
+      {
+        "at": "2026-12-21T19:40:37+00:00",
+        "kind": "trial",
+        "message": "9: absgrad False -> True: psnr 21.126 ssim 0.8595 score 29.721  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:42:32+00:00",
+        "kind": "trial",
+        "message": "10: init_opacity 0.1 -> 0.2021: psnr 21.049 ssim 0.859 score 29.639"
+      },
+      {
+        "at": "2026-12-21T19:44:28+00:00",
+        "kind": "trial",
+        "message": "11: reset_every 3000 -> 1867: psnr 21.198 ssim 0.8612 score 29.810  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:46:24+00:00",
+        "kind": "trial",
+        "message": "12: opacities_lr 0.05 -> 0.1: psnr 20.838 ssim 0.8498 score 29.336"
+      },
+      {
+        "at": "2026-12-21T19:48:20+00:00",
+        "kind": "trial",
+        "message": "13: sh0_lr 0.0025 -> 0.001237: psnr 21.017 ssim 0.8545 score 29.562"
+      },
+      {
+        "at": "2026-12-21T19:50:00+00:00",
+        "kind": "trial",
+        "message": "14: max_side 1160 -> 960: psnr 20.754 ssim 0.844 score 29.194"
+      },
+      {
+        "at": "2026-12-21T19:52:05+00:00",
+        "kind": "trial",
+        "message": "15: opacities_lr 0.05 -> 0.025: psnr 21.33 ssim 0.8582 score 29.912  <- new best"
+      },
+      {
+        "at": "2026-12-21T19:53:59+00:00",
+        "kind": "trial",
+        "message": "16: ssim_lambda 0.325 -> 0.2: psnr 21.095 ssim 0.8573 score 29.668"
+      },
+      {
+        "at": "2026-12-21T19:55:52+00:00",
+        "kind": "trial",
+        "message": "17: grow_grad2d 0.0002 -> 9.457e-05: psnr 21.105 ssim 0.85 score 29.605"
+      },
+      {
+        "at": "2026-12-21T19:57:49+00:00",
+        "kind": "trial",
+        "message": "18: scales_lr 0.01 -> 0.005: psnr 20.794 ssim 0.8482 score 29.276"
+      },
+      {
+        "at": "2026-12-21T19:59:52+00:00",
+        "kind": "trial",
+        "message": "19: grow_scale3d 0.004949 -> 0.01: psnr 21.13 ssim 0.8612 score 29.742"
+      },
+      {
+        "at": "2026-12-21T20:01:48+00:00",
+        "kind": "trial",
+        "message": "20: sh0_lr 0.0025 -> 0.005051: psnr 21.304 ssim 0.862 score 29.924"
+      },
+      {
+        "at": "2026-12-21T20:03:50+00:00",
+        "kind": "trial",
+        "message": "21: prune_opa 0.005 -> 0.01057: psnr 21.101 ssim 0.8599 score 29.700"
+      },
+      {
+        "at": "2026-12-21T20:05:42+00:00",
+        "kind": "trial",
+        "message": "22: scale_reg 0.0 -> 0.005: psnr 20.981 ssim 0.857 score 29.551"
+      },
+      {
+        "at": "2026-12-21T20:07:38+00:00",
+        "kind": "trial",
+        "message": "23: reset_every 1867 -> 3000: psnr 21.235 ssim 0.86 score 29.835"
+      },
+      {
+        "at": "2026-12-21T20:09:31+00:00",
+        "kind": "trial",
+        "message": "24: means_lr 0.00016 -> 8e-05: psnr 21.134 ssim 0.8608 score 29.742"
+      },
+      {
+        "at": "2026-12-21T20:11:24+00:00",
+        "kind": "trial",
+        "message": "25: prune_opa 0.005 -> 0.002364: psnr 21.423 ssim 0.8635 score 30.058  <- new best"
+      },
+      {
+        "at": "2026-12-21T20:13:51+00:00",
+        "kind": "trial",
+        "message": "26: max_gaussians 281171 -> 500001: psnr 20.951 ssim 0.8583 score 29.534"
+      },
+      {
+        "at": "2026-12-21T20:15:43+00:00",
+        "kind": "trial",
+        "message": "27: refine_stop 15000 -> 20000: psnr 21.302 ssim 0.8631 score 29.933"
+      },
+      {
+        "at": "2026-12-21T20:17:37+00:00",
+        "kind": "trial",
+        "message": "28: init_opacity 0.1 -> 0.04949: psnr 21.214 ssim 0.8617 score 29.831"
+      },
+      {
+        "at": "2026-12-21T20:19:33+00:00",
+        "kind": "trial",
+        "message": "29: refine_stop 15000 -> 10000: psnr 21.321 ssim 0.8643 score 29.964"
+      },
+      {
+        "at": "2026-12-21T20:21:35+00:00",
+        "kind": "trial",
+        "message": "30: opacity_reg 0.0 -> 0.005: psnr 21.242 ssim 0.8614 score 29.856"
+      },
+      {
+        "at": "2026-12-21T20:21:35+00:00",
+        "kind": "pass",
+        "message": "pass 2 at step size 0.25"
+      },
+      {
+        "at": "2026-12-21T20:23:33+00:00",
+        "kind": "trial",
+        "message": "31: init_opacity 0.1 -> 0.2021: psnr 20.905 ssim 0.8595 score 29.500"
+      },
+      {
+        "at": "2026-12-21T20:25:27+00:00",
+        "kind": "trial",
+        "message": "32: ssim_lambda 0.325 -> 0.2: psnr 21.11 ssim 0.8598 score 29.708"
+      },
+      {
+        "at": "2026-12-21T20:27:53+00:00",
+        "kind": "trial",
+        "message": "33: max_side 1160 -> 1360: psnr 21.203 ssim 0.8666 score 29.869"
+      },
+      {
+        "at": "2026-12-21T20:29:57+00:00",
+        "kind": "trial",
+        "message": "34: prune_opa 0.002364 -> 0.004999: psnr 20.984 ssim 0.8509 score 29.493"
+      },
+      {
+        "at": "2026-12-21T20:31:51+00:00",
+        "kind": "trial",
+        "message": "35: opacities_lr 0.025 -> 0.05: psnr 20.875 ssim 0.8419 score 29.294"
+      },
+      {
+        "at": "2026-12-21T20:33:54+00:00",
+        "kind": "trial",
+        "message": "36: ssim_lambda 0.325 -> 0.45: psnr 21.028 ssim 0.8581 score 29.609"
+      },
+      {
+        "at": "2026-12-21T20:35:51+00:00",
+        "kind": "trial",
+        "message": "37: grow_grad2d 0.0002 -> 0.0004229: psnr 20.967 ssim 0.8587 score 29.554"
+      },
+      {
+        "at": "2026-12-21T20:37:46+00:00",
+        "kind": "trial",
+        "message": "38: scales_lr 0.01 -> 0.005: psnr 20.715 ssim 0.8555 score 29.270"
+      },
+      {
+        "at": "2026-12-21T20:37:46+00:00",
+        "kind": "search-ended",
+        "message": "the time budget ran out after 38 trials"
+      },
+      {
+        "at": "2026-12-21T20:37:46+00:00",
+        "kind": "confirm",
+        "message": "training the baseline settings for 15,000 steps on scan A"
+      },
+      {
+        "at": "2026-12-21T20:42:35+00:00",
+        "kind": "confirm",
+        "message": "training the best settings for 15,000 steps on scan A"
+      },
+      {
+        "at": "2026-12-21T20:47:51+00:00",
+        "kind": "done",
+        "message": "wrote result.json"
+      }
+    ],
+    "trials": 38,
+    "finished": false,
+    "ended_because": "the time budget ran out",
+    "baseline": {
+      "score": 25.965,
+      "val_psnr": 18.191,
+      "val_ssim": 0.7774,
+      "gaussians": 500337
+    },
+    "best": {
+      "max_gaussians": 281171,
+      "max_side": 1160,
+      "ssim_lambda": 0.325,
+      "grow_grad2d": 0.0002,
+      "prune_opa": 0.002364,
+      "grow_scale3d": 0.004949,
+      "refine_stop": 15000,
+      "reset_every": 1867,
+      "means_lr": 0.00016,
+      "scales_lr": 0.01,
+      "opacities_lr": 0.025,
+      "sh0_lr": 0.0025,
+      "init_opacity": 0.1,
+      "opacity_reg": 0.0,
+      "scale_reg": 0.0,
+      "absgrad": true
+    },
+    "best_score": 30.058,
+    "best_env": {
+      "MAX_GAUSSIANS": "281171",
+      "TRAIN_MAX_SIDE": "1160",
+      "SSIM_LAMBDA": "0.325",
+      "PRUNE_OPA": "0.002364",
+      "GROW_SCALE3D": "0.004949",
+      "RESET_EVERY": "1867",
+      "SCALES_LR": "0.01",
+      "OPACITIES_LR": "0.025",
+      "ABSGRAD": "1"
+    },
+    "confirm_baseline": {
+      "dimensions": {
+        "metric": false,
+        "unit": "model units",
+        "extents": [
+          16.638,
+          14.233,
+          10.725
+        ]
+      },
+      "has_preview": true,
+      "train_steps": 15000,
+      "steps_run": 15000,
+      "stopped_early": false,
+      "gaussian_cap": 500000,
+      "capped_at_step": 1400,
+      "train_max_side": 960,
+      "train_config": {
+        "max_side": 960,
+        "max_gaussians": 500000,
+        "early_stop": false,
+        "ssim_lambda": 0.2,
+        "grow_grad2d": 0.0002,
+        "prune_opa": 0.005,
+        "grow_scale3d": 0.01,
+        "refine_stop": 15000,
+        "reset_every": 3000,
+        "refine_every": 100,
+        "means_lr": 0.00016,
+        "scales_lr": 0.005,
+        "opacities_lr": 0.05,
+        "sh0_lr": 0.0025,
+        "init_opacity": 0.1,
+        "opacity_reg": 0.0,
+        "scale_reg": 0.0,
+        "absgrad": false,
+        "sh_degree": 3,
+        "seed": 42
+      },
+      "gaussians": 505167,
+      "train_views": 154,
+      "val_views": 22,
+      "val_psnr": 20.06,
+      "val_ssim": 0.8373,
+      "final_loss": 0.0224,
+      "train_seconds": 283,
+      "splat_bytes": 119220889,
+      "torch_version": "2.4.1+cu124",
+      "config": {
+        "max_side": 960,
+        "max_gaussians": 500000,
+        "early_stop": false,
+        "ssim_lambda": 0.2,
+        "grow_grad2d": 0.0002,
+        "prune_opa": 0.005,
+        "grow_scale3d": 0.01,
+        "refine_stop": 15000,
+        "reset_every": 3000,
+        "refine_every": 100,
+        "means_lr": 0.00016,
+        "scales_lr": 0.005,
+        "opacities_lr": 0.05,
+        "sh0_lr": 0.0025,
+        "init_opacity": 0.1,
+        "opacity_reg": 0.0,
+        "scale_reg": 0.0,
+        "absgrad": false,
+        "sh_degree": 3,
+        "seed": 42
+      }
+    },
+    "confirm_best": {
+      "dimensions": {
+        "metric": false,
+        "unit": "model units",
+        "extents": [
+          15.552,
+          13.054,
+          8.642
+        ]
+      },
+      "has_preview": true,
+      "train_steps": 15000,
+      "steps_run": 15000,
+      "stopped_early": false,
+      "gaussian_cap": 281171,
+      "capped_at_step": 550,
+      "train_max_side": 1160,
+      "train_config": {
+        "max_side": 1160,
+        "max_gaussians": 281171,
+        "early_stop": false,
+        "ssim_lambda": 0.325,
+        "grow_grad2d": 0.0002,
+        "prune_opa": 0.002364,
+        "grow_scale3d": 0.004949,
+        "refine_stop": 15000,
+        "reset_every": 1867,
+        "refine_every": 100,
+        "means_lr": 0.00016,
+        "scales_lr": 0.01,
+        "opacities_lr": 0.025,
+        "sh0_lr": 0.0025,
+        "init_opacity": 0.1,
+        "opacity_reg": 0.0,
+        "scale_reg": 0.0,
+        "absgrad": true,
+        "sh_degree": 3,
+        "seed": 42
+      },
+      "gaussians": 363777,
+      "train_views": 154,
+      "val_views": 22,
+      "val_psnr": 21.35,
+      "val_ssim": 0.8627,
+      "final_loss": 0.0275,
+      "train_seconds": 309,
+      "splat_bytes": 85852849,
+      "torch_version": "2.4.1+cu124",
+      "config": {
+        "max_side": 1160,
+        "max_gaussians": 281171,
+        "early_stop": false,
+        "ssim_lambda": 0.325,
+        "grow_grad2d": 0.0002,
+        "prune_opa": 0.002364,
+        "grow_scale3d": 0.004949,
+        "refine_stop": 15000,
+        "reset_every": 1867,
+        "refine_every": 100,
+        "means_lr": 0.00016,
+        "scales_lr": 0.01,
+        "opacities_lr": 0.025,
+        "sh0_lr": 0.0025,
+        "init_opacity": 0.1,
+        "opacity_reg": 0.0,
+        "scale_reg": 0.0,
+        "absgrad": true,
+        "sh_degree": 3,
+        "seed": 42
+      }
+    }
+  }
+}

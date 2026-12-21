@@ -26,8 +26,8 @@ Each task says what it leaves behind, so the write-up in section 4 can cite it.
 
 ## 4. The write-up
 
-- [ ] 4.1 `python splat/scripts/hillclimb.py export <run>` writes `web/src/writing/data/hillclimb-<run>.json`. Commit it with the post.
-- [ ] 4.2 Add a post to `web/src/writing/posts.ts` (component in `posts/`, a cover drawn from the data), in the style of the existing posts: first person, built from the code and the real numbers, SVG figures from the export, maths in a tested TypeScript module. Suggested spine, following the steps above:
+- [x] 4.1 (2026-12-21, run `smoke-1`, one scan) `python splat/scripts/hillclimb.py export <run>` writes `web/src/writing/data/hillclimb-<run>.json`. Commit it with the post.
+- [x] 4.2 (2026-12-21: `/writing/hill-climb`, `posts/HillClimbPost.tsx`, `posts/HillClimbFigures.tsx`, maths in `hillclimb.ts` with 8 tests that reproduce the job's own moves; also covers the tilt and `level-without-poses`. Written from a one-room run, and says so) Add a post to `web/src/writing/posts.ts` (component in `posts/`, a cover drawn from the data), in the style of the existing posts: first person, built from the code and the real numbers, SVG figures from the export, maths in a tested TypeScript module. Suggested spine, following the steps above:
   1. The question: why a public scene has more detail and fewer floaters than ours, and what part of that training can change.
   2. Why hill climbing, and what the score is (PSNR + 10 x SSIM on held-out frames; why SSIM is added; what it cannot see).
   3. The search space: the knob table, with bounds and why each exists (`knobs` in the export).
@@ -36,8 +36,8 @@ Each task says what it leaves behind, so the write-up in section 4 can cite it.
   6. Did it hold at full length (`confirm_baseline`, `confirm_best`), and what the splat looks like.
   7. What it did not fix: capture. Say the gap that settings cannot close.
   8. Limits: held-out frames from the same video, a small number of scans, noise (`margin`), short runs against full runs.
-- [ ] 4.3 Link the post from the README section; update the backlog and Done lines in `openspec/changes/writing/proposal.md`; add its task to `openspec/changes/writing/tasks.md`.
-- [ ] 4.4 In `web/`: `tsc`, the tests, the production build, and the layout check at 375, 768, 1280 and 1920 px, as the other posts did.
+- [x] 4.3 Link the post from the README section; update the backlog and Done lines in `openspec/changes/writing/proposal.md`; add its task to `openspec/changes/writing/tasks.md`.
+- [x] 4.4 (2026-12-21: tsc clean, 58 tests, production build; headless Chrome on the preview build at 375, 768, 1280, 1920 px, no page-level horizontal scroll; the two charts keep a readable min width and scroll inside their panel on a phone; check-ui's min-w hits are those, justified at the site. Hover readout and table view present. Not done: keyboard tab-through) In `web/`: `tsc`, the tests, the production build, and the layout check at 375, 768, 1280 and 1920 px, as the other posts did.
 
 ## 5. Adopt or drop
 
