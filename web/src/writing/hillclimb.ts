@@ -18,6 +18,8 @@ export type Trial = {
     train_seconds?: number;
     pass?: number;
     step_size?: number;
+    /** Set on the runs of the starting settings that measure the noise (0, 1, 2). */
+    repeat?: number;
 };
 
 export type ConfirmRun = {

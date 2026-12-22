@@ -1,5 +1,6 @@
 import { Panel, StatTile } from "../../ui/parts";
-import { bestTrial, changed, heldGain, wins } from "../hillclimb";
+import rerun from "../data/hillclimb-multi-1.json";
+import { bestTrial, changed, heldGain, type Trial, wins } from "../hillclimb";
 import { arrow, BEST, CONFIRM, HoldFigure, KNOBS, KnobTable, RUN, ScoreRunFigure, TRIALS } from "./HillClimbFigures";
 
 // Post: hill climbing the training settings on one scan, whether the gain held at full length, and the tilt it exposed.
@@ -18,6 +19,19 @@ const LEVEL = { frames: 176, aboutX: -21.0, aboutZ: -0.5, byHand: -20, medianPit
 const twin = (n: number) => TRIALS.find((t) => t.n === n)!.score!;
 const NOISE = Math.abs(twin(14) - twin(33));
 const PASS2 = { tried: TRIALS.filter((t) => t.pass === 2).length, left: RUN.state.climber.pending.length };
+// The rerun with the fixed method (../data/hillclimb-multi-1.json): three scans, measured noise, one scoring size.
+const RERUN = {
+    trials: rerun.state.climber.trials as Trial[],
+    noise: rerun.state.noise!,
+    scans: rerun.state.scans.length,
+    budget: rerun.state.search.budget_minutes,
+    baseline: rerun.result.confirm_baseline,
+    best: rerun.result.confirm_best,
+    env: rerun.result.best_env as Record<string, string>,
+};
+const RERUN_WINS = wins(RERUN.trials).slice(1);
+// Searched moves that beat the starting score but not by the measured margin.
+const NEAR_MISSES = RERUN.trials.filter((t) => !t.accepted && t.repeat === undefined && t.score !== null && t.score > RERUN.noise.mean && t.label);
 const CAPPED = { baseline: CONFIRM.baseline.capped_at_step, best: CONFIRM.best.capped_at_step };
 
 const M = ({ children, block = false }: { children: React.ReactNode; block?: boolean }) => (
@@ -198,7 +212,7 @@ const StepRun = () => (
             <div className="min-w-0 space-y-2 text-sm">
                 <h3 className="text-base-content/60 text-xs font-semibold tracking-wide uppercase">What I read into it</h3>
                 <p>
-                    Four wins are bigger than the {NOISE.toFixed(2)} that two identical settings differed by; the rest are not, and I would not trust them. The biggest was{" "}
+                    Four wins are bigger than the {NOISE.toFixed(2)} that two all-but-identical settings differed by; the rest are not, and I would not trust them. The biggest was{" "}
                     <Path>grow_scale3d</Path>: splitting Gaussians at a smaller size, so the trainer refines detail instead of copying blobs. A higher size learning rate and AbsGS
                     densification also cleared the noise.
                 </p>
@@ -330,8 +344,42 @@ const StepCapture = () => (
     </Step>
 );
 
+const StepRerun = () => (
+    <Step n={9} title="The rerun, with the fixes">
+        <div className="max-w-3xl space-y-2 text-sm">
+            <p>
+                With those fixes I ran it again on {RERUN.scans} scans at once, room-test-1 and two others, for {RERUN.budget} minutes. The three runs of the defaults scored{" "}
+                {RERUN.noise.scores.map((score) => score.toFixed(2)).join(", ")}: a spread of {RERUN.noise.spread.toFixed(2)} from the seed alone, so a move had to win by{" "}
+                {RERUN.noise.margin.toFixed(2)}. Each trial now trains all three scans, so the budget bought {RERUN.trials.length - RERUN.noise.scores.length} moves instead of 37.
+            </p>
+            <p>
+                Only {RERUN_WINS.length} moves cleared that bar, and they are the two biggest from the first run:{" "}
+                {RERUN_WINS.map((win, index) => (
+                    <span key={win.n}>
+                        {index > 0 && " and "}
+                        <Path>{arrow(win.label)}</Path> (+{win.gain.toFixed(2)})
+                    </span>
+                ))}
+                . {NEAR_MISSES.length} other moves scored above the defaults without beating the best by the margin, including <Path>scales_lr</Path> and the smaller cap, which the first run had kept. They may
+                be real; this run cannot tell.
+            </p>
+            <p>
+                Trained for {thousands(rerun.state.final_steps)} steps on room-test-1 and scored on the same 960 px frames, the two changes gained{" "}
+                {(RERUN.best.val_psnr - RERUN.baseline.val_psnr).toFixed(2)} dB, with a file about the same size. That is smaller than the first run's 1.29 dB and it is the number I
+                trust. The budget ran out in pass 1, so the search is not finished.
+            </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatTile fact={{ label: "Measured noise", value: `${RERUN.noise.spread.toFixed(2)}`, note: "Spread of the score over three seeds of the defaults." }} />
+            <StatTile fact={{ label: "Held-out PSNR", value: `${RERUN.baseline.val_psnr} → ${RERUN.best.val_psnr} dB`, note: "room-test-1, 15,000 steps, 960 px frames." }} />
+            <StatTile fact={{ label: "Held-out SSIM", value: `${RERUN.baseline.val_ssim} → ${RERUN.best.val_ssim}` }} />
+            <StatTile fact={{ label: "Settings changed", value: String(Object.keys(RERUN.env).length), note: `To try them on a job: ${Object.entries(RERUN.env).map(([name, value]) => `${name}=${value}`).join(", ")}.` }} />
+        </div>
+    </Step>
+);
+
 const StepLimits = () => (
-    <Step n={8} title="What this run does not show">
+    <Step n={8} title="What the first run does not show">
         <ul className="max-w-3xl list-disc space-y-1.5 pl-5 text-sm">
             <li>
                 <span className="font-medium">One room.</span> The winner's {changed(KNOBS, BEST).length} changed settings may be tuned to this room. The next run searches three scans at
@@ -395,5 +443,6 @@ export const HillClimbPost = () => (
         <StepUpright />
         <StepCapture />
         <StepLimits />
+        <StepRerun />
     </div>
 );

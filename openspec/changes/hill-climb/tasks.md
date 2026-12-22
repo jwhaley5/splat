@@ -21,7 +21,7 @@ Each task says what it leaves behind, so the write-up in section 4 can cite it.
 - [x] 3.1 (`smoke-1` on `room-test-1`; `multi-1` job `dbae1318-2f34-47d0-94f9-865963beb6ea`, 150-minute budget) Submit: `python splat/scripts/hillclimb.py submit <run name> <id>,<id>`. Note the Batch job id and the start time.
 - [ ] 3.2 Watch with `report <run> --log`. The first three trials are the current defaults with seeds 0, 1, 2; their mean is the baseline and twice their spread the margin. If one fails, the job stops and says so.
 - [ ] 3.3 If the budget ends before the search converges, submit the same run name again to resume; the log keeps one story across attempts.
-- [ ] 3.4 When it finishes, read `result.json` via `report`: baseline against best, and the two full-length confirmation runs. A short-run gain that does not show at full length is a result, not a failure; record it.
+- [x] 3.4 (`multi-1`, 2026-12-22: noise spread 0.631 over three seeds, margin 0.654; 25 trials, budget ended in pass 1; kept `grow_scale3d` 0.004949 (+0.66) and `absgrad` on (+0.79); full length on room-test-1 at 960 px: PSNR 19.76 -> 20.66, SSIM 0.8287 -> 0.8431, 125 -> 130 MB. Exported to `web/src/writing/data/hillclimb-multi-1.json`, step 9 of the post) When it finishes, read `result.json` via `report`: baseline against best, and the two full-length confirmation runs. A short-run gain that does not show at full length is a result, not a failure; record it.
 - [ ] 3.5 Look at the winner's splat in a viewer (`brush --with-viewer`, or the app) beside a splat from the defaults, from a place the camera never went. Write down what changed to the eye: sharper, fewer floaters, or only a better number. Do not publish the images without the owner's approval.
 
 ## 4. The write-up
