@@ -120,3 +120,12 @@ What it cannot tell you: held-out frames come from the same video, so the score 
 - Access is per user (Cognito). There is no shared key.
 - Uploads happen in the foreground. A background upload session is future work.
 - Output is a PLY. SPZ conversion and an in-app viewer are not built yet.
+
+## Dependency alerts
+
+The job image pins `torch==2.4.1` on Python 3.10 because gsplat 1.5.3 ships prebuilt CUDA wheels only up to `pt24cu124` / `cp310`. On 2026-12-22 the 54 Dependabot alerts against `splat/pipeline/uv.lock` were dismissed as not used, each with its reason:
+
+- **torch** (10, one critical): `torch.load` and checkpoint loading (the job trains from scratch and never loads a checkpoint), plus `torch.jit`, LSTM and RNN packing, and quantized ops, none of which the job calls. Fixes need torch 2.6 to 2.13; three alerts have no fix at all.
+- **filelock** (44): a transitive dependency of torch. The bugs need an untrusted local user, and the job runs alone in a single-use Batch container. The fix (4.3.0 and later) needs Python 3.11.
+
+Revisit when gsplat publishes wheels for a newer torch, or when building gsplat from source in `Dockerfile.base` is worth a base rebuild and a retraining comparison. Dismissed alerts reopen if a new advisory matches. Load nothing untrusted with `torch.load` until then.
