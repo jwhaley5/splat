@@ -2,7 +2,8 @@
 # Builds the job image in CodeBuild as two layers:
 #   base-<hash>  PyTorch, gsplat, COLMAP. Rebuilt only when pyproject.toml, uv.lock or Dockerfile.base change.
 #   latest       our code on top of the base. Rebuilt on every run, in about a minute.
-# Usage: AWS_PROFILE=... scripts/build-image.sh [--force-base]
+# Usage: AWS_PROFILE=... [IMAGE_TAG=tag] scripts/build-image.sh [--force-base]
+# IMAGE_TAG (default latest, the tag scans run on) lets a new stack be pushed and tried without touching latest.
 set -eu
 cd "$(dirname "$0")/.."
 BUCKET=$(cd infra && terraform output -raw bucket)
@@ -18,6 +19,7 @@ aws s3 cp "$ZIP" "s3://$BUCKET/build/pipeline.zip" --only-show-errors
 run_build() {
   BUILD=$(aws codebuild start-build --project-name "$PROJECT" \
     --environment-variables-override "name=TARGET,value=$1,type=PLAINTEXT" "name=BASE_TAG,value=$BASE_TAG,type=PLAINTEXT" \
+    "name=IMAGE_TAG,value=${IMAGE_TAG:-latest},type=PLAINTEXT" \
     --query build.id --output text)
   echo "Started $1 build $BUILD"
   while :; do

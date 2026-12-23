@@ -2,19 +2,20 @@
 name = "splat-pipeline"
 version = "0.2.0"
 description = "Video to Gaussian splat job: frames, COLMAP, gsplat training, S3 in and out."
-requires-python = ">=3.10,<3.11"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "boto3>=1.35",
-    "numpy>=2.0,<2.3",
+    "numpy>=2.3",
     "opencv-python-headless>=4.10",
     "pycolmap==4.2.1",
 ]
 
 [project.optional-dependencies]
 # The training stack. Installed in the job image; not needed to run the tests.
+# gsplat is not listed: it has no wheels for this torch, so Dockerfile.base compiles v1.5.3 from source and
+# installs the wheel. The rest of this list is gsplat's own requirements.
 train = [
-    "torch==2.4.1",
-    "gsplat @ https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-linux_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "torch==2.16.0",
     "ninja",
     "jaxtyping",
     "packaging",
@@ -26,11 +27,12 @@ train = [
 dev = ["pytest>=8"]
 
 [tool.uv.sources]
-torch = [{ index = "pytorch-cu124", marker = "sys_platform == 'linux'" }]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'linux'" }]
 
+# CUDA 13.2: the oldest CUDA that torch 2.16 is built for, so it asks the least of the GPU hosts' driver.
 [[tool.uv.index]]
-name = "pytorch-cu124"
-url = "https://download.pytorch.org/whl/cu124"
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
 explicit = true
 
 [build-system]

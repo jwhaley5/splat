@@ -65,7 +65,7 @@ resource "aws_cloudwatch_log_group" "api" {
 resource "aws_lambda_function" "api" {
   function_name    = "${var.prefix}-api"
   role             = aws_iam_role.api.arn
-  runtime          = "python3.12"
+  runtime          = "python3.15"
   handler          = "handler.handler"
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256
