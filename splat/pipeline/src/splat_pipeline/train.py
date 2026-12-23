@@ -43,6 +43,10 @@ def _gaussian_window(device) -> torch.Tensor:
 
 def ssim(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
     """Mean structural similarity of two [B, 3, H, W] images in [0, 1]."""
+    # Renders arrive as [B, H, W, 3] permuted, i.e. channels-last. cuDNN 9.28 (torch 2.16) picks a backward
+    # kernel for that layout that made this 4.5x slower than on contiguous input (24 ms against 5.3 ms a step on
+    # an A10G, 2026-12-23), and it was most of a training step. Same values either way.
+    x, y = x.contiguous(), y.contiguous()
     window = _gaussian_window(x.device)
     mu_x = F.conv2d(x, window, padding=5, groups=3)
     mu_y = F.conv2d(y, window, padding=5, groups=3)

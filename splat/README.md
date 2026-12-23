@@ -121,11 +121,12 @@ What it cannot tell you: held-out frames come from the same video, so the score 
 - Uploads happen in the foreground. A background upload session is future work.
 - Output is a PLY. SPZ conversion and an in-app viewer are not built yet.
 
-## Dependency alerts
+## Dependency alerts and the training stack
 
-The job image pins `torch==2.4.1` on Python 3.10 because gsplat 1.5.3 ships prebuilt CUDA wheels only up to `pt24cu124` / `cp310`. On 2026-12-22 the 54 Dependabot alerts against `splat/pipeline/uv.lock` were dismissed as not used, each with its reason:
+The job image runs Python 3.14, torch 2.16 on CUDA 13.2 and gsplat 1.5.3 (2026-12-23). gsplat has published no wheels past torch 2.4 on Python 3.10, so `pipeline/Dockerfile.base` compiles v1.5.3 from source in NVIDIA's CUDA 13.2 development image (built at C++20, which torch 2.16's headers need) and copies only the wheel into the image. That build takes about 17 minutes in CodeBuild and only reruns when the base changes. COLMAP's GPU build (`pycolmap-cuda12`) is built for CUDA 12 and declares `cuda-toolkit<13`, which conflicts with torch, so its two CUDA 12 libraries are installed under their `-cu12` package names beside torch's CUDA 13. The GPU hosts' driver (580.178 on the Batch AMI in December 2026) runs both.
 
-- **torch** (10, one critical): `torch.load` and checkpoint loading (the job trains from scratch and never loads a checkpoint), plus `torch.jit`, LSTM and RNN packing, and quantized ops, none of which the job calls. Fixes need torch 2.6 to 2.13; three alerts have no fix at all.
-- **filelock** (44): a transitive dependency of torch. The bugs need an untrusted local user, and the job runs alone in a single-use Batch container. The fix (4.3.0 and later) needs Python 3.11.
+The first try at this stack trained 1.8 times slower. cuDNN 9.28 picked a slow backward kernel for the SSIM convolution, because the render arrives channels-last, and that kernel took most of each step. `ssim()` in `train.py` now makes its inputs contiguous first. The values come out the same, and SSIM's backward pass is back to about 5 ms a step on an A10G.
 
-Revisit when gsplat publishes wheels for a newer torch, or when building gsplat from source in `Dockerfile.base` is worth a base rebuild and a retraining comparison. Dismissed alerts reopen if a new advisory matches. Load nothing untrusted with `torch.load` until then.
+The upgrade fixed the Dependabot alerts that had been dismissed on 2026-12-22 against torch 2.4.1 and filelock 4.1. Three torch advisories have no fixed release; the job does not use the code they affect (quantized ops, RNN packing, tuple handling), and `torch.load` is never called on anything.
+
+Trying a new base without touching the image scans run on: `IMAGE_TAG=<tag> scripts/build-image.sh`, a copy of the job definition pointing at that tag, then `python -m splat_pipeline.smoke --bucket B --run NAME --scan ID`, which takes one scan through frames, GPU COLMAP, alignment or leveling and training and writes only `work/smoke/<run>/<id>.json`.
