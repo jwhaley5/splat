@@ -1,9 +1,9 @@
-import { ScanCard } from "../scans/ScanCard";
-import { scanBadge } from "../scans/format";
-import { TrainingChart } from "../scans/TrainingChart";
-import type { TrainingPoint } from "../scans/types";
-import type { ScanRow } from "../scans/useScans";
-import { FactRow, Info, Panel, StateBadge, StatTile } from "../ui/parts";
+import { ScanCard } from "@/scans/ScanCard";
+import { scanBadge } from "@/scans/format";
+import { TrainingChart } from "@/scans/TrainingChart";
+import type { TrainingPoint } from "@/scans/types";
+import type { ScanRow } from "@/scans/useScans";
+import { FactRow, Info, Panel, StateBadge, StatTile } from "@/ui/parts";
 import { tokens } from "./tokens.generated";
 
 // /design: Splat Studio's shared look. The web examples are the app's real components; the phone examples are

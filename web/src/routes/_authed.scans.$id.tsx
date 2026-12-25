@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { Authenticated } from "../auth/SignIn";
-import { isScanId } from "../routeParams";
-import { ScanDetail } from "../scans/ScanDetail";
+import { Authenticated } from "@/auth/SignIn";
+import { isScanId } from "@/routeParams";
+import { ScanDetail } from "@/scans/ScanDetail";
 
 export const Route = createFileRoute("/_authed/scans/$id")({
     beforeLoad: ({ params }) => {

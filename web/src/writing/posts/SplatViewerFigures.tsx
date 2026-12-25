@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { tokens } from "../../design/tokens.generated";
-import { makeView } from "../Plot";
+import { tokens } from "@/design/tokens.generated";
+import { makeView } from "@/writing/Plot";
 import {
     type Blob,
     compositePixel,
@@ -15,7 +15,7 @@ import {
     seeded,
     sigmoid,
     turnAboutZ,
-} from "../splat";
+} from "@/writing/splat";
 
 // The post's figures. Pixels in the canvases come from the viewer's own fragment maths and blend (../splat.ts), not
 // from the browser's drawing, so what they show is what the phone computes.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { type Api, SignedOutError } from "../api";
+import { type Api, SignedOutError } from "@/api";
 import { BUSY_STATES } from "./format";
 import type { ScanSummary } from "./types";
 

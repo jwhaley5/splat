@@ -1,6 +1,6 @@
-import { Panel, StatTile } from "../../ui/parts";
-import rerun from "../data/hillclimb-multi-1.json";
-import { bestTrial, changed, heldGain, type Trial, wins } from "../hillclimb";
+import { Panel, StatTile } from "@/ui/parts";
+import rerun from "@/writing/data/hillclimb-multi-1.json";
+import { bestTrial, changed, heldGain, type Trial, wins } from "@/writing/hillclimb";
 import { arrow, BEST, CONFIRM, HoldFigure, KNOBS, KnobTable, RUN, ScoreRunFigure, TRIALS } from "./HillClimbFigures";
 
 // Post: hill climbing the training settings on one scan, whether the gain held at full length, and the tilt it exposed.

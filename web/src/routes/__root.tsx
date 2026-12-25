@@ -1,9 +1,9 @@
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import type { Api } from "../api";
-import { Authenticated, SignInErrorProvider, UserAvatar, useSession } from "../auth/SignIn";
-import type { AuthSession } from "../auth/session";
-import { ScanLibrary } from "../scans/ScanLibrary";
+import type { Api } from "@/api";
+import { Authenticated, SignInErrorProvider, UserAvatar, useSession } from "@/auth/SignIn";
+import type { AuthSession } from "@/auth/session";
+import { ScanLibrary } from "@/scans/ScanLibrary";
 
 export type RouterContext = { session: AuthSession; api: Api };
 

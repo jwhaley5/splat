@@ -1,6 +1,6 @@
 import { useState } from "react";
-import run from "../data/hillclimb-smoke-1.json";
-import { bestTrial, formatValue, type Knob, runningBest, type Trial } from "../hillclimb";
+import run from "@/writing/data/hillclimb-smoke-1.json";
+import { bestTrial, formatValue, type Knob, runningBest, type Trial } from "@/writing/hillclimb";
 
 // The post's figures, drawn from the run's export (data/hillclimb-smoke-1.json): every trial the job scored and the two
 // full-length confirmation runs. Numbers only; no frame or render of the room.

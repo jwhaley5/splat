@@ -1,4 +1,4 @@
-import type { Api } from "../api";
+import type { Api } from "@/api";
 import { ScanCard } from "./ScanCard";
 import { useScans } from "./useScans";
 

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Panel, StatTile } from "../../ui/parts";
-import { POST_SLUG } from "../slugs";
+import { Panel, StatTile } from "@/ui/parts";
+import { POST_SLUG } from "@/writing/slugs";
 import { OneGaussianFigure, OrderFigure, ProjectionFigure, SortTimer } from "./SplatViewerFigures";
 
 // Post: how the phone draws a trained splat, from the PLY's bytes to blended pixels. The figures run the viewer's

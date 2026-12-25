@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { Fact } from "../scans/detail";
-import { type BadgeTone, scanBadge } from "../scans/format";
+import type { Fact } from "@/scans/detail";
+import { type BadgeTone, scanBadge } from "@/scans/format";
 
 // The building blocks of the web client's pages, shared by the scan pages and the /design page.
 

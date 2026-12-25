@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useSignInError } from "../auth/SignIn";
-import { SignInError } from "../auth/session";
+import { useSignInError } from "@/auth/SignIn";
+import { SignInError } from "@/auth/session";
 
 export const Route = createFileRoute("/auth/callback")({
     component: CallbackPage,

@@ -8,7 +8,7 @@ import {
     formatShortDate,
     PARTIAL_SCAN_RATIO,
 } from "./format";
-import { StateBadge } from "../ui/parts";
+import { StateBadge } from "@/ui/parts";
 import type { ScanRow } from "./useScans";
 
 

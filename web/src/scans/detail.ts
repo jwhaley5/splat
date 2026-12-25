@@ -1,5 +1,5 @@
-import { postPath } from "../writing/posts";
-import { POST_SLUG } from "../writing/slugs";
+import { postPath } from "@/writing/posts";
+import { POST_SLUG } from "@/writing/slugs";
 import { formatDimensions, formatDuration, PARTIAL_SCAN_RATIO } from "./format";
 import type { FileKind, PipelineSummary, ScanDetails } from "./types";
 

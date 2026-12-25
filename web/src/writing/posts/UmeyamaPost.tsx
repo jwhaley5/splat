@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Panel, StatTile } from "../../ui/parts";
-import { boxView, Centre, Cloud, Curve, Figure, Grid, Legend, makeView, Misses } from "../Plot";
+import { Panel, StatTile } from "@/ui/parts";
+import { boxView, Centre, Cloud, Curve, Figure, Grid, Legend, makeView, Misses } from "@/writing/Plot";
 import { RealScanPanel } from "./UmeyamaFigures";
 import {
     add,
@@ -23,7 +23,7 @@ import {
     scale,
     sub,
     type Vec,
-} from "../umeyama";
+} from "@/writing/umeyama";
 
 // Post: putting a scan into real metres (Umeyama's fit), rebuilt step by step with live plots. Equations are MathML,
 // which browsers render natively; nothing is loaded from elsewhere.

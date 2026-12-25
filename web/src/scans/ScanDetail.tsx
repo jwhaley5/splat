@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import type { Api } from "../api";
-import { FactRow, Info, Panel, StateBadge, StatTile } from "../ui/parts";
+import type { Api } from "@/api";
+import { FactRow, Info, Panel, StateBadge, StatTile } from "@/ui/parts";
 import { buildSections, FILE_LABELS, formatBytes, formatSeconds } from "./detail";
 import { displayName, formatShortDate } from "./format";
 import { superSplatUrl } from "./supersplat";

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Authenticated } from "../auth/SignIn";
-import { ScanLibrary } from "../scans/ScanLibrary";
+import { Authenticated } from "@/auth/SignIn";
+import { ScanLibrary } from "@/scans/ScanLibrary";
 
 export const Route = createFileRoute("/_authed/")({
     component: LibraryPage,

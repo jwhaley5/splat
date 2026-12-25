@@ -1,4 +1,4 @@
-import type { Config } from "../config";
+import type { Config } from "@/config";
 
 /**
  * Google sign-in through Cognito's managed login: authorization code with PKCE, the same requests the phone's

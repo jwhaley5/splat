@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { isPostSlug } from "../routeParams";
-import { PostLayout } from "../writing/PostLayout";
-import { postBySlug } from "../writing/posts";
+import { isPostSlug } from "@/routeParams";
+import { PostLayout } from "@/writing/PostLayout";
+import { postBySlug } from "@/writing/posts";
 
 export const Route = createFileRoute("/writing/$slug")({
     beforeLoad: ({ params }) => {

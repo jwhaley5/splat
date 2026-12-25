@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Panel, StatTile } from "../../ui/parts";
-import bedroom from "../data/umeyama-bedroom.json";
-import { Figure, Grid, H, makeView, W } from "../Plot";
-import type { Vec } from "../umeyama";
+import { Panel, StatTile } from "@/ui/parts";
+import bedroom from "@/writing/data/umeyama-bedroom.json";
+import { Figure, Grid, H, makeView, W } from "@/writing/Plot";
+import type { Vec } from "@/writing/umeyama";
 
 // Real camera paths from the bedroom scan (1000000000000-3e112c8b), written by splat/scripts/writing_paths.py from the
 // pipeline's saved model and ARKit poses. Positions only, in metres; up is -y, so the floor is the x-z plane.
