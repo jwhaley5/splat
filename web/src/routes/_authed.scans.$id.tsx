@@ -3,7 +3,7 @@ import { Authenticated } from "../auth/SignIn";
 import { isScanId } from "../routeParams";
 import { ScanDetail } from "../scans/ScanDetail";
 
-export const Route = createFileRoute("/scans/$id")({
+export const Route = createFileRoute("/_authed/scans/$id")({
     beforeLoad: ({ params }) => {
         if (!isScanId(params.id)) {
             throw notFound();

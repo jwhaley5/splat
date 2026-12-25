@@ -9,17 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as WritingRouteImport } from './routes/writing'
+import { Route as AuthedIndexRouteImport } from './routes/_authed.index'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
-import { Route as ScansIdRouteImport } from './routes/scans.$id'
 import { Route as WritingIndexRouteImport } from './routes/writing.index'
 import { Route as WritingSlugRouteImport } from './routes/writing.$slug'
+import { Route as AuthedScansIdRouteImport } from './routes/_authed.scans.$id'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesignRoute = DesignRouteImport.update({
@@ -32,14 +32,14 @@ const WritingRoute = WritingRouteImport.update({
   path: '/writing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedIndexRoute = AuthedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ScansIdRoute = ScansIdRouteImport.update({
-  id: '/scans/$id',
-  path: '/scans/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WritingIndexRoute = WritingIndexRouteImport.update({
@@ -52,33 +52,39 @@ const WritingSlugRoute = WritingSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => WritingRoute,
 } as any)
+const AuthedScansIdRoute = AuthedScansIdRouteImport.update({
+  id: '/scans/$id',
+  path: '/scans/$id',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AuthedIndexRoute
   '/design': typeof DesignRoute
   '/writing': typeof WritingRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
-  '/scans/$id': typeof ScansIdRoute
   '/writing/$slug': typeof WritingSlugRoute
   '/writing/': typeof WritingIndexRoute
+  '/scans/$id': typeof AuthedScansIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/design': typeof DesignRoute
   '/auth/callback': typeof AuthCallbackRoute
-  '/scans/$id': typeof ScansIdRoute
   '/writing/$slug': typeof WritingSlugRoute
+  '/': typeof AuthedIndexRoute
   '/writing': typeof WritingIndexRoute
+  '/scans/$id': typeof AuthedScansIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_authed': typeof AuthedRouteWithChildren
   '/design': typeof DesignRoute
   '/writing': typeof WritingRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
-  '/scans/$id': typeof ScansIdRoute
   '/writing/$slug': typeof WritingSlugRoute
+  '/_authed/': typeof AuthedIndexRoute
   '/writing/': typeof WritingIndexRoute
+  '/_authed/scans/$id': typeof AuthedScansIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -87,43 +93,43 @@ export interface FileRouteTypes {
     | '/design'
     | '/writing'
     | '/auth/callback'
-    | '/scans/$id'
     | '/writing/$slug'
     | '/writing/'
+    | '/scans/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/design'
     | '/auth/callback'
-    | '/scans/$id'
     | '/writing/$slug'
+    | '/'
     | '/writing'
+    | '/scans/$id'
   id:
     | '__root__'
-    | '/'
+    | '/_authed'
     | '/design'
     | '/writing'
     | '/auth/callback'
-    | '/scans/$id'
     | '/writing/$slug'
+    | '/_authed/'
     | '/writing/'
+    | '/_authed/scans/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AuthedRoute: typeof AuthedRouteWithChildren
   DesignRoute: typeof DesignRoute
   WritingRoute: typeof WritingRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
-  ScansIdRoute: typeof ScansIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_authed': {
+      id: '/_authed'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/design': {
@@ -140,18 +146,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WritingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/': {
+      id: '/_authed/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/scans/$id': {
-      id: '/scans/$id'
-      path: '/scans/$id'
-      fullPath: '/scans/$id'
-      preLoaderRoute: typeof ScansIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/writing/': {
@@ -168,8 +174,28 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WritingSlugRouteImport
       parentRoute: typeof WritingRoute
     }
+    '/_authed/scans/$id': {
+      id: '/_authed/scans/$id'
+      path: '/scans/$id'
+      fullPath: '/scans/$id'
+      preLoaderRoute: typeof AuthedScansIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
+
+interface AuthedRouteChildren {
+  AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedScansIdRoute: typeof AuthedScansIdRoute
+}
+
+const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedIndexRoute: AuthedIndexRoute,
+  AuthedScansIdRoute: AuthedScansIdRoute,
+}
+
+const AuthedRouteWithChildren =
+  AuthedRoute._addFileChildren(AuthedRouteChildren)
 
 interface WritingRouteChildren {
   WritingSlugRoute: typeof WritingSlugRoute
@@ -185,11 +211,10 @@ const WritingRouteWithChildren =
   WritingRoute._addFileChildren(WritingRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AuthedRoute: AuthedRouteWithChildren,
   DesignRoute: DesignRoute,
   WritingRoute: WritingRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
-  ScansIdRoute: ScansIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

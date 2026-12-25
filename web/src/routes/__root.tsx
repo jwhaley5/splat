@@ -1,5 +1,5 @@
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Api } from "../api";
 import { Authenticated, SignInErrorProvider, UserAvatar, useSession } from "../auth/SignIn";
 import type { AuthSession } from "../auth/session";
@@ -8,6 +8,15 @@ import { ScanLibrary } from "../scans/ScanLibrary";
 export type RouterContext = { session: AuthSession; api: Api };
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+    // Renew a stored session before anything renders, but do not wait for it: public pages such as /writing show at
+    // once and the header catches up. The pages that need a session wait in _authed. accessToken() answers from
+    // memory while the token is valid and shares one refresh while it runs, so running on every navigation is cheap.
+    // The callback page signs in instead and must not refresh a previous session's token.
+    beforeLoad: ({ context, location }) => {
+        if (location.pathname !== "/auth/callback" && context.session.state().status === "signedIn") {
+            void context.session.accessToken();
+        }
+    },
     component: RootLayout,
     notFoundComponent: NotFound,
 });
@@ -15,14 +24,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootLayout() {
     const { session } = Route.useRouteContext();
     const state = useSession(session);
-
-    useEffect(() => {
-        // A reload: renew the access token now so the email shows and a dead session signs out at once.
-        // The callback page signs in instead and must not refresh a previous session's token.
-        if (window.location.pathname !== "/auth/callback" && session.state().status === "signedIn") {
-            void session.accessToken();
-        }
-    }, [session]);
 
     return (
         <SignInErrorProvider>
@@ -57,12 +58,37 @@ function RootLayout() {
     );
 }
 
-/** Unknown addresses show the library, as the old path parser did; the library still needs a signed-in session. */
+/**
+ * Unknown addresses show the library, as the old path parser did; the library still needs a signed-in session.
+ * They sit outside _authed, so they wait for the renewal here, the same way.
+ */
 function NotFound() {
     const { session, api } = Route.useRouteContext();
-    return (
+    const renewed = useRenewed(session);
+    return renewed ? (
         <Authenticated session={session}>
             <ScanLibrary api={api} />
         </Authenticated>
+    ) : (
+        <div className="flex justify-center py-24">
+            <span className="loading loading-spinner loading-lg" aria-label="Checking your session" />
+        </div>
     );
+}
+
+/** False while a stored session is being renewed. accessToken() never rejects: a refused refresh signs out. */
+function useRenewed(session: RouterContext["session"]): boolean {
+    const [renewed, setRenewed] = useState(session.state().status !== "signedIn");
+    useEffect(() => {
+        if (session.state().status !== "signedIn") {
+            setRenewed(true);
+            return;
+        }
+        let current = true;
+        void session.accessToken().then(() => current && setRenewed(true));
+        return () => {
+            current = false;
+        };
+    }, [session]);
+    return renewed;
 }

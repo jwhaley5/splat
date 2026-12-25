@@ -25,8 +25,8 @@ const page = (pathname: string) => {
 
 describe("routes", () => {
     it("opens a scan from its address", () => {
-        expect(matched("/scans/1000000000000-3e112c8b")).toContain("/scans/$id");
-        expect(matched("/scans/room-test-1/")).toContain("/scans/$id");
+        expect(matched("/scans/1000000000000-3e112c8b")).toContain("/_authed/scans/$id");
+        expect(matched("/scans/room-test-1/")).toContain("/_authed/scans/$id");
         expect(router.buildLocation({ to: "/scans/$id", params: { id: "100-aaa" } }).href).toBe("/scans/100-aaa");
     });
 
@@ -53,10 +53,10 @@ describe("routes", () => {
     });
 
     it("opens the library at / and for unknown addresses", () => {
-        expect(page("/")).toBe("/");
+        expect(page("/")).toBe("/_authed/");
         expect(page("/nowhere")).toBe("not found");
         expect(page("/writing/umeyama/extra")).toBe("not found");
         // Invalid ids and slugs match their route, whose beforeLoad then throws notFound().
-        expect(page("/scans/bad%20id")).toBe("/scans/$id");
+        expect(page("/scans/bad%20id")).toBe("/_authed/scans/$id");
     });
 });
