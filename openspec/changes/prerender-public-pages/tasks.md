@@ -3,7 +3,7 @@
 ## 1. Spike
 
 - [ ] 1.1 Check TanStack Router 1.171's SSR helpers and `head` support against its documentation; render `/writing/<slug>` to a string from a Node script with a memory history and a signed-out stub session. Record what worked here. If the router cannot do this without Start, stop and revisit the approach before going on.
-- [ ] 1.2 Check that every post and `Plot.tsx` render on a server (one known `window.setTimeout` at `SplatViewerFigures.tsx:337`; confirm it only runs in an event handler).
+- [ ] 1.2 Check that every post and `Plot.tsx` render on a server by actually rendering them. Read 2026-12-25 (not yet rendered): of the files under `writing/`, `ui/` and `design/`, only `SplatViewerFigures.tsx` uses a browser API, and none of it runs while rendering. Its `window.setTimeout` (line 337) is inside `run`, wired to a button's `onClick`; its one canvas draws from a `useEffect` (line 32), which does not run on a server.
 
 ## 2. Make the app renderable twice
 
