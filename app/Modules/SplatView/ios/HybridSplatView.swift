@@ -17,6 +17,19 @@ final class HybridSplatView: HybridSplatViewSpec {
     }
   }
 
+  var onCameraGesture: (any Callback<String, Void>)? {
+    didSet {
+      view.onGesture = { [weak self] gesture in
+        do { try self?.onCameraGesture?.callSync(gesture) }
+        catch { NSLog("Splat gesture callback failed: %@", String(describing: error)) }
+      }
+    }
+  }
+
+  func assemble() throws { view.assemble() }
+
+  func burst() throws { view.burst() }
+
   func load(url: String, cacheKey: String) throws {
     guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid splat address") }
     view.load(url: target, cacheKey: cacheKey)

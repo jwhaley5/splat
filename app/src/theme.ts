@@ -50,6 +50,25 @@ export const theme = {
             type: "linear-gradient" as const,
             colors: [d.primaryLight, t.primary],
         },
+        /** Fades live content into the page from the top, keeping the status bar and top controls legible. */
+        scrimTop: {
+            type: "linear-gradient" as const,
+            colors: [`${t["base-100"]}b3`, `${t["base-100"]}00`],
+        },
+        /** Fades live content into the page towards the bottom, so text and buttons can sit over it. */
+        scrimBottom: {
+            type: "linear-gradient" as const,
+            colors: [`${t["base-100"]}00`, `${t["base-100"]}d9`, t["base-100"]],
+            locations: [0, 0.5, 1],
+        },
+        /** The same fade from the left edge, for content beside live content when the phone is sideways. */
+        scrimSide: {
+            type: "linear-gradient" as const,
+            colors: [t["base-100"], `${t["base-100"]}d9`, `${t["base-100"]}00`],
+            locations: [0, 0.6, 1],
+            start: { x: 0, y: 0.5 },
+            end: { x: 1, y: 0.5 },
+        },
     },
     radii: { sm: tokens.radii.field - 2, md: tokens.radii.box, lg: tokens.radii.boxLarge, pill: tokens.radii.selector },
     shadows: {

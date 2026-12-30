@@ -17,6 +17,9 @@ export const CameraProvider = CameraContext.Provider;
 
 export const useCameraAvailable = () => useContext(CameraContext) !== undefined;
 
+/** The camera, or undefined on platforms without capture. */
+export const useOptionalCamera = () => useContext(CameraContext);
+
 export const useCamera = () => {
     const value = useContext(CameraContext);
     if (!value) {

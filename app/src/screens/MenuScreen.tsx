@@ -1,14 +1,18 @@
-import { useEffect, useState } from "react";
-import { Image, Text, useSafeAreaInsets, View } from "nitro-ui-renderer";
-import { SplatView, SplatViewHost } from "app-splatview";
+import { useState } from "react";
+import { Text, View } from "nitro-ui-renderer";
+import { BlurDrawer } from "@/components/BlurDrawer";
 import { Wordmark } from "@/components/Brand";
 import { Button } from "@/components/Button";
-import { ScrollPage } from "@/components/ScrollPage";
+import { Pressable } from "@/components/Pressable";
+import {
+    SplatStage,
+    TOP_BAR_HEIGHT,
+    useSampleSplat,
+} from "@/components/SplatStage";
 import { useScreenSize } from "@/components/useIsLandscape";
-import { signOut } from "@/auth/session";
 import { useSession } from "@/auth/useSession";
 import { useCameraAvailable } from "@/cameras";
-import { useRemoteImage } from "@/features/Scans/ScansList/ScanThumbnail";
+import { AppMenu } from "@/features/Menu/AppMenu";
 import { useRootNavigation } from "@/navigation/types";
 import { theme } from "@/theme";
 
@@ -17,83 +21,83 @@ const { colors } = theme;
 export const MenuScreen = () => {
     const navigation = useRootNavigation();
     const cameraAvailable = useCameraAvailable();
-    const { email, picture, busy, error } = useSession();
+    const { email, error } = useSession();
+    const [menuOpen, setMenuOpen] = useState(false);
     const screen = useScreenSize();
-    const insets = useSafeAreaInsets();
-    // The splat runs edge to edge and up under the status bar. Sideways it nearly fills the screen with the
-    // wordmark peeking below it, so it is clear the page scrolls on to the buttons; upright it leaves room
-    // for them.
-    const splatHeight =
-        screen.width > screen.height
-            ? Math.max(200, screen.height - insets.bottom - 56)
-            : insets.top + 340;
-    // A live, slowly turning splat of a little studio room, generated on the device: nothing to download.
-    const [showcase] = useState(() => {
-        const view = new SplatView();
-        view.autoRotate = true;
-        // A little lighter than the page for now, so the splat's edges are visible while tuning the layout.
-        view.sceneBackground = colors.surface;
-        return view;
-    });
-    useEffect(() => {
-        showcase.showSample();
-    }, [showcase]);
+    const landscape = screen.width > screen.height;
+    // Sideways on a small phone, the hint pill would push the buttons up under the top bar.
+    const short = screen.height < 420;
+    const showcase = useSampleSplat();
 
     return (
-        <View style={{ background: colors.background }} layout={{ flex: 1 }}>
-            <ScrollPage
-                paddingHorizontal={0}
-                paddingTop={0}
-                paddingBottom={insets.bottom + 24}
-            >
-                {/* A fixed height, since nothing below it can stretch inside a scroll view. A drag on the
-                    splat turns it; a drag anywhere else scrolls the page. */}
-                <SplatViewHost
-                    splatView={showcase}
-                    layout={{ height: splatHeight }}
+        <BlurDrawer
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            drawer={
+                <AppMenu
+                    cameraAvailable={cameraAvailable}
+                    onClose={() => setMenuOpen(false)}
                 />
-                <View
-                    layout={{
-                        paddingTop: 8,
-                        paddingLeft: insets.left + 24,
-                        paddingRight: insets.right + 24,
-                    }}
+            }
+        >
+            <SplatStage
+                splatView={showcase}
+                top={
+                    <>
+                        <MenuButton onPress={() => setMenuOpen(true)} />
+                        {/* Centred upright; sideways it heads the text column, beside the menu button. */}
+                        <View
+                            isUserInteractionEnabled={false}
+                            layout={{
+                                flex: landscape ? undefined : 1,
+                                marginLeft: 12,
+                                marginRight: landscape
+                                    ? 0
+                                    : 12 + TOP_BAR_HEIGHT,
+                                alignItems: "center",
+                            }}
+                        >
+                            <Wordmark size={18} />
+                        </View>
+                    </>
+                }
+            >
+                {!short && <LiveHint />}
+                <Text
+                    color={colors.text}
+                    fontSize={landscape ? 32 : 36}
+                    fontWeight="bold"
+                    // Fits on one line on most phones but wraps on narrow ones, so it keeps the wrapping renderer.
+                    iosRenderer="label"
+                    layout={{ marginTop: 14 }}
                 >
-                    <Wordmark size={36} showMark={false} />
-                    <Text
-                        color={colors.text}
-                        fontSize={34}
-                        fontWeight="bold"
-                        // Fits on one line on most phones but wraps on narrow ones, so it keeps the wrapping renderer.
-                        iosRenderer="label"
-                        layout={{ marginTop: 16 }}
-                    >
-                        Capture your world.
-                    </Text>
-                    <Text
-                        color={colors.textMuted}
-                        fontSize={16}
-                        lineHeight={24}
-                        layout={{ marginTop: 12, marginBottom: 28 }}
-                        iosRenderer="label"
-                    >
-                        Record a slow scan or take photos as you move around
-                        your subject.
-                    </Text>
-                    {cameraAvailable ? (
-                        <>
-                            <Button
-                                title="Capture"
-                                onPress={() => navigation.navigate("Scan")}
-                            />
-                            <View layout={{ marginTop: 12 }}>
+                    Capture your world.
+                </Text>
+                <Text
+                    color={colors.textMuted}
+                    fontSize={16}
+                    lineHeight={24}
+                    layout={{ marginTop: 10, marginBottom: 28 }}
+                    iosRenderer="label"
+                >
+                    Record a slow scan or take photos as you move around your
+                    subject, and walk through it in 3D.
+                </Text>
+                {cameraAvailable ? (
+                    <>
+                        <Button
+                            title="Start a capture"
+                            onPress={() => navigation.navigate("Scan")}
+                        />
+                        <View layout={{ flexDirection: "row", marginTop: 12 }}>
+                            <View layout={{ flex: 1, marginRight: 6 }}>
                                 <Button
                                     title="Your scans"
                                     variant="secondary"
                                     onPress={() => navigation.navigate("Scans")}
                                 />
                             </View>
-                            <View layout={{ marginTop: 12 }}>
+                            <View layout={{ flex: 1, marginLeft: 6 }}>
                                 <Button
                                     title="Your photos"
                                     variant="secondary"
@@ -102,74 +106,87 @@ export const MenuScreen = () => {
                                     }
                                 />
                             </View>
-                        </>
-                    ) : (
-                        <Text color={colors.textMuted} iosRenderer="label">
-                            Camera capture is currently available on iOS.
-                        </Text>
-                    )}
-                    {error !== undefined && email !== undefined && (
-                        <Text
-                            color={colors.dangerText}
-                            fontSize={13}
-                            layout={{ marginTop: 16 }}
-                            iosRenderer="label"
-                        >
-                            {error}
-                        </Text>
-                    )}
-                    {email !== undefined && (
-                        <View
-                            layout={{
-                                marginTop: 24,
-                                flexDirection: "row",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                            }}
-                        >
-                            <ProfilePhoto url={picture} />
-                            <Text
-                                color={colors.textSubtle}
-                                fontSize={13}
-                                layout={{ flex: 1, marginRight: 12 }}
-                                numberOfLines={1}
-                                iosRenderer="core-text"
-                            >
-                                {`Signed in as ${email}`}
-                            </Text>
-                            <Button
-                                title={busy ? "Signing out…" : "Sign out"}
-                                variant="secondary"
-                                disabled={busy}
-                                onPress={() => void signOut()}
-                            />
                         </View>
-                    )}
-                </View>
-            </ScrollPage>
-        </View>
+                    </>
+                ) : (
+                    <Text color={colors.textMuted} iosRenderer="label">
+                        Camera capture is currently available on iOS.
+                    </Text>
+                )}
+                {error !== undefined && email !== undefined && (
+                    <Text
+                        color={colors.dangerText}
+                        fontSize={13}
+                        layout={{ marginTop: 16 }}
+                        iosRenderer="label"
+                    >
+                        {error}
+                    </Text>
+                )}
+            </SplatStage>
+        </BlurDrawer>
     );
 };
 
-const PHOTO_SIZE = 32;
-
-/** The Google account's photo beside "Signed in as", downloaded once; nothing shows until it arrives or without one. */
-const ProfilePhoto = ({ url }: { url: string | undefined }) => {
-    const photo = useRemoteImage(`profile:${url ?? ""}`, url);
-    if (!photo) {
-        return null;
-    }
-    return (
+/** A small pill saying the splat above is live and can be turned, so it reads as more than a picture. */
+const LiveHint = () => (
+    <View
+        isUserInteractionEnabled={false}
+        style={{
+            background: colors.overlay,
+            borderColor: colors.overlayBorder,
+            cornerRadius: theme.radii.pill,
+        }}
+        layout={{
+            alignSelf: "flex-start",
+            flexDirection: "row",
+            alignItems: "center",
+            borderWidth: 1,
+            paddingVertical: 6,
+            paddingHorizontal: 10,
+        }}
+    >
         <View
-            style={{ cornerRadius: PHOTO_SIZE / 2, background: colors.surfaceRaised }}
-            layout={{ width: PHOTO_SIZE, height: PHOTO_SIZE, overflow: "hidden", marginRight: 10 }}
+            style={{ background: colors.accent, cornerRadius: 3 }}
+            layout={{ width: 6, height: 6, marginRight: 8 }}
+        />
+        <Text
+            color={colors.textMuted}
+            fontSize={12}
+            fontWeight="medium"
+            numberOfLines={1}
+            iosRenderer="core-text"
         >
-            <Image
-                image={photo}
-                resizeMode="cover"
-                isUserInteractionEnabled={false}
-                layout={{ width: PHOTO_SIZE, height: PHOTO_SIZE }}
+            Live scene · drag to explore
+        </Text>
+    </View>
+);
+
+const MENU_BUTTON_SIZE = TOP_BAR_HEIGHT;
+
+/** Three bars on a translucent circle over the splat, at the top left where the drawer comes from. */
+const MenuButton = ({ onPress }: { onPress: () => void }) => (
+    <Pressable
+        onPress={onPress}
+        style={{
+            background: colors.overlay,
+            borderColor: colors.overlayBorder,
+            cornerRadius: MENU_BUTTON_SIZE / 2,
+        }}
+        layout={{
+            width: MENU_BUTTON_SIZE,
+            height: MENU_BUTTON_SIZE,
+            borderWidth: 1,
+            alignItems: "center",
+            justifyContent: "center",
+        }}
+    >
+        {[0, 1, 2].map((bar) => (
+            <View
+                key={bar}
+                style={{ background: colors.text, cornerRadius: 1 }}
+                layout={{ width: 18, height: 2, marginVertical: 2 }}
             />
-        </View>
-    );
-};
+        ))}
+    </Pressable>
+);

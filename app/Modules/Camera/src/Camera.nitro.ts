@@ -18,7 +18,7 @@ export declare class Camera extends View {
   wideLensAvailable(): boolean
   /** Whether ARKit scans can also map the room with Apple's RoomPlan: needs iOS 17 and a LiDAR scanner. */
   floorPlanAvailable(): boolean
-  /** Whether the floor plan is on, as last chosen (remembered between launches). Off by default. */
+  /** Whether the floor plan is on, as last chosen (remembered between launches). On by default. */
   floorPlanEnabled(): boolean
   /** Called with JSON `{type: "roomSaved" | "roomSkipped" | "roomFailed", id, message?}` when a floor-plan pass ends. Each pass sends exactly one. */
   onFloorPlanEvent?: (event: string) => void
@@ -56,6 +56,12 @@ export declare class Camera extends View {
   roomModelExists(relativePath: string): boolean
   /** Opens a room-only scan's 3D model in Quick Look, which can also share it. Throws when the model is missing. */
   openRoomModel(relativePath: string): void
+  /** Camera access: "granted", "denied" (refused; Settings can turn it back on), "restricted" (blocked by Screen Time or device management, which the app's Settings page cannot change) or "undetermined" (not asked yet). */
+  cameraPermission(): string
+  /** Shows the system camera prompt if it has not been answered yet, and resolves with whether access is granted. */
+  requestCameraPermission(): Promise<boolean>
+  /** Opens this app's page in Settings, where camera access can be turned back on. */
+  openAppSettings(): void
   /** Opens an HTTPS URL in the system browser. */
   openUrl(url: string): void
   openRecording(relativePath: string): void

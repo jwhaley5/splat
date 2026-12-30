@@ -8,6 +8,9 @@ internal import UIKit
 /// draws only when the camera or the sort order changes, so it costs nothing while idle.
 final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate, URLSessionDownloadDelegate {
   var onState: ((String) -> Void)?
+  /// Called after each camera gesture with JSON naming what it moved (`orbit`, `zoom`, `pan`), or `{"reset": true}`
+  /// after a double-tap.
+  var onGesture: ((String) -> Void)?
 
   private var renderer: SplatRenderer?
   private var commandQueue: MTLCommandQueue?
@@ -127,6 +130,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
             try renderer.setCloud(cloud)
             self.emit(["type": "ready", "gaussians": cloud.splats.count])
             self.startIntro()
+            self.startPendingAssemble()
             self.setNeedsDisplay()
           } catch {
             self.emit(["type": "failed", "message": error.localizedDescription])
@@ -247,6 +251,7 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     } else if attached {
       stopCoasting()
       stopIntro()
+      stopScatter()
       updateSpin()
       if disablesBackSwipe { setBackSwipe(enabled: true) }
       if opensInLandscape { requestOrientation(.portrait, in: orientationScene) }
@@ -275,10 +280,12 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     camera.onStep = { [weak self] step in
       self?.touching = true
       self?.updateSpin()
+      self?.noteGesture(step)
       self?.apply(step)
     }
     camera.onEnd = { [weak self] velocity in
       self?.touching = false
+      self?.reportGesture()
       self?.startCoasting(velocity)
       self?.updateSpin()
     }
@@ -386,6 +393,31 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     stopCoasting()
     stopIntro()
     resetCamera()
+    sendGesture(["reset": true])
+  }
+
+  /// What the gesture in progress has moved so far, reported once when it ends.
+  private var gestureMoved = (orbit: false, zoom: false, pan: false)
+
+  private func noteGesture(_ step: CameraGestureRecognizer.Step) {
+    if hypot(step.orbit.dx, step.orbit.dy) > 0.5 { gestureMoved.orbit = true }
+    if hypot(step.pan.dx, step.pan.dy) > 0.5 { gestureMoved.pan = true }
+    if abs(step.scale - 1) > 0.002 { gestureMoved.zoom = true }
+  }
+
+  private func reportGesture() {
+    let moved = gestureMoved
+    gestureMoved = (false, false, false)
+    guard moved.orbit || moved.zoom || moved.pan else { return }
+    sendGesture(["orbit": moved.orbit, "zoom": moved.zoom, "pan": moved.pan])
+  }
+
+  private func sendGesture(_ gesture: [String: Any]) {
+    guard onGesture != nil, let data = try? JSONSerialization.data(withJSONObject: gesture),
+      let json = String(data: data, encoding: .utf8)
+    else { return }
+    // Never call into JavaScript while JavaScript is still inside the call that led here.
+    DispatchQueue.main.async { [weak self] in self?.onGesture?(json) }
   }
 
   // MARK: Options
@@ -420,13 +452,14 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     }
     emit(["type": "loading"])
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      let cloud = SplatStudioRoom.make()
+      let cloud = SplatStudioRoom.shared
       DispatchQueue.main.async {
         guard let self, token == self.loadToken, let renderer = self.renderer else { return }
         do {
           try renderer.setCloud(cloud)
           self.emit(["type": "ready", "gaussians": cloud.splats.count])
           self.startIntro()
+          self.startPendingAssemble()
           self.setNeedsDisplay()
         } catch {
           self.emit(["type": "failed", "message": error.localizedDescription])
@@ -470,6 +503,77 @@ final class SplatMetalView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegat
     link.invalidate()
     intro = nil
     updateSpin()
+  }
+
+  // MARK: Assemble and burst
+
+  private var scatterLink: CADisplayLink?
+  private var scatterStart: CFTimeInterval = 0
+  private var scatterSeconds: CFTimeInterval = 1
+  private var scatterCurve: (Float) -> Float = { _ in 0 }
+  private var assembleWhenReady = false
+
+  /// Condenses the scene out of a swirl of sparks. Asked before the splat is ready, it plays as the splat appears.
+  /// With Reduce Motion on, the scene just appears.
+  func assemble() {
+    guard !UIAccessibility.isReduceMotionEnabled else { return }
+    guard let renderer, renderer.hasCloud else {
+      assembleWhenReady = true  // plays as the splat appears
+      return
+    }
+    guard window != nil else { return }  // nobody would see it now, so it is not saved for later
+    playScatter(seconds: 2.4) { 1 - $0 }
+  }
+
+  /// Flings the scene apart into sparks and lets it settle back together. Nothing happens with Reduce Motion on.
+  func burst() {
+    guard !UIAccessibility.isReduceMotionEnabled, renderer?.hasCloud == true, window != nil else { return }
+    playScatter(seconds: 2.2) { t in
+      if t < 0.28 {
+        let out = t / 0.28
+        return 1 - (1 - out) * (1 - out)  // fast out
+      }
+      let back = (t - 0.28) / 0.72
+      return 1 - back * back * (3 - 2 * back)  // gentle settle
+    }
+  }
+
+  private func startPendingAssemble() {
+    guard assembleWhenReady else { return }
+    assembleWhenReady = false
+    guard window != nil else { return }
+    renderer?.scatter = 1  // the first frame shows sparks, not the finished scene
+    assemble()
+  }
+
+  /// Runs the scatter amount through `curve` (time 0 to 1 in, scatter 0 to 1 out) over `seconds`.
+  private func playScatter(seconds: CFTimeInterval, curve: @escaping (Float) -> Float) {
+    stopScatter()
+    scatterSeconds = seconds
+    scatterCurve = curve
+    scatterStart = CACurrentMediaTime()
+    renderer?.scatter = curve(0)
+    let link = CADisplayLink(target: self, selector: #selector(stepScatter(_:)))
+    link.add(to: .main, forMode: .common)
+    scatterLink = link
+    setNeedsDisplay()
+  }
+
+  @objc private func stepScatter(_ link: CADisplayLink) {
+    let t = Float(min(1, (CACurrentMediaTime() - scatterStart) / scatterSeconds))
+    renderer?.scatter = scatterCurve(t)
+    setNeedsDisplay()
+    if t >= 1 { stopScatter() }
+  }
+
+  /// Ends any scatter animation with the scene whole.
+  private func stopScatter() {
+    scatterLink?.invalidate()
+    scatterLink = nil
+    if renderer?.scatter != 0 {
+      renderer?.scatter = 0
+      setNeedsDisplay()
+    }
   }
 
   // MARK: Auto-rotate

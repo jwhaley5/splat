@@ -5,8 +5,8 @@ internal import simd
 struct SplatUniforms {
   var view: simd_float4x4
   var projection: SIMD4<Float>  // focal x, focal y, width, height (pixels)
-  var clip: SIMD4<Float>  // near plane, spherical-harmonic degree, coefficients per channel, unused
-  var eye: SIMD4<Float>  // camera position in the splat's world, for view-dependent colour
+  var clip: SIMD4<Float>  // near plane, spherical-harmonic degree, coefficients per channel, scatter (0 to 1)
+  var eye: SIMD4<Float>  // camera position in the splat's world, for view-dependent colour; w is the scene radius
 }
 
 enum SplatRendererError: LocalizedError {
@@ -34,6 +34,9 @@ final class SplatRenderer {
   private(set) var count = 0
   private(set) var radius: Float = 1
   var hasCloud: Bool { count > 0 }
+  /// How far the Gaussians are flung from their places, from 0 (the scene as trained) to 1 (a cloud of sparks
+  /// around it). Each Gaussian follows on its own schedule, so the cloud flows in and out rather than as one.
+  var scatter: Float = 0
   /// A sample of the cloud's clearly visible Gaussians, for finding the surface under the fingers while flying.
   private var surfaceSample: [SIMD3<Float>] = []
 
@@ -189,8 +192,8 @@ final class SplatRenderer {
     var uniforms = SplatUniforms(
       view: camera.viewMatrix,
       projection: SIMD4(focal, focal, Float(size.width), Float(size.height)),
-      clip: SIMD4(camera.nearPlane, Float(shDegree), Float(shCoefficients), 0),
-      eye: SIMD4(camera.eye, 0)
+      clip: SIMD4(camera.nearPlane, Float(shDegree), Float(shCoefficients), min(max(scatter, 0), 1)),
+      eye: SIMD4(camera.eye, radius)
     )
     encoder.setRenderPipelineState(pipeline)
     encoder.setVertexBuffer(splats, offset: 0, index: 0)
@@ -297,6 +300,14 @@ final class SplatRenderer {
       return c;
     }
 
+    // Three stable pseudo-random numbers from 0 to 1 per Gaussian.
+    float3 hash3(uint n) {
+      n = (n << 13U) ^ n;
+      n = n * (n * n * 15731U + 789221U) + 1376312589U;
+      uint3 k = n * uint3(n, n * 16807U, n * 48271U);
+      return float3((k >> 8U) & uint3(0xffffffU)) / float(0xffffff);
+    }
+
     struct VertexOut {
       float4 position [[position]];
       float4 color;
@@ -318,17 +329,37 @@ final class SplatRenderer {
 
       uint index = order[instanceId];
       Splat s = splats[index];
-      float4 v = u.view * float4(s.centerOpacity.xyz, 1.0);
-      if (v.z < u.clip.x) { return out; }
-
-      float fx = u.projection.x, fy = u.projection.y;
-      float width = u.projection.z, height = u.projection.w;
-
+      float3 position = s.centerOpacity.xyz;
+      float opacity = s.centerOpacity.w;
       float3x3 sigma = float3x3(
         float3(s.covA.x, s.covA.y, s.covA.z),
         float3(s.covA.y, s.covA.w, s.covB.x),
         float3(s.covA.z, s.covB.x, s.covB.y)
       );
+
+      // Scattered, a Gaussian becomes a small bright spark flung out along a curve. Each leaves and arrives on its
+      // own schedule, so the scene seems to condense out of a swirl of points.
+      float spark = 0.0;
+      if (u.clip.w > 0.0) {
+        float3 h = hash3(index);
+        float delay = fract(h.x * 7.13 + h.y * 3.71 + h.z * 1.91);
+        spark = clamp(u.clip.w * 1.8 - delay * 0.8, 0.0, 1.0);
+        spark = spark * spark * (3.0 - 2.0 * spark);
+        float3 direction = normalize(h * 2.0 - 1.0 + float3(1e-4));
+        float3 offset = direction * u.eye.w * (0.5 + 1.5 * h.y) * spark;
+        float angle = spark * 2.2;
+        float ca = cos(angle), sa = sin(angle);
+        position += float3(ca * offset.x + sa * offset.z, offset.y, -sa * offset.x + ca * offset.z);
+        float size = u.eye.w * 0.004;
+        sigma = sigma * (1.0 - spark) + float3x3(size * size) * spark;
+        opacity = mix(opacity, max(opacity, 0.85), spark);
+      }
+
+      float4 v = u.view * float4(position, 1.0);
+      if (v.z < u.clip.x) { return out; }
+
+      float fx = u.projection.x, fy = u.projection.y;
+      float width = u.projection.z, height = u.projection.w;
       float3x3 rotation = float3x3(u.view[0].xyz, u.view[1].xyz, u.view[2].xyz);
       float3x3 covView = rotation * sigma * transpose(rotation);
 
@@ -364,7 +395,8 @@ final class SplatRenderer {
       int coefficients = int(u.clip.z);
       float3 dir = normalize(s.centerOpacity.xyz - u.eye.xyz);
       float3 rgb = sh_colour(s.color.rgb, dir, sh + index * uint(coefficients * 3), degree);
-      out.color = float4(clamp(rgb, 0.0, 1.0), s.centerOpacity.w);
+      rgb = mix(rgb, rgb * 1.4 + 0.15, spark);
+      out.color = float4(clamp(rgb, 0.0, 1.0), opacity);
       out.local = corner * 3.0;
       return out;
     }

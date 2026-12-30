@@ -1,7 +1,8 @@
 import { Text, View } from "nitro-ui-renderer";
-import { SplatArt, Wordmark } from "@/components/Brand";
+import { Wordmark } from "@/components/Brand";
 import { Button } from "@/components/Button";
-import { ScreenView } from "@/components/ScreenView";
+import { FadeIn } from "@/components/FadeIn";
+import { SplatStage, useSampleSplat } from "@/components/SplatStage";
 import { signIn } from "@/auth/session";
 import { useSession } from "@/auth/useSession";
 import { usingPlaceholderConfig } from "@/configCheck";
@@ -9,71 +10,83 @@ import { theme } from "@/theme";
 
 const { colors } = theme;
 
+/** The first thing anyone sees: the sample room condenses out of sparks while the words settle in under it. */
 export const SignInScreen = () => {
     const { busy, error } = useSession();
+    const showcase = useSampleSplat({ assemble: true });
 
     return (
-        <ScreenView>
-            <View
-                layout={{
-                    flex: 1,
-                    paddingHorizontal: 24,
-                    justifyContent: "center",
-                }}
-            >
-                <View layout={{ alignItems: "center", marginBottom: 8 }}>
-                    <SplatArt size={200} />
+        <SplatStage
+            splatView={showcase}
+            top={
+                <View layout={{ flex: 1, alignItems: "center" }}>
+                    <Wordmark size={18} />
                 </View>
-                <Wordmark size={36} showMark={false} />
+            }
+        >
+            <FadeIn delay={0.9}>
                 <Text
                     color={colors.text}
-                    fontSize={30}
+                    fontSize={40}
                     fontWeight="bold"
-                    layout={{ marginTop: 16 }}
                     iosRenderer="label"
                 >
-                    Sign in to continue.
+                    Places, kept in 3D.
                 </Text>
+            </FadeIn>
+            <FadeIn delay={1.05}>
                 <Text
                     color={colors.textMuted}
                     fontSize={16}
                     lineHeight={24}
-                    layout={{ marginTop: 12, marginBottom: 28 }}
+                    layout={{ marginTop: 12 }}
                     iosRenderer="label"
                 >
-                    Your scans follow your account, so the same splats show up
-                    on every device you sign in on.
+                    Capture a space by moving through it. Return to it whenever
+                    you like.
                 </Text>
+            </FadeIn>
+            <FadeIn delay={1.2} layout={{ marginTop: 28 }}>
                 <Button
                     title={busy ? "Opening sign-in…" : "Continue with Google"}
                     disabled={busy || usingPlaceholderConfig}
                     onPress={() => void signIn()}
                 />
-                {usingPlaceholderConfig && (
-                    <Text
-                        color={colors.dangerText}
-                        fontSize={14}
-                        lineHeight={20}
-                        layout={{ marginTop: 16 }}
-                        iosRenderer="label"
-                    >
-                        This build has placeholder settings, so it cannot reach
-                        the service. On the Mac, run `bun run config:write` in
-                        SplatStudio, then build again.
-                    </Text>
-                )}
-                {error !== undefined && (
-                    <Text
-                        color={colors.dangerText}
-                        fontSize={14}
-                        lineHeight={20}
-                        layout={{ marginTop: 16 }}
-                        iosRenderer="label"
-                    >
-                        {error}
-                    </Text>
-                )}
-            </View>
-        </ScreenView>
+                <Text
+                    color={colors.textSubtle}
+                    fontSize={13}
+                    lineHeight={18}
+                    layout={{ marginTop: 14 }}
+                    iosRenderer="label"
+                >
+                    Your library stays with your account, on every device you
+                    sign in on.
+                </Text>
+            </FadeIn>
+            {usingPlaceholderConfig && (
+                <Text
+                    color={colors.dangerText}
+                    fontSize={14}
+                    lineHeight={20}
+                    layout={{ marginTop: 16 }}
+                    iosRenderer="label"
+                >
+                    This build has placeholder settings, so it cannot reach the
+                    service. On the Mac, run `bun run config:write` in
+                    SplatStudio, then build again.
+                </Text>
+            )}
+            {error !== undefined && (
+                <Text
+                    color={colors.dangerText}
+                    fontSize={14}
+                    lineHeight={20}
+                    layout={{ marginTop: 16 }}
+                    iosRenderer="label"
+                >
+                    {error}
+                </Text>
+            )}
+        </SplatStage>
     );
 };

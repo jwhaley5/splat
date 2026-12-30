@@ -198,6 +198,24 @@ final class HybridCamera: HybridCameraSpec {
     }
   }
 
+  func cameraPermission() throws -> String {
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized: return "granted"
+    case .notDetermined: return "undetermined"
+    case .restricted: return "restricted"
+    default: return "denied"
+    }
+  }
+
+  func requestCameraPermission() throws -> any Promise<Bool> {
+    .async { await AVCaptureDevice.requestAccess(for: .video) }
+  }
+
+  func openAppSettings() throws {
+    guard let settings = URL(string: UIApplication.openSettingsURLString) else { return }
+    DispatchQueue.main.async { UIApplication.shared.open(settings) }
+  }
+
   func openUrl(url: String) throws {
     guard let target = URL(string: url), target.scheme == "https" else { throw RuntimeError("Invalid address") }
     DispatchQueue.main.async { UIApplication.shared.open(target) }
@@ -392,9 +410,11 @@ final class CameraPreview: UIView, AVCapturePhotoCaptureDelegate, AVCaptureFileO
     AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)
   }
 
-  /// The floor plan choice, remembered between launches. Off by default: it costs battery and heat. A preference only:
-  /// RoomPlan runs later, in a pass the owner starts after a walk.
-  var floorPlanEnabled: Bool { UserDefaults.standard.bool(forKey: Self.floorPlanKey) && FloorPlan.available }
+  /// The floor plan choice, remembered between launches. On until the owner turns it off. A preference only:
+  /// RoomPlan runs later, in a pass the owner starts (or declines) after a walk.
+  var floorPlanEnabled: Bool {
+    (UserDefaults.standard.object(forKey: Self.floorPlanKey) as? Bool ?? true) && FloorPlan.available
+  }
   nonisolated static let floorPlanKey = "floorPlanEnabled"
 
   func setFloorPlan(_ enabled: Bool) throws {

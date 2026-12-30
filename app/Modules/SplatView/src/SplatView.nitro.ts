@@ -20,6 +20,12 @@ export declare class SplatView extends View {
   opensInLandscape: boolean
   /** Turns off the navigation stack's swipe-back while the view is on screen, so drags only move the camera. Off by default. */
   disablesBackSwipe: boolean
+  /** Called after each camera gesture with JSON naming what it moved, `{orbit, zoom, pan}` as booleans, or `{reset: true}` after a double-tap. */
+  onCameraGesture?: (gesture: string) => void
+  /** Condenses the scene out of a swirl of sparks. Called before the splat is ready, it plays as the splat appears. Does nothing with Reduce Motion on. */
+  assemble(): void
+  /** Flings the scene apart into sparks and lets it settle back together, as a celebration. Does nothing with Reduce Motion on. */
+  burst(): void
   /** Returns the camera to its starting view. */
   resetView(): void
   /** Opens the system share sheet with the stored splat as `<name>.ply` (Save to Files, AirDrop). Throws when the splat is not stored yet. */

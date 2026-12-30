@@ -12,6 +12,10 @@ internal import simd
 /// The room is designed in metres with +Y up and converted to the viewer's convention (world up is -Y) as each
 /// Gaussian is written. The camera stands inside, near the middle at eye height, and turns in place.
 enum SplatStudioRoom {
+  /// The room, built on first use and kept for the rest of the launch: the sign-in, walkthrough and home screens
+  /// each show it, and building it again for every one left each screen blank for a while.
+  static let shared = make()
+
   static func make(seed: UInt64 = 0x5EED_57D1_0000_0001) -> SplatCloud {
     var builder = Builder(seed: seed)
     // The room shell, window, door, ceiling, lamp and rug are placed in room coordinates. Each wall's furniture is laid
